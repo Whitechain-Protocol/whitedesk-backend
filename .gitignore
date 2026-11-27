@@ -63,3 +63,13 @@ admin_qr/
 corrections_mnedia/
 uygulama_planlari/
 
+# Local Founder / Admin Provisioning Tools (wdrun & companions — NEVER commit)
+wdrun.html
+wdrun*
+scripts/wdrun-server.js
+scripts/wd.js
+scripts/generate_permanent_admin_qrs.js
+scripts/reset-trial.js
+scripts/clean_secure_store.py
+
+

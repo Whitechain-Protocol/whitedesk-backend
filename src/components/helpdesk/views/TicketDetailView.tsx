@@ -44,14 +44,22 @@ import {
   AlertCircle,
   ShieldCheck,
   Clock,
+  FileSpreadsheet,
+  Presentation,
+  Music,
+  Video,
+  FileArchive,
+  FileCode,
+  File as FileIcon,
 } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
 import { HelpDeskTicket, HelpDeskMessage, TicketStatus, helpDeskService } from '../../../services/helpDeskService';
 import { TicketCard } from './TicketCard';
 import { piiSanitizer } from '../../../services/piiSanitizer';
 import { WhiteDeskCrypto } from '../../../whitedesk-sdk';
 import { AdminBadge, tierFromRole, tierFromCategory } from '../AdminBadge';
 import { AttachedFile, RemoteDesktopScope } from '../types';
-import { isImageFile, getFileMimeType } from '../utils/fileMimeUtils';
+import { isImageFile, getFileMimeType, getFileCategory, FileCategory } from '../utils/fileMimeUtils';
 import { remoteDesktopService, RemoteDesktopSession } from '../../../services/remoteDesktopService';
 import { RemoteDesktopModal } from '../modals/RemoteDesktopModal';
 import { i18nService } from '../../../services/i18nService';
@@ -229,6 +237,34 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
   const [rdSession, setRdSession] = React.useState<RemoteDesktopSession | null>(
     remoteDesktopService.getSession()
   );
+  const [expandedAttachmentMsgIds, setExpandedAttachmentMsgIds] = React.useState<Record<string, boolean>>({});
+
+  const renderAttachmentIcon = (category: FileCategory) => {
+    switch (category) {
+      case 'diagnostic':
+        return <Activity size={14} color="#0D9488" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'image':
+        return <ImageIcon size={14} color="#4F46E5" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'pdf':
+        return <FileText size={14} color="#DC2626" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'word':
+        return <FileText size={14} color="#2563EB" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'excel':
+        return <FileSpreadsheet size={14} color="#16A34A" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'powerpoint':
+        return <Presentation size={14} color="#EA580C" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'audio':
+        return <Music size={14} color="#9333EA" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'video':
+        return <Video size={14} color="#E11D48" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'archive':
+        return <FileArchive size={14} color="#D97706" style={{ marginRight: 6, flexShrink: 0 }} />;
+      case 'code':
+        return <FileCode size={14} color="#475569" style={{ marginRight: 6, flexShrink: 0 }} />;
+      default:
+        return <FileIcon size={14} color="#64748B" style={{ marginRight: 6, flexShrink: 0 }} />;
+    }
+  };
 
   React.useEffect(() => {
     const unsub = remoteDesktopService.subscribe(setRdSession);
@@ -658,41 +694,68 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                 }
               }
 
+              const bubbleBgColor = isEditingThis
+                ? '#DCEBFC'
+                : (isMine ? '#E8F1FC' : 'rgba(255, 255, 255, 0.65)');
+              const isAttachmentsExpanded = Boolean(expandedAttachmentMsgIds[msg.id]);
+              const maxCollapsedAttachments = 2;
+              const hasHiddenAttachments = !isAttachmentsExpanded && msgAttachments.length > maxCollapsedAttachments;
+              const visibleAttachments = hasHiddenAttachments
+                ? msgAttachments.slice(0, maxCollapsedAttachments)
+                : msgAttachments;
+
               return (
                 <View
                   key={msg.id}
                   style={[
-                    styles.messageBubbleWrapper,
-                    isMine ? styles.messageBubbleMine : styles.messageBubbleOther,
-                    isEditingThis && styles.messageBubbleEditing,
+                    styles.messageBubbleRow,
+                    isMine ? styles.messageBubbleRowMine : styles.messageBubbleRowOther,
                   ]}
                 >
-                  <View style={styles.messageBubbleTopRow}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-                      <Text style={[styles.messageSenderText, isMine && { color: '#3B82F6' }]} numberOfLines={1}>
-                        {senderLabel}
-                      </Text>
-                      {/* Unified AdminBadge — same tier logic as ticket cards */}
-                      {msg.is_admin && !isMine && (() => {
-                        const tier = tierFromRole(msg.is_admin, msg.sender_role);
-                        return tier !== null ? (
-                          <View style={{ marginLeft: 5 }}>
-                            <AdminBadge tier={tier} size={11} />
-                          </View>
-                        ) : null;
-                      })()}
+                  <View
+                    style={[
+                      styles.messageBubbleWrapper,
+                      isMine ? styles.messageBubbleMine : styles.messageBubbleOther,
+                      isEditingThis && styles.messageBubbleEditing,
+                    ]}
+                  >
+                    {/* Sohbet Balonu Alt Köşe Kulakçığı */}
+                    {isMine ? (
+                      <Svg width={9} height={14} viewBox="0 0 9 14" style={styles.bubbleTailRight}>
+                        <Path d="M0 0 L0 14 L9 14 C4.5 12 1.2 7.5 0 0 Z" fill={bubbleBgColor} />
+                      </Svg>
+                    ) : (
+                      <Svg width={9} height={14} viewBox="0 0 9 14" style={styles.bubbleTailLeft}>
+                        <Path d="M9 0 L9 14 L0 14 C4.5 12 7.8 7.5 9 0 Z" fill={bubbleBgColor} />
+                      </Svg>
+                    )}
+
+                    <View style={styles.messageBubbleTopRow}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+                        <Text style={[styles.messageSenderText, isMine && { color: '#3B82F6' }]} numberOfLines={1}>
+                          {senderLabel}
+                        </Text>
+                        {/* Unified AdminBadge — same tier logic as ticket cards */}
+                        {msg.is_admin && !isMine && (() => {
+                          const tier = tierFromRole(msg.is_admin, msg.sender_role);
+                          return tier !== null ? (
+                            <View style={{ marginLeft: 5 }}>
+                              <AdminBadge tier={tier} size={11} />
+                            </View>
+                          ) : null;
+                        })()}
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
+                        {isMine ? (
+                          <ArrowUpRight size={12} color="#94A3B8" strokeWidth={2.4} style={{ marginRight: 4 }} />
+                        ) : (
+                          <ArrowDownLeft size={12} color="#94A3B8" strokeWidth={2.4} style={{ marginRight: 4 }} />
+                        )}
+                        <Text style={styles.messageTimeText}>
+                          {formatTicketDate(msg.created_at, true)}
+                        </Text>
+                      </View>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      {isMine ? (
-                        <ArrowUpRight size={12} color="#94A3B8" strokeWidth={2.4} style={{ marginRight: 4 }} />
-                      ) : (
-                        <ArrowDownLeft size={12} color="#94A3B8" strokeWidth={2.4} style={{ marginRight: 4 }} />
-                      )}
-                      <Text style={styles.messageTimeText}>
-                        {formatTicketDate(msg.created_at, true)}
-                      </Text>
-                    </View>
-                  </View>
 
                   {/* Fısıltı Rozeti */}
                   {msg.is_whisper && (
@@ -797,22 +860,21 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                   );
                 })()}
 
-                {/* Attachments List: Compact Pill / Box Layout, Wraps smoothly, Never huge image dump */}
+                {/* Attachments List: Compact Pill / Box Layout with file-type icons & overflow "..." */}
                 {msgAttachments.length > 0 && (
                   <View style={styles.msgAttachmentsGrid}>
-                    {msgAttachments.map((att, attIdx) => {
-                      const isImg = isImageFile(att.name, att.mimeType, att.data);
+                    {visibleAttachments.map((att, attIdx) => {
+                      const fileCategory = getFileCategory(att.name, att.mimeType, att.data, (att as any).type);
+                      const isImg = fileCategory === 'image';
                       return (
                         <TouchableOpacity
                           key={`msg_att_${msg.id}_${attIdx}`}
                           style={[
                             styles.msgAttachmentPill,
-                            {
-                              backgroundColor: isEditingThis ? '#DCEBFC' : (isMine ? '#E8F1FC' : 'rgba(255, 255, 255, 0.65)'),
-                            },
+                            { backgroundColor: bubbleBgColor },
                           ]}
                           onPress={() => {
-                            if (att.name?.includes('diagnostics.whitedesk') || (att as any).type === 'diagnostic') {
+                            if (fileCategory === 'diagnostic') {
                               onInspectDiagnostics?.(selectedTicket, att);
                               return;
                             }
@@ -828,21 +890,32 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                           }}
                           activeOpacity={0.7}
                         >
-                          {isImg ? (
-                            <ImageIcon size={14} color="#2563EB" style={{ marginRight: 6 }} />
-                          ) : (
-                            <FileText size={14} color="#2563EB" style={{ marginRight: 6 }} />
-                          )}
-                          <Text style={styles.msgAttachmentPillText} numberOfLines={1}>
+                          {renderAttachmentIcon(fileCategory)}
+                          <Text style={styles.msgAttachmentPillText} numberOfLines={1} ellipsizeMode="middle">
                             {att.name || (isImg ? getLabel('helpdesk.image_numbered', { index: attIdx + 1 }) : getLabel('helpdesk.document_numbered', { index: attIdx + 1 }))}
                           </Text>
                         </TouchableOpacity>
                       );
                     })}
+                    {hasHiddenAttachments && (
+                      <TouchableOpacity
+                        style={[styles.msgAttachmentMorePill, { backgroundColor: bubbleBgColor }]}
+                        onPress={() =>
+                          setExpandedAttachmentMsgIds((prev) => ({
+                            ...prev,
+                            [msg.id]: true,
+                          }))
+                        }
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.msgAttachmentMoreText}>...</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 )}
-              </View>
-            );
+                  </View>
+                </View>
+              );
           });
         })()}
         </View>
@@ -1559,24 +1632,53 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#64748B',
   },
-  messageBubbleWrapper: {
+  messageBubbleRow: {
     width: '100%',
-    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    marginBottom: 10,
+  },
+  messageBubbleRowMine: {
+    justifyContent: 'flex-end',
+    paddingLeft: 28,
+    paddingRight: 8,
+  },
+  messageBubbleRowOther: {
+    justifyContent: 'flex-start',
+    paddingLeft: 8,
+    paddingRight: 28,
+  },
+  messageBubbleWrapper: {
+    minWidth: 185,
+    maxWidth: '94%',
     borderRadius: 18,
-    padding: 14,
-    marginBottom: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
     borderWidth: 0,
     elevation: 0,
+    position: 'relative',
   },
   messageBubbleMine: {
     backgroundColor: '#E8F1FC', // Pastel ferah gök mavisi
+    borderBottomRightRadius: 0,
     borderWidth: 0,
     elevation: 0,
   },
   messageBubbleOther: {
     backgroundColor: 'rgba(255, 255, 255, 0.65)', // Yarı saydam beyaz zemin
+    borderBottomLeftRadius: 0,
     borderWidth: 0,
     elevation: 0,
+  },
+  bubbleTailLeft: {
+    position: 'absolute',
+    left: -9,
+    bottom: 0,
+  },
+  bubbleTailRight: {
+    position: 'absolute',
+    right: -9,
+    bottom: 0,
   },
   messageBubbleEditing: {
     borderWidth: 0,
@@ -1587,8 +1689,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 6,
-    gap: 16,
-    minWidth: '100%',
+    gap: 24,
   },
   messageSenderText: {
     fontSize: 11,
@@ -1614,17 +1715,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
     borderWidth: 1,
-    borderColor: '#CBD5E1', // İnce gri kontür
+    borderColor: '#CBD5E1',
     maxWidth: '100%',
+    flexShrink: 1,
   },
   msgAttachmentPillText: {
     fontSize: 12,
     fontWeight: '600',
     color: '#1E293B',
-    maxWidth: 200,
+    flexShrink: 1,
+    maxWidth: 185,
+  },
+  msgAttachmentMorePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  msgAttachmentMoreText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#475569',
+    letterSpacing: 1,
   },
   replyCardPanelContainerFluid: {
     position: 'absolute',
