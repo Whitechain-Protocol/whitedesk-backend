@@ -68,3 +68,73 @@ flowchart LR
 
 1. **Önce Test:** İsterseniz az önce tablete kurduğumuz sürümde **3 nokta menüsünü** ve **arama isteği/kabul akışını** deneyip her şeyin yerli yerine oturduğunu görebilirsiniz.
 2. **Ardından Push:** Eğer hazırsanız, **uygulama kapalıyken üst banttan bildirim düşürme** sürecine (FCM / expo-notifications entegrasyonu) sırasıyla geçebiliriz.
+
+
+---
+
+## 5. FCM Push Bilet Bildirim Metinleri (60 Dil Matrisi — Sıfır-Bilgi Uyumlu)
+
+Aşağıdaki 3 bilet bildirimi ve başlık metni, src/locales/*.json dosyalarında 60 dilin tamamında tanımlıdır. Bilet konusu veya mesaj içeriği Google FCM sunucularına **asla** gönderilmez.
+
+| # | Dil | Başlık (push_support_title) | Admine Yeni Bilet (push_new_ticket_title) | Kullanıcıya Yanıt (push_support_message_body) | Admine Devam Mesajı (push_user_message_body) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | am | WhiteDesk ድጋፍ | አዲስ የድጋፍ ጥያቄ | ለድጋፍ ጥያቄዎ ምላሽ ደርሷል | የተጠቃሚ ምላሽ |
+| 2 | ar | دعم WhiteDesk | طلب دعم جديد | وصل رد على طلب الدعم الخاص بك | رد المستخدم |
+| 3 | az | WhiteDesk Dəstək | Yeni dəstək sorğusu | Dəstək sorğunuza cavab gəldi | İstifadəçi cavabı |
+| 4 | bg | WhiteDesk Поддръжка | Нова заявка за поддръжка | Получихте отговор на заявката си за поддръжка | Отговор от потребител |
+| 5 | bn | WhiteDesk সহায়তা | নতুন সহায়তার অনুরোধ | আপনার সহায়তার অনুরোধে উত্তর এসেছে | ব্যবহারকারীর উত্তর |
+| 6 | ca | Suport WhiteDesk | Nova sol·licitud de suport | Ha arribat una resposta a la vostra sol·licitud de suport | Resposta de l'usuari |
+| 7 | cs | Podpora WhiteDesk | Nový požadavek na podporu | Na váš požadavek na podporu přišla odpověď | Odpověď uživatele |
+| 8 | da | WhiteDesk Support | Ny supportanmodning | Der er kommet et svar på din supportanmodning | Brugersvar |
+| 9 | de | WhiteDesk Support | Neue Supportanfrage | Ihre Supportanfrage wurde beantwortet | Benutzerantwort |
+| 10 | el | Υποστήριξη WhiteDesk | Νέο αίτημα υποστήριξης | Λάβατε απάντηση στο αίτημα υποστήριξής σας | Απάντηση χρήστη |
+| 11 | en | WhiteDesk Support | New support request | Your support request received a reply | User reply |
+| 12 | es | Soporte WhiteDesk | Nueva solicitud de soporte | Has recibido una respuesta a tu solicitud de soporte | Respuesta del usuario |
+| 13 | et | WhiteDesk Tugi | Uus tugipäring | Teie tugipäringule saabus vastus | Kasutaja vastus |
+| 14 | eu | WhiteDesk Laguntza | Laguntza-eskaera berria | Zure laguntza-eskaerak erantzuna jaso du | Erabiltzailearen erantzuna |
+| 15 | fa | پشتیبانی WhiteDesk | درخواست پشتیبانی جدید | پاسخی برای درخواست پشتیبانی شما ارسال شد | پاسخ کاربر |
+| 16 | fi | WhiteDesk Tuki | Uusi tukipyyntö | Tukipyyntöösi on vastattu | Käyttäjän vastaus |
+| 17 | fr | Support WhiteDesk | Nouvelle demande d'assistance | Votre demande d'assistance a reçu une réponse | Réponse de l'utilisateur |
+| 18 | ha | Tallafin WhiteDesk | Sabuwar buƙatar tallafi | An sami amsa ga buƙatar tallafin ku | Amsar mai amfani |
+| 19 | he | תמיכת WhiteDesk | בקשת תמיכה חדשה | התקבלה תשובה לבקשת התמיכה שלך | תגובת משתמש |
+| 20 | hi | WhiteDesk सहायता | नया सहायता अनुरोध | आपके सहायता अनुरोध पर उत्तर आया है | उपयोगकर्ता उत्तर |
+| 21 | hr | WhiteDesk Podrška | Novi zahtjev za podršku | Stigao je odgovor na vaš zahtjev za podršku | Odgovor korisnika |
+| 22 | hu | WhiteDesk Támogatás | Új támogatási kérelem | Válasz érkezett a támogatási kérelmére | Felhasználói válasz |
+| 23 | id | Dukungan WhiteDesk | Permintaan dukungan baru | Balasan diterima untuk permintaan dukungan Anda | Balasan pengguna |
+| 24 | is | WhiteDesk Aðstoð | Ný þjónustubeiðni | Svar barst við þjónustubeiðni þinni | Svar notanda |
+| 25 | it | Supporto WhiteDesk | Nuova richiesta di supporto | Hai ricevuto una risposta alla tua richiesta di supporto | Risposta dell'utente |
+| 26 | ja | WhiteDesk サポート | 新しいサポートリクエスト | サポートリクエストに返信がありました | ユーザーからの返信 |
+| 27 | ka | WhiteDesk მხარდაჭერა | ახალი მხარდაჭერის მოთხოვნა | თქვენს მხარდაჭერის მოთხოვნაზე პასუხი მოვიდა | მომხმარებლის პასუხი |
+| 28 | kk | WhiteDesk Қолдау | Жаңа қолдау сұрауы | Қолдау сұрауыңызға жауап келді | Пайдаланушы жауабы |
+| 29 | ko | WhiteDesk 지원 | 새 지원 요청 | 지원 요청에 답변이 도착했습니다 | 사용자 답변 |
+| 30 | ky | WhiteDesk Колдоо | Жаңы колдоо өтүнүчү | Колдоо өтүнүчүңүзгө жооп келди | Колдонуучунун жообу |
+| 31 | lt | WhiteDesk Pagalba | Nauja pagalbos užklausa | Gautas atsakymas į jūsų pagalbos užklausą | Vartotojo atsakymas |
+| 32 | lv | WhiteDesk Atbalsts | Jauns atbalsta pieprasījums | Saņemta atbilde uz jūsu atbalsta pieprasījumu | Lietotāja atbilde |
+| 33 | mn | WhiteDesk Дэмжлэг | Шинэ дэмжлэгийн хүсэлт | Таны дэмжлэгийн хүсэлтэд хариу ирлээ | Хэрэглэгчийн хариу |
+| 34 | ms | Sokongan WhiteDesk | Permintaan sokongan baharu | Balasan diterima untuk permintaan sokongan anda | Balasan pengguna |
+| 35 | my | WhiteDesk ပံ့ပိုးမှု | ပံ့ပိုးမှုတောင်းဆိုချက်အသစ် | သင့်ပံ့ပိုးမှုတောင်းဆိုချက်အတွက် ပြန်ကြားချက်ရောက်ရှိပါပြီ | အသုံးပြုသူပြန်ကြားချက် |
+| 36 | nl | WhiteDesk Ondersteuning | Nieuw ondersteuningsverzoek | Er is een antwoord op uw ondersteuningsverzoek | Antwoord van gebruiker |
+| 37 | no | WhiteDesk Brukerstøtte | Ny støtteforespørsel | Det har kommet svar på støtteforespørselen din | Brukersvar |
+| 38 | pl | Wsparcie WhiteDesk | Nowe zgłoszenie wsparcia | Otrzymano odpowiedź na Twoje zgłoszenie wsparcia | Odpowiedź użytkownika |
+| 39 | pt | Suporte WhiteDesk | Nova solicitação de suporte | Sua solicitação de suporte recebeu uma resposta | Resposta do usuário |
+| 40 | ro | Suport WhiteDesk | Cerere nouă de suport | Ați primit un răspuns la cererea dvs. de suport | Răspuns utilizator |
+| 41 | ru | Поддержка WhiteDesk | Новый запрос в поддержку | Получен ответ на ваш запрос в поддержку | Ответ пользователя |
+| 42 | sk | Podpora WhiteDesk | Nová žiadosť o podporu | Na vašu žiadosť o podporu prišla odpoveď | Odpoveď používateľa |
+| 43 | sl | Podpora WhiteDesk | Nova zahteva za podporo | Prejeli ste odgovor na vašo zahtevo za podporo | Odgovor uporabnika |
+| 44 | sq | Mbështetja WhiteDesk | Kërkesë e re për mbështetje | Kërkesa juaj për mbështetje mori një përgjigje | Përgjigjja e përdoruesit |
+| 45 | sr | WhiteDesk Подршка | Нови захтев за подршку | Стигао је одговор на ваш захтев за подршку | Одговор корисника |
+| 46 | sv | WhiteDesk Support | Ny supportförfrågan | Du har fått svar på din supportförfrågan | Användarsvar |
+| 47 | sw | Msaada wa WhiteDesk | Ombi jipya la msaada | Jibu limewasili kwa ombi lako la msaada | Jibu la mtumiaji |
+| 48 | ta | WhiteDesk ஆதரவு | புதிய ஆதரவு கோரிக்கை | உங்கள் ஆதரவு கோரிக்கைக்கு பதில் வந்துள்ளது | பயனர் பதில் |
+| 49 | th | ฝ่ายสนับสนุน WhiteDesk | คำขอความช่วยเหลือใหม่ | มีการตอบกลับคำขอความช่วยเหลือของคุณแล้ว | การตอบกลับจากผู้ใช้ |
+| 50 | tl | Suporta ng WhiteDesk | Bagong kahilingan sa suporta | May dumating na tugon sa iyong kahilingan sa suporta | Tugon ng user |
+| 51 | tr | WhiteDesk Destek | Yeni destek talebi | Destek talebinize yanıt geldi | Kullanıcı yanıtı |
+| 52 | uk | Підтримка WhiteDesk | Новий запит на підтримку | На ваш запит на підтримку надійшла відповідь | Відповідь користувача |
+| 53 | ur | WhiteDesk سپورٹ | نئی سپورٹ درخواست | آپ کی سپورٹ درخواست کا جواب آ گیا ہے | صارف کا جواب |
+| 54 | uz | WhiteDesk Qo'llab-quvvatlash | Yangi qo'llab-quvvatlash so'rovi | Qo'llab-quvvatlash so'rovingizga javob keldi | Foydalanuvchi javobi |
+| 55 | vi | Hỗ trợ WhiteDesk | Yêu cầu hỗ trợ mới | Yêu cầu hỗ trợ của bạn đã có phản hồi | Phản hồi từ người dùng |
+| 56 | zh-CN | WhiteDesk 支持 | 新的支持请求 | 您的支持请求已收到回复 | 用户回复 |
+| 57 | zh-HK | WhiteDesk 支援 | 新的支援請求 | 您的支援請求已收到回覆 | 用戶回覆 |
+| 58 | zh-SG | WhiteDesk 支持 | 新的支持请求 | 您的支持请求已收到回复 | 用户回复 |
+| 59 | zh-TW | WhiteDesk 支援 | 新的支援請求 | 您的支援請求已收到回覆 | 使用者回覆 |
+| 60 | zh | WhiteDesk 支持 | 新的支持请求 | 您的支持请求已收到回复 | 用户回复 |

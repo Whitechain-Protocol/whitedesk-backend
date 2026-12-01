@@ -1144,6 +1144,117 @@ export default {
           });
         }
 
+        // 4.4b Telsiz Yayını Bildirim Susturma (action: 'cancel_broadcast_org')
+        // Arayan yayını kapattığında veya görüşme başladığında açmamış üyelere giden zili susturur
+        if (action === 'cancel_broadcast_org') {
+          const { callerWhiteId, orgId, ticketId, tenantId, targetMembers } = body;
+          const cleanCaller = (callerWhiteId || '').toLowerCase().trim();
+          const callerBlind = await computeBlindId(cleanCaller);
+          const cleanTenant = (tenantId || '').toLowerCase().trim();
+          const canonicalTenant = (!cleanTenant || cleanTenant === 'default' || cleanTenant === 'unassigned' || cleanTenant.startsWith('ent_1fc4c76b722c'))
+            ? 'ent_1fc4c76b722c'
+            : cleanTenant.replace(/[^a-z0-9_-]/g, '_');
+          const isSpecificOrg = orgId && orgId !== 'all' && orgId !== '*' && orgId !== 'global';
+          const cleanOrg = isSpecificOrg ? String(orgId).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_') : 'all';
+          const pttRoomName = `wd_ptt_t_${canonicalTenant}_org_${cleanOrg}`;
+
+          const connectedPeerIds = new Set<string>();
+          try {
+            const roomRow = await env.DB.prepare('SELECT offer_sdp, updated_at FROM ephemeral_signals WHERE room_name = ?').bind(pttRoomName).first<any>();
+            if (roomRow && roomRow.offer_sdp && typeof roomRow.offer_sdp === 'string' && roomRow.offer_sdp.trim().startsWith('{')) {
+              const parsedOffer = JSON.parse(roomRow.offer_sdp);
+              const peers = Array.isArray(parsedOffer.activePeers) ? parsedOffer.activePeers : [];
+              const nowTs = Date.now();
+              for (const p of peers) {
+                const pid = String(p?.whiteId || '').toLowerCase().trim();
+                const pts = Number(p?.ts || roomRow.updated_at || 0);
+                if (pid && nowTs - pts < 600_000) {
+                  connectedPeerIds.add(pid);
+                  connectedPeerIds.add(await computeBlindId(pid));
+                }
+              }
+            }
+          } catch {}
+
+          const excludedIds = new Set<string>([cleanCaller, callerBlind, ...Array.from(connectedPeerIds)].filter(Boolean));
+          let excludedTokens = new Set<string>();
+          if (excludedIds.size > 0) {
+            const exList = Array.from(excludedIds);
+            const exPlaceholders = exList.map(() => '?').join(',');
+            const { results: exRows } = await env.DB.prepare(`
+              SELECT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
+              WHERE LOWER(white_id) IN (${exPlaceholders}) OR LOWER(blind_id) IN (${exPlaceholders})
+            `).bind(...exList, ...exList).all<any>();
+            excludedTokens = new Set((exRows || []).map((r: any) => r.push_token).filter(Boolean));
+          }
+
+          const targetIdSet = new Set<string>();
+          if (Array.isArray(targetMembers) && targetMembers.length > 0) {
+            for (const m of targetMembers) {
+              const rawM = String(m || '').toLowerCase().trim();
+              if (rawM) {
+                targetIdSet.add(rawM);
+                targetIdSet.add(await computeBlindId(rawM));
+              }
+            }
+          }
+
+          const { results: tenantAdminsRaw } = await env.DB.prepare(`
+            SELECT white_id, blind_id, org_id FROM whitedesk_admins
+            WHERE is_active = 1 AND (LOWER(enterprise_blind_id) = ? OR LOWER(enterprise_blind_id) = ? OR ? = '' OR ? = 'default')
+          `).bind(cleanTenant, canonicalTenant, cleanTenant, cleanTenant).all<any>();
+
+          let tenantAdmins = tenantAdminsRaw || [];
+          if (isSpecificOrg) {
+            tenantAdmins = tenantAdmins.filter((a: any) => !a.org_id || a.org_id === 'all' || a.org_id === 'default' || String(a.org_id).toLowerCase() === cleanOrg);
+          }
+
+          for (const a of tenantAdmins) {
+            if (a.white_id) {
+              const w = String(a.white_id).toLowerCase().trim();
+              targetIdSet.add(w);
+              targetIdSet.add(await computeBlindId(w));
+            }
+            if (a.blind_id) {
+              targetIdSet.add(String(a.blind_id).toLowerCase().trim());
+            }
+          }
+
+          for (const exId of excludedIds) {
+            targetIdSet.delete(exId);
+          }
+
+          const targetIds = Array.from(targetIdSet).filter(Boolean);
+          let tokensToCancel: string[] = [];
+          if (targetIds.length > 0) {
+            const placeholders = targetIds.map(() => '?').join(',');
+            const { results: devices } = await env.DB.prepare(`
+              SELECT DISTINCT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
+              WHERE (LOWER(white_id) IN (${placeholders}) OR LOWER(blind_id) IN (${placeholders}))
+            `).bind(...targetIds, ...targetIds).all<any>();
+            tokensToCancel = (devices || [])
+              .map((d: any) => d.push_token)
+              .filter((t: string) => t && !excludedTokens.has(t));
+          }
+
+          if (tokensToCancel.length > 0) {
+            await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, tokensToCancel, {
+              priority: 'high',
+              ttl: '30s',
+              data: {
+                type: 'cancel_call',
+                ticketId: ticketId ? String(ticketId) : '',
+                orgId: orgId || '',
+                callerWhiteId: callerBlind,
+              },
+            });
+          }
+
+          return new Response(JSON.stringify({ success: true, cancelledCount: tokensToCancel.length }), {
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
         // 4.5 Genel Bildirim Gönderimi Fallback (Yeni Bilet & Bilet Yanıtı Push)
         const {
           targetWhiteId,

@@ -42,6 +42,25 @@ export class VoiceCallService {
   public activeOrgId: string = '';
   public ownWhiteId: string = '';
   public ownCustomAlias: string = '';
+  private lastOrgBroadcastContext: {
+    tenantId: string;
+    orgId: string;
+    ticketId: string;
+    targetMembers: string[];
+  } | null = null;
+
+  private cancelPendingOrgBroadcastPush(callerWhiteId?: string): void {
+    const ctx = this.lastOrgBroadcastContext;
+    if (!ctx) return;
+    this.lastOrgBroadcastContext = null;
+    void apiClient.sendCancelBroadcastPttPushNotification(
+      callerWhiteId || this.getOwnSessionWhiteId() || '',
+      ctx.orgId,
+      ctx.ticketId,
+      ctx.tenantId,
+      ctx.targetMembers
+    );
+  }
 
   setOwnIdentity(whiteId?: string | null, customAlias?: string | null): void {
     if (whiteId && whiteId.trim()) {
@@ -478,11 +497,11 @@ export class VoiceCallService {
       }
     } catch {}
 
-    // KURAL 3: Yalnızca havuzda bağlı OLMAYAN cihazlara davet zili gönderilir
+    // KURAL 3: Havuzda zaten aktif görüşme varsa sonradan katılan cihaz diğer üyelerin zilini tekrar çaldırmaz
     const unconnectedTargets = normalizedTargets.filter(
       (id) => id && id.toLowerCase() !== callerWhiteId.toLowerCase() && !connectedPoolIds.has(id.toLowerCase())
     );
-    const skipPush = hasPeersInPool && unconnectedTargets.length === 0;
+    const skipPush = hasPeersInPool;
 
     this.resetFullState();
     if (!hasPeersInPool) {
@@ -527,6 +546,15 @@ export class VoiceCallService {
       unconnectedTargets,
       skipPush
     );
+
+    this.lastOrgBroadcastContext = !skipPush
+      ? {
+          tenantId,
+          orgId: cleanOrgId,
+          ticketId: this.currentSession.ticketId,
+          targetMembers: unconnectedTargets,
+        }
+      : null;
 
     if (hasPeersInPool) {
       // Havuzda en az 1 cihaz olduğu için giden zil çalmadan doğrudan bağlı konuma geç!
@@ -670,6 +698,7 @@ export class VoiceCallService {
         await pttBroadcastService.broadcastPeerEvent(roomName, role || 'callee', 'left', myAlias, myId);
       }
       if (wasOutgoingRinging && roomName) {
+        this.cancelPendingOrgBroadcastPush(myId);
         await apiClient.publishFastSignal(roomName, role, 'hangup');
         signalingService.schedulePendingDeletion(roomName, 1500);
       }
@@ -915,10 +944,16 @@ export class VoiceCallService {
   private establishConnectedState(force: boolean = false) {
     if (!this.currentSession) return;
     if (!force && this.currentSession.state === 'connected' && this.currentSession.scope !== 'org_group') return;
+    const wasOutgoingRinging = this.currentSession.state === 'outgoing_ringing';
     this.currentSession.state = 'connected';
     this.currentSession.isStandby = false;
     this.currentSession.startTime = this.currentSession.startTime || Date.now();
     this.notify();
+
+    // Telsiz yayınında görüşme başladığı an açmamış diğer üyelere giden bildirimi sustur
+    if (this.currentSession.scope === 'org_group' && wasOutgoingRinging) {
+      this.cancelPendingOrgBroadcastPush(this.getOwnSessionWhiteId());
+    }
 
     InWhiteRingtone.stopRingtone();
     InWhiteRingtone.stopRingback();

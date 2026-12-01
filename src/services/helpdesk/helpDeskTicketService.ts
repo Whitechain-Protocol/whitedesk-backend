@@ -514,10 +514,10 @@ export const helpDeskTicketService = {
                 pushTargetBlindId,
                 blindId,
                 {
-                  titleTr: i18nService.t('ticket_service.push_new_ticket_title'),
-                  titleEn: i18nService.t('ticket_service.push_new_ticket_title_en'),
-                  bodyTr: `${senderAlias || i18nService.t('ticket_service.default_user_alias')}: ${subject}`,
-                  bodyEn: `${senderAlias || i18nService.t('ticket_service.default_user_alias_en')}: ${subject}`,
+                  titleTr: i18nService.t('ticket_service.push_support_title'),
+                  titleEn: i18nService.t('ticket_service.push_support_title_en'),
+                  bodyTr: i18nService.t('ticket_service.push_new_ticket_title'),
+                  bodyEn: i18nService.t('ticket_service.push_new_ticket_title_en'),
                   ticketId,
                 }
               );

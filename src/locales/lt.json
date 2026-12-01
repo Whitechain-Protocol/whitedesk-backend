@@ -84,12 +84,12 @@
     "global_admin_pending_title": "⭐ Globalaus administratoriaus užklausa gauta",
     "go_to_desktop": "Eiti į darbalaukį",
     "go_to_helpdesk": "Eiti į pagalbos tarnybą",
-    "hud_helper_text": "Sulygiuokite įkūrėjo, globalaus administratoriaus arba personalo QR kodą rėmelyje",
+    "hud_helper_text": "Sulygiuokite QR kodą rėmelyje",
     "hud_title": "WHITEDESK QR SKAITYTUVAS",
     "invalid_qr_desc": "Nuskaitytame QR kode nėra galiojančio WhiteDesk įgaliojimo ar registracijos rakto.",
     "invalid_qr_title": "Netinkamas WhiteDesk kodas",
-    "manual_input_placeholder": "Įklijuokite rakto maišą čia",
-    "manual_modal_desc": "Įklijuokite įkūrėjo maišą (tw_founder_...), globalaus administratoriaus maišą (ga_cosmos_...) arba personalo maišą (usr_div_...):",
+    "manual_input_placeholder": "Raktas...",
+    "manual_modal_desc": "Įklijuokite administratoriaus pateiktą raktą",
     "manual_modal_title": "Įveskite WhiteDesk raktą",
     "open_helpdesk": "Atidaryti pagalbos tarnybą",
     "operation_success_title": "Operacija sėkminga",
@@ -1117,11 +1117,11 @@
       },
       "pii_redaction": {
         "title": "Automatinis duomenų slėpimas įrenginyje",
-        "description": "Užmaskuoja asmens duomenis, tokius kaip mokėjimo kortelės, asmens kodai, IBAN ir API raktai, tiesiai įrenginyje prieš užklausoms pasiekiant serverį.",
-        "mask_cards": "Kredito ir debeto kortelės (Luhno algoritmas)",
-        "mask_identity": "Nacionaliniai asmens kodai (matematinis patikrinimas)",
-        "mask_iban": "IBAN numeriai (tarptautiniai ir vietiniai)",
-        "mask_secrets": "API raktai, slaptažodžiai ir JWT žetonai"
+        "description": "Įrenginyje užmaskuoja jautrius duomenis, pvz., mokėjimo korteles, asmens dokumentus, banko sąskaitas ir API raktus prieš siunčiant į serverį.",
+        "mask_cards": "Mokėjimo kortelės",
+        "mask_identity": "Asmens tapatybės dokumentai ir pasai",
+        "mask_iban": "Banko sąskaitų numeriai (IBAN / SWIFT)",
+        "mask_secrets": "Prieigos raktai ir paslaptys"
       }
     },
     "cert_export_dialog_title": "„{orgName}“ organizacijos viešasis raktas (org_pub)",
@@ -1650,9 +1650,9 @@
     "general_support_org": "Bendroji pagalba",
     "no_reason_provided": "Priežastis nenurodyta.",
     "push_new_ticket_title": "Nauja pagalbos užklausa",
-    "push_support_message_body": "Gavote pranešimą iš „inWhite“ pagalbos tarnybos",
-    "push_support_title": "inWhite pagalba",
-    "push_user_message_body": "inWhite naudotojo pranešimas",
+    "push_support_message_body": "Gautas atsakymas į jūsų pagalbos užklausą",
+    "push_support_title": "WhiteDesk Pagalba",
+    "push_user_message_body": "Vartotojo atsakymas",
     "push_whisper_body": "{sender} atsiuntė jums konfidencialų šnabždesį (#{ticketId})",
     "push_whisper_default_admin": "Administratorius",
     "push_whisper_title": "🔒 Konfidencialus šnabždesys",
@@ -1671,12 +1671,12 @@
     "transfer_reject_failed": "Nepavyko atmesti užklausos.",
     "push_new_ticket_title_en": "Nauja pagalbos užklausa",
     "default_user_alias_en": "Naudotojas",
-    "push_support_title_en": "WhiteDesk pagalba",
-    "push_support_message_body_en": "Gavote pranešimą iš „WhiteDesk“ pagalbos tarnybos",
+    "push_support_title_en": "WhiteDesk Pagalba",
+    "push_support_message_body_en": "Gautas atsakymas į jūsų pagalbos užklausą",
     "push_whisper_title_en": "🔒 Konfidencialus šnabždesys",
     "push_whisper_default_admin_en": "Administratorius",
     "push_whisper_body_en": "{sender} atsiuntė jums šnabždesį (#{ticketId})",
-    "push_user_message_body_en": "WhiteDesk naudotojo pranešimas"
+    "push_user_message_body_en": "Vartotojo atsakymas"
   },
   "voice": {
     "call": {

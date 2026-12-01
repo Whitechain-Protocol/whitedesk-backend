@@ -84,12 +84,12 @@
     "global_admin_pending_title": "⭐ Pääylläpitäjäpyyntö vastaanotettu",
     "go_to_desktop": "Siirry työpöydälle",
     "go_to_helpdesk": "Siirry tukipalveluun",
-    "hud_helper_text": "Kohdista perustajan, pääylläpitäjän tai henkilöstön käyttöönoton QR-koodi kehyksen sisälle",
+    "hud_helper_text": "Kohdista QR-koodi kehyksen sisään",
     "hud_title": "WHITEDESK QR-SKANNERI",
     "invalid_qr_desc": "Skannattu QR-koodi ei sisällä kelvollista WhiteDesk-valtuutus- tai käyttöönottoavainta.",
     "invalid_qr_title": "Virheellinen WhiteDesk-koodi",
-    "manual_input_placeholder": "Liitä avaintiiviste tähän",
-    "manual_modal_desc": "Liitä perustajan tiiviste (tw_founder_...), pääylläpitäjän tiiviste (ga_cosmos_...) tai henkilöstön tiiviste (usr_div_...):",
+    "manual_input_placeholder": "Avain...",
+    "manual_modal_desc": "Liitä ylläpitäjän toimittama avain",
     "manual_modal_title": "Syötä WhiteDesk-avain",
     "open_helpdesk": "Avaa tukipalvelu",
     "operation_success_title": "Toiminto onnistui",
@@ -1117,11 +1117,11 @@
       },
       "pii_redaction": {
         "title": "Automaattinen tietojen peittäminen laitteessa",
-        "description": "Peittää henkilötiedot, kuten maksukortit, henkilötunnukset, IBAN-numerot ja API-avaimet, suoraan laitteessa ennen kuin tukipyynnöt saavuttavat palvelimen.",
-        "mask_cards": "Luotto- ja pankkikortit (Luhn-algoritmi)",
-        "mask_identity": "Henkilötunnukset (Matemaattinen tarkistus)",
-        "mask_iban": "IBAN-tilinumerot (Kansainväliset ja paikalliset)",
-        "mask_secrets": "API-avaimet, salasanat ja JWT-valtuudet"
+        "description": "Peittää arkaluontoiset tiedot, kuten maksukortit, henkilötunnukset, pankkitilit ja API-avaimet laitteessa ennen palvelimelle lähettämistä.",
+        "mask_cards": "Maksukortit",
+        "mask_identity": "Kansalliset tunnukset ja passit",
+        "mask_iban": "Pankkitilinumerot (IBAN / SWIFT)",
+        "mask_secrets": "Pääsyavaimet ja salaisuudet"
       }
     },
     "cert_export_dialog_title": "{orgName} Organisaation julkinen avain (org_pub)",
@@ -1650,9 +1650,9 @@
     "general_support_org": "Yleinen tuki",
     "no_reason_provided": "Syytä ei ilmoitettu.",
     "push_new_ticket_title": "Uusi tukipyyntö",
-    "push_support_message_body": "Sinulle on viesti inWhite-tuelta",
-    "push_support_title": "inWhite-tuki",
-    "push_user_message_body": "inWhite-käyttäjäviesti",
+    "push_support_message_body": "Tukipyyntöösi on vastattu",
+    "push_support_title": "WhiteDesk Tuki",
+    "push_user_message_body": "Käyttäjän vastaus",
     "push_whisper_body": "{sender} lähetti sinulle luottamuksellisen kuiskauksen (#{ticketId})",
     "push_whisper_default_admin": "Ylläpitäjä",
     "push_whisper_title": "🔒 Luottamuksellinen kuiskaus",
@@ -1671,12 +1671,12 @@
     "transfer_reject_failed": "Tukipyynnön hylkääminen epäonnistui.",
     "push_new_ticket_title_en": "Uusi tukipyyntö",
     "default_user_alias_en": "Käyttäjä",
-    "push_support_title_en": "WhiteDesk-tuki",
-    "push_support_message_body_en": "Sinulle on viesti WhiteDesk-tuelta",
+    "push_support_title_en": "WhiteDesk Tuki",
+    "push_support_message_body_en": "Tukipyyntöösi on vastattu",
     "push_whisper_title_en": "🔒 Luottamuksellinen kuiskaus",
     "push_whisper_default_admin_en": "Ylläpitäjä",
     "push_whisper_body_en": "{sender} lähetti sinulle kuiskauksen (#{ticketId})",
-    "push_user_message_body_en": "WhiteDesk-käyttäjäviesti"
+    "push_user_message_body_en": "Käyttäjän vastaus"
   },
   "voice": {
     "call": {

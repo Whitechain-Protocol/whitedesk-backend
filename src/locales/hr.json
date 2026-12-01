@@ -84,12 +84,12 @@
     "global_admin_pending_title": "⭐ Zahtjev za globalnog administratora zaprimljen",
     "go_to_desktop": "Prijeđi na desktop aplikaciju",
     "go_to_helpdesk": "Idi u centar za podršku",
-    "hud_helper_text": "Poravnajte QR kod za uvođenje Osnivača, Globalnog administratora ili osoblja unutar okvira",
+    "hud_helper_text": "Poravnajte QR kod unutar okvira",
     "hud_title": "WHITEDESK QR SKENER",
     "invalid_qr_desc": "Skenirani QR kod ne sadrži valjani WhiteDesk ključ za autorizaciju ili pristupanje.",
     "invalid_qr_title": "Nevažeći WhiteDesk kod",
-    "manual_input_placeholder": "Ovdje zalijepite hash ključa",
-    "manual_modal_desc": "Zalijepite hash Osnivača (tw_founder_...), hash Globalnog administratora (ga_cosmos_...) ili hash osoblja (usr_div_...):",
+    "manual_input_placeholder": "Ključ...",
+    "manual_modal_desc": "Zalijepite ključ koji je poslao administrator",
     "manual_modal_title": "Unesite WhiteDesk ključ",
     "open_helpdesk": "Otvori centar za podršku",
     "operation_success_title": "Operacija uspješna",
@@ -1117,11 +1117,11 @@
       },
       "pii_redaction": {
         "title": "Automatska redakcija podataka na uređaju",
-        "description": "Maskira osobne podatke poput platnih kartica, osobnih identifikacijskih brojeva, IBAN-ova i API ključeva izravno na uređaju prije nego što zahtjevi stignu do poslužitelja.",
-        "mask_cards": "Kreditne i debitne kartice (Luhnov algoritam)",
-        "mask_identity": "Osobni identifikacijski brojevi (Matematička provjera)",
-        "mask_iban": "IBAN brojevi (Međunarodni i lokalni)",
-        "mask_secrets": "API ključevi, lozinke i JWT tokeni"
+        "description": "Maskira osjetljive podatke poput platnih kartica, nacionalnih identifikacija, bankovnih računa i API ključeva na uređaju prije slanja.",
+        "mask_cards": "Platne kartice",
+        "mask_identity": "Nacionalne iskaznice i putovnice",
+        "mask_iban": "Brojevi bankovnih računa (IBAN / SWIFT)",
+        "mask_secrets": "Pristupni ključevi i tajne"
       }
     },
     "cert_export_dialog_title": "{orgName} Javni ključ organizacije (org_pub)",
@@ -1650,9 +1650,9 @@
     "general_support_org": "Opća podrška",
     "no_reason_provided": "Nije naveden razlog.",
     "push_new_ticket_title": "Novi zahtjev za podršku",
-    "push_support_message_body": "Imate poruku od inWhite podrške",
-    "push_support_title": "inWhite podrška",
-    "push_user_message_body": "Poruka korisnika inWhite",
+    "push_support_message_body": "Stigao je odgovor na vaš zahtjev za podršku",
+    "push_support_title": "WhiteDesk Podrška",
+    "push_user_message_body": "Odgovor korisnika",
     "push_whisper_body": "{sender} vam je poslao/la povjerljivi šapat (#{ticketId})",
     "push_whisper_default_admin": "Administrator",
     "push_whisper_title": "🔒 Povjerljivi šapat",
@@ -1671,12 +1671,12 @@
     "transfer_reject_failed": "Odbijanje zahtjeva nije uspjelo.",
     "push_new_ticket_title_en": "Novi zahtjev za podršku",
     "default_user_alias_en": "Korisnik",
-    "push_support_title_en": "WhiteDesk podrška",
-    "push_support_message_body_en": "Imate poruku od WhiteDesk podrške",
+    "push_support_title_en": "WhiteDesk Podrška",
+    "push_support_message_body_en": "Stigao je odgovor na vaš zahtjev za podršku",
     "push_whisper_title_en": "🔒 Povjerljivi šapat",
     "push_whisper_default_admin_en": "Administrator",
     "push_whisper_body_en": "{sender} vam je poslao/la šapat (#{ticketId})",
-    "push_user_message_body_en": "Poruka korisnika WhiteDesk"
+    "push_user_message_body_en": "Odgovor korisnika"
   },
   "voice": {
     "call": {

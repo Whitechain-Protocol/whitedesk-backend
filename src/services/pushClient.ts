@@ -201,6 +201,42 @@ export const pushClient = {
   },
 
   /**
+   * Silences ringing Org PTT notifications for members who have not answered yet
+   * (triggered when caller hangs up OR when call transitions to connected).
+   */
+  async sendCancelBroadcastPttPushNotification(
+    callerWhiteId: string,
+    orgId: string,
+    ticketId?: string,
+    tenantId?: string,
+    targetMembers?: string[],
+    backendUrl: string = DEFAULT_BACKEND_URL
+  ): Promise<boolean> {
+    try {
+      const sanitizedUrl = backendUrl.replace(/\/$/, '');
+      const response = await fetch(`${sanitizedUrl}/api/push`, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'cancel_broadcast_org',
+          callerWhiteId,
+          orgId,
+          ticketId,
+          tenantId: tenantId || 'default',
+          targetMembers: targetMembers || [],
+        }),
+      });
+      return response.ok;
+    } catch (err) {
+      console.warn('pushClient: Failed to send cancel broadcast PTT push notification:', err);
+      return false;
+    }
+  },
+
+  /**
    * Registers the iOS PushKit VoIP device token (separate from the Expo push token).
    */
   async registerVoipToken(

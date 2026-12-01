@@ -234,7 +234,6 @@ export default function WhiteDeskScannerScreen({ navigation }: any) {
           </TouchableOpacity>
           <View style={{ alignItems: 'center' }}>
             <Text style={styles.hudHeaderTitle}>{t('scanner.hud_title')}</Text>
-            <Text style={styles.hudHeaderSubtitle}>{t('scanner.hud_subtitle')}</Text>
           </View>
           <TouchableOpacity 
             onPress={() => setFacing(prev => prev === 'back' ? 'front' : 'back')} 

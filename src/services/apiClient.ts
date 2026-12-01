@@ -43,6 +43,7 @@ export const apiClient = {
   sendCallPushNotification: pushClient.sendCallPushNotification,
   sendCancelCallPushNotification: pushClient.sendCancelCallPushNotification,
   sendBroadcastPttPushNotification: pushClient.sendBroadcastPttPushNotification,
+  sendCancelBroadcastPttPushNotification: pushClient.sendCancelBroadcastPttPushNotification,
   registerVoipToken: pushClient.registerVoipToken,
   sendWakeUpPushNotification: pushClient.sendWakeUpPushNotification,
   sendChatMessagePushNotification: pushClient.sendChatMessagePushNotification,

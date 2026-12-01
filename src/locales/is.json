@@ -84,12 +84,12 @@
     "global_admin_pending_title": "⭐ Beiðni um yfirstjórnanda móttekin",
     "go_to_desktop": "Fara á skjáborð",
     "go_to_helpdesk": "Fara á þjónustuborð",
-    "hud_helper_text": "Stilltu QR-kóða stofnanda, yfirstjórnanda eða starfsfólks innan rammans",
+    "hud_helper_text": "Stilltu QR-kóðann inn í rammann",
     "hud_title": "WHITEDESK QR-SKANNI",
     "invalid_qr_desc": "Skannaði QR-kóðinn inniheldur ekki gildan WhiteDesk heimildar- eða virkjunarlykil.",
     "invalid_qr_title": "Ógildur WhiteDesk kóði",
-    "manual_input_placeholder": "Límdu lykilhakkið hér",
-    "manual_modal_desc": "Límdu hakk stofnanda (tw_founder_...), hakk yfirstjórnanda (ga_cosmos_...) eða hakk starfsmanns (usr_div_...):",
+    "manual_input_placeholder": "Lykill...",
+    "manual_modal_desc": "Límdu lykilinn sem stjórnandi sendi",
     "manual_modal_title": "Sláðu inn WhiteDesk lykil",
     "open_helpdesk": "Opna þjónustuborð",
     "operation_success_title": "Aðgerð tókst",
@@ -1117,11 +1117,11 @@
       },
       "pii_redaction": {
         "title": "Sjálfvirk huliðsvörn gagna á tæki",
-        "description": "Felur persónuupplýsingar á borð við greiðslukort, kennitölur, IBAN-númer og API-lykla beint á tækinu áður en beiðnir berast netþjóninum.",
-        "mask_cards": "Kredit- og debetkort (Luhn-reiknirit)",
-        "mask_identity": "Kennitölur (Stærðfræðileg sannprófun)",
-        "mask_iban": "IBAN-númer (Alþjóðleg og innlend)",
-        "mask_secrets": "API-lyklar, lykilorð og JWT-tókar"
+        "description": "Felur viðkvæm gögn á borð við greiðslukort, kennitölur, bankareikninga og API-lykla á tækinu áður en beiðnir berast netþjóni.",
+        "mask_cards": "Greiðslukort",
+        "mask_identity": "Þjóðarskilríki og vegabréf",
+        "mask_iban": "Bankareikningsnúmer (IBAN / SWIFT)",
+        "mask_secrets": "Aðgangslyklar og leyndarmál"
       }
     },
     "cert_export_dialog_title": "{orgName} Dreifilykill stofnunar (org_pub)",
@@ -1650,9 +1650,9 @@
     "general_support_org": "Almenn aðstoð",
     "no_reason_provided": "Engin ástæða gefin upp.",
     "push_new_ticket_title": "Ný þjónustubeiðni",
-    "push_support_message_body": "Þú átt skilaboð frá inWhite þjónustuborði",
-    "push_support_title": "inWhite þjónustuborð",
-    "push_user_message_body": "Skilaboð frá inWhite notanda",
+    "push_support_message_body": "Svar barst við þjónustubeiðni þinni",
+    "push_support_title": "WhiteDesk Aðstoð",
+    "push_user_message_body": "Svar notanda",
     "push_whisper_body": "{sender} sendi þér trúnaðarhvísl (#{ticketId})",
     "push_whisper_default_admin": "Stjórnandi",
     "push_whisper_title": "🔒 Trúnaðarhvísl",
@@ -1671,12 +1671,12 @@
     "transfer_reject_failed": "Mistókst að hafna beiðni.",
     "push_new_ticket_title_en": "Ný þjónustubeiðni",
     "default_user_alias_en": "Notandi",
-    "push_support_title_en": "WhiteDesk þjónustuborð",
-    "push_support_message_body_en": "Þú átt skilaboð frá WhiteDesk þjónustuborði",
+    "push_support_title_en": "WhiteDesk Aðstoð",
+    "push_support_message_body_en": "Svar barst við þjónustubeiðni þinni",
     "push_whisper_title_en": "🔒 Trúnaðarhvísl",
     "push_whisper_default_admin_en": "Stjórnandi",
     "push_whisper_body_en": "{sender} sendi þér hvísl (#{ticketId})",
-    "push_user_message_body_en": "Skilaboð frá WhiteDesk notanda"
+    "push_user_message_body_en": "Svar notanda"
   },
   "voice": {
     "call": {

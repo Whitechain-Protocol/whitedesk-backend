@@ -84,12 +84,12 @@
     "global_admin_pending_title": "⭐ Otrzymano wniosek o Administratora globalnego",
     "go_to_desktop": "Przejdź do pulpitu",
     "go_to_helpdesk": "Przejdź do Centrum Wsparcia",
-    "hud_helper_text": "Umieść w ramce kod QR wdrożenia Założyciela, Administratora globalnego lub Personelu",
+    "hud_helper_text": "Wyrównaj kod QR w ramce",
     "hud_title": "SKANER QR WHITEDESK",
     "invalid_qr_desc": "Zeskanowany kod QR nie zawiera prawidłowego klucza autoryzacji ani wdrożenia WhiteDesk.",
     "invalid_qr_title": "Nieprawidłowy kod WhiteDesk",
-    "manual_input_placeholder": "Wklej tutaj skrót klucza",
-    "manual_modal_desc": "Wklej skrót Założyciela (tw_founder_...), skrót Administratora globalnego (ga_cosmos_...) lub skrót Personelu (usr_div_...):",
+    "manual_input_placeholder": "Klucz...",
+    "manual_modal_desc": "Wklej klucz przekazany przez administratora",
     "manual_modal_title": "Wprowadź klucz WhiteDesk",
     "open_helpdesk": "Otwórz Centrum Wsparcia",
     "operation_success_title": "Operacja zakończona pomyślnie",
@@ -1117,11 +1117,11 @@
       },
       "pii_redaction": {
         "title": "Automatyczne maskowanie danych na urządzeniu",
-        "description": "Maskuje dane osobowe, takie jak karty płatnicze, numery identyfikacyjne, numery IBAN i klucze API, bezpośrednio na urządzeniu, zanim zgłoszenia dotrą do serwera.",
-        "mask_cards": "Karty kredytowe i debetowe (Algorytm Luhna)",
-        "mask_identity": "Krajowe numery identyfikacyjne (Walidacja matematyczna)",
-        "mask_iban": "Numery IBAN (Międzynarodowe i lokalne)",
-        "mask_secrets": "Klucze API, hasła i tokeny JWT"
+        "description": "Maskuje wrażliwe dane, takie jak karty płatnicze, dokumenty tożsamości, konta bankowe i klucze API, na urządzeniu przed wysłaniem na serwer.",
+        "mask_cards": "Karty płatnicze",
+        "mask_identity": "Dokumenty tożsamości i paszporty",
+        "mask_iban": "Numery kont bankowych (IBAN / SWIFT)",
+        "mask_secrets": "Klucze dostępu i sekrety"
       }
     },
     "cert_export_dialog_title": "Klucz publiczny organizacji {orgName} (org_pub)",
@@ -1650,9 +1650,9 @@
     "general_support_org": "Wsparcie ogólne",
     "no_reason_provided": "Nie podano powodu.",
     "push_new_ticket_title": "Nowe zgłoszenie wsparcia",
-    "push_support_message_body": "Masz wiadomość od wsparcia inWhite",
-    "push_support_title": "Wsparcie inWhite",
-    "push_user_message_body": "Wiadomość użytkownika inWhite",
+    "push_support_message_body": "Otrzymano odpowiedź na Twoje zgłoszenie wsparcia",
+    "push_support_title": "Wsparcie WhiteDesk",
+    "push_user_message_body": "Odpowiedź użytkownika",
     "push_whisper_body": "{sender} wysłał(a) Ci poufny szept (#{ticketId})",
     "push_whisper_default_admin": "Administrator",
     "push_whisper_title": "🔒 Poufny szept",
@@ -1672,11 +1672,11 @@
     "push_new_ticket_title_en": "Nowe zgłoszenie wsparcia",
     "default_user_alias_en": "Użytkownik",
     "push_support_title_en": "Wsparcie WhiteDesk",
-    "push_support_message_body_en": "Masz wiadomość od wsparcia WhiteDesk",
+    "push_support_message_body_en": "Otrzymano odpowiedź na Twoje zgłoszenie wsparcia",
     "push_whisper_title_en": "🔒 Poufny szept",
     "push_whisper_default_admin_en": "Administrator",
     "push_whisper_body_en": "{sender} wysłał(a) Ci szept (#{ticketId})",
-    "push_user_message_body_en": "Wiadomość użytkownika WhiteDesk"
+    "push_user_message_body_en": "Odpowiedź użytkownika"
   },
   "voice": {
     "call": {

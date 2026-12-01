@@ -84,12 +84,12 @@
     "global_admin_pending_title": "⭐ Получена е заявка за Глобален администратор",
     "go_to_desktop": "Към настолното приложение",
     "go_to_helpdesk": "Към Центъра за поддръжка",
-    "hud_helper_text": "Подравнете QR кода за присъединяване на Основател, Глобален администратор или служител в рамката",
+    "hud_helper_text": "Подравнете QR кода в рамката",
     "hud_title": "WHITEDESK QR СКЕНЕР",
     "invalid_qr_desc": "Сканираният QR код не съдържа валиден ключ за упълномощаване или присъединяване към WhiteDesk.",
     "invalid_qr_title": "Невалиден WhiteDesk код",
-    "manual_input_placeholder": "Поставете хеша на ключа тук",
-    "manual_modal_desc": "Поставете хеша на Основател (tw_founder_...), Глобален администратор (ga_cosmos_...) или служител (usr_div_...):",
+    "manual_input_placeholder": "Ключ...",
+    "manual_modal_desc": "Поставете ключа, предоставен от администратора",
     "manual_modal_title": "Въвеждане на WhiteDesk ключ",
     "open_helpdesk": "Отваряне на Центъра за поддръжка",
     "operation_success_title": "Успешна операция",
@@ -1117,11 +1117,11 @@
       },
       "pii_redaction": {
         "title": "Автоматично маскиране на лични данни на устройството",
-        "description": "Маскира лични данни като платежни карти, ЕГН/лични номера, IBAN и API ключове директно на устройството, преди заявките да достигнат сървъра.",
-        "mask_cards": "Кредитни и дебитни карти (алгоритъм на Лун)",
-        "mask_identity": "ЕГН и национални идентификационни номера (математическа валидация)",
-        "mask_iban": "IBAN номера (международни и местни)",
-        "mask_secrets": "API ключове, пароли и JWT токени"
+        "description": "Маскира чувствителни данни като платежни карти, национални документи, банкови сметки и API ключове на устройството преди изпращане.",
+        "mask_cards": "Платежни карти",
+        "mask_identity": "Национални документи и паспорти",
+        "mask_iban": "Банкови сметки (IBAN / SWIFT)",
+        "mask_secrets": "Ключове за достъп и тайни"
       }
     },
     "cert_export_dialog_title": "Публичен ключ на организацията {orgName} (org_pub)",
@@ -1650,9 +1650,9 @@
     "general_support_org": "Обща поддръжка",
     "no_reason_provided": "Не е посочена причина.",
     "push_new_ticket_title": "Нова заявка за поддръжка",
-    "push_support_message_body": "Имате съобщение от Поддръжката на inWhite",
-    "push_support_title": "Поддръжка на inWhite",
-    "push_user_message_body": "Съобщение от потребител на inWhite",
+    "push_support_message_body": "Получихте отговор на заявката си за поддръжка",
+    "push_support_title": "WhiteDesk Поддръжка",
+    "push_user_message_body": "Отговор от потребител",
     "push_whisper_body": "{sender} ви изпрати поверителен шепот (#{ticketId})",
     "push_whisper_default_admin": "Администратор",
     "push_whisper_title": "🔒 Поверителен шепот",
@@ -1671,12 +1671,12 @@
     "transfer_reject_failed": "Неуспешно отхвърляне на заявката.",
     "push_new_ticket_title_en": "Нова заявка за поддръжка",
     "default_user_alias_en": "Потребител",
-    "push_support_title_en": "Поддръжка на WhiteDesk",
-    "push_support_message_body_en": "Имате съобщение от Поддръжката на WhiteDesk",
+    "push_support_title_en": "WhiteDesk Поддръжка",
+    "push_support_message_body_en": "Получихте отговор на заявката си за поддръжка",
     "push_whisper_title_en": "🔒 Поверителен шепот",
     "push_whisper_default_admin_en": "Админ",
     "push_whisper_body_en": "{sender} ви изпрати шепот (#{ticketId})",
-    "push_user_message_body_en": "Съобщение от потребител на WhiteDesk"
+    "push_user_message_body_en": "Отговор от потребител"
   },
   "voice": {
     "call": {
