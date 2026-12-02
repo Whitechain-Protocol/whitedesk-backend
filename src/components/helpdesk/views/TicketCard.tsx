@@ -19,7 +19,7 @@ interface TicketCardProps {
   onPress?: () => void;
   onLongPress?: () => void;
   onTicketPress?: (ticket: HelpDeskTicket) => void;
-  onTicketLongPress?: (ticket: HelpDeskTicket) => void;
+  onTicketLongPress?: (ticket: HelpDeskTicket, pageY?: number) => void;
   onMenuPress?: (ticket: HelpDeskTicket, pageY?: number) => void;
   getLabel: (key: string, trOrParams?: string | Record<string, string | number>, en?: string, maybeParams?: Record<string, string | number>) => string;
   formatWhiteId?: (id: string) => string;
@@ -45,7 +45,9 @@ const TicketCardComponent: React.FC<TicketCardProps> = ({
   containerStyle,
 }) => {
   const effectiveOnPress = onPress ?? (onTicketPress ? () => onTicketPress(ticket) : undefined);
-  const effectiveOnLongPress = onLongPress ?? (onTicketLongPress ? () => onTicketLongPress(ticket) : undefined);
+  const effectiveOnLongPress = onLongPress
+    ? onLongPress
+    : (onTicketLongPress ? (e: any) => onTicketLongPress(ticket, e?.nativeEvent?.pageY) : undefined);
   const renderStatusPill = (status: TicketStatus) => {
     if (status === 'answered') {
       return (
