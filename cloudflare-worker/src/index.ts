@@ -1268,6 +1268,7 @@ export default {
           messageText,
           message,
           ticketId,
+          event_type,
         } = body;
         const targetSet = new Set<string>();
         if (targetWhiteId) {
@@ -1344,6 +1345,7 @@ export default {
             ...(body.data || {}),
             type: 'helpdesk_message',
             isHelpDesk: 'true',
+            event_type: event_type ? String(event_type) : '',
             ticketId: ticketId ? String(ticketId) : '',
             callerWhiteId: senderBlind,
             title: String(resolvedTitle),
@@ -1699,26 +1701,34 @@ export default {
         const keyEnvelopes = typeof body.key_envelopes === 'object' ? JSON.stringify(body.key_envelopes) : (body.key_envelopes || null);
         const pendingAdmins = typeof body.pending_admins === 'object' ? JSON.stringify(body.pending_admins) : (body.pending_admins || null);
 
-        await env.DB.prepare(`
-          INSERT INTO transient_messages (
-            id, ticket_id, ticket_type, thread_id, recipient_blind_id, sender_blind_id,
-            encrypted_payload, key_envelopes, pending_admins, attachment_r2_key, created_at, expires_at
-          )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).bind(
-          id,
-          body.ticket_id,
-          ticketType,
-          threadId,
-          body.recipient_blind_id,
-          body.sender_blind_id,
-          body.encrypted_payload,
-          keyEnvelopes,
-          pendingAdmins,
-          body.attachment_r2_key || null,
-          now,
-          expiresAt
-        ).run();
+        try {
+          await env.DB.prepare(`
+            INSERT INTO transient_messages (
+              id, ticket_id, ticket_type, thread_id, recipient_blind_id, sender_blind_id,
+              encrypted_payload, key_envelopes, pending_admins, attachment_r2_key, created_at, expires_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            id,
+            body.ticket_id,
+            ticketType,
+            threadId,
+            body.recipient_blind_id,
+            body.sender_blind_id,
+            body.encrypted_payload,
+            keyEnvelopes,
+            pendingAdmins,
+            body.attachment_r2_key || null,
+            now,
+            expiresAt
+          ).run();
+        } catch (dbErr) {
+          // Yetim R2 dosyası kalmaması için D1 yazımı başarısız olursa R2 nesnesini anında geri sil (Rollback)
+          if (body.attachment_r2_key && env.BUCKET) {
+            try { await env.BUCKET.delete(body.attachment_r2_key); } catch {}
+          }
+          throw dbErr;
+        }
 
         return new Response(JSON.stringify({ success: true, id, expiresAt }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -1817,53 +1827,54 @@ export default {
       try {
         if (!env.DB) return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
         const { id, r2_key, admin_blind_id } = (await request.json()) as { id?: string; r2_key?: string; admin_blind_id?: string };
+        let resolvedR2Key: string | null = r2_key || null;
+
         if (id) {
-          // Eğer admin_blind_id verilmişse ve satır bir tartışma (pending_admins içeren) ise Burn-on-ACK kontrolü yap
-          if (admin_blind_id) {
-            const { results } = await env.DB.prepare(
-              'SELECT pending_admins, attachment_r2_key FROM transient_messages WHERE id = ?'
-            ).bind(id).all<{ pending_admins: string | null; attachment_r2_key: string | null }>();
+          const row = await env.DB.prepare(
+            'SELECT recipient_blind_id, pending_admins, attachment_r2_key FROM transient_messages WHERE id = ?'
+          ).bind(id).first<{ recipient_blind_id: string | null; pending_admins: string | null; attachment_r2_key: string | null }>();
 
-            const row = results && results[0];
-            if (row && row.pending_admins) {
-              try {
-                let pendingList: string[] = JSON.parse(row.pending_admins);
-                pendingList = pendingList.filter((a) => a !== admin_blind_id);
+          if (row && row.attachment_r2_key && !resolvedR2Key) {
+            resolvedR2Key = row.attachment_r2_key;
+          }
 
-                if (pendingList.length === 0) {
-                  // Tüm adminler teslim aldı -> Satırı ve R2 ekini tamamen buharlaştır
-                  await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
-                  const targetR2Key = r2_key || row.attachment_r2_key;
-                  if (targetR2Key && env.BUCKET) {
-                    try { await env.BUCKET.delete(targetR2Key); } catch {}
-                  }
-                  return new Response(JSON.stringify({ success: true, vaporized: true, id }), {
-                    headers: { 'Content-Type': 'application/json', ...corsHeaders },
-                  });
-                } else {
-                  // Hala bekleyen adminler var -> pending_admins listesini güncelle
-                  await env.DB.prepare('UPDATE transient_messages SET pending_admins = ? WHERE id = ?')
-                    .bind(JSON.stringify(pendingList), id)
-                    .run();
-                  return new Response(JSON.stringify({ success: true, vaporized: false, id, remaining: pendingList.length }), {
-                    headers: { 'Content-Type': 'application/json', ...corsHeaders },
-                  });
-                }
-              } catch {
+          // Tartışma (pending_admins içeren) satırı ise çoklu admin Burn-on-ACK kontrolü yap
+          if (row && row.pending_admins && admin_blind_id) {
+            try {
+              const normCaller = await computeBlindId(admin_blind_id);
+              let pendingList: string[] = JSON.parse(row.pending_admins);
+              pendingList = pendingList.filter((a) => a !== admin_blind_id && a !== normCaller);
+
+              if (pendingList.length === 0) {
                 await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
+              } else {
+                await env.DB.prepare('UPDATE transient_messages SET pending_admins = ? WHERE id = ?')
+                  .bind(JSON.stringify(pendingList), id)
+                  .run();
+                return new Response(JSON.stringify({ success: true, vaporized: false, id, remaining: pendingList.length }), {
+                  headers: { 'Content-Type': 'application/json', ...corsHeaders },
+                });
               }
-            } else {
+            } catch {
               await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
             }
           } else {
             await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
           }
         }
-        if (r2_key && env.BUCKET) {
+
+        // R2 Ek Dosyası Güvenli Buharlaştırma: Başka bekleyen D1 referansı kalmadıysa (COUNT(*) === 0) sil!
+        if (resolvedR2Key && env.BUCKET) {
           try {
-            await env.BUCKET.delete(r2_key);
+            const refCheck = await env.DB.prepare(
+              'SELECT COUNT(*) AS cnt FROM transient_messages WHERE attachment_r2_key = ?'
+            ).bind(resolvedR2Key).first<{ cnt: number }>();
+            if (!refCheck || Number(refCheck.cnt || 0) === 0) {
+              await env.BUCKET.delete(resolvedR2Key);
+            }
           } catch {}
         }
+
         return new Response(JSON.stringify({ success: true, vaporized: true, id }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         });

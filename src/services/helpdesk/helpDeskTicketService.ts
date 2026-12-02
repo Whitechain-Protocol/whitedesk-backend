@@ -115,6 +115,10 @@ export const helpDeskTicketService = {
             if (item.sender_blind_id === ownBlindId) {
               continue;
             }
+            if ((item as any)._decryptFailed) {
+              console.warn('[HelpDeskTicketService] Skipping ACK for item with failed E2EE decryption:', item.id);
+              continue;
+            }
 
             let payloadData: any = null;
             try {
@@ -150,10 +154,18 @@ export const helpDeskTicketService = {
             let downloadedBase64: string | null = null;
             if (r2Key) {
               try {
-                console.log(`[HelpDeskTicketService] getTicketMessages downloading attachment from R2 (${r2Key})...`);
-                downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key);
+                console.log(`[HelpDeskTicketService] getTicketMessages downloading encrypted attachment from R2 (${r2Key})...`);
+                downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
+                  senderBlindId: item.sender_blind_id,
+                  recipientBlindId: item.recipient_blind_id,
+                });
               } catch (r2Err) {
                 console.warn('[HelpDeskTicketService] getTicketMessages R2 fetch error:', r2Err);
+              }
+              // Kesinti Koruması: R2 eki indirilemezse veya çözülemezse ACK KESİNLİKLE gönderilmez!
+              if (!downloadedBase64) {
+                console.warn('[HelpDeskTicketService] R2 attachment unavailable/undecryptable — preserving D1/R2 copy (skipping ACK):', item.id);
+                continue;
               }
             }
 
@@ -361,26 +373,8 @@ export const helpDeskTicketService = {
 
     void (async () => {
       try {
-        let attachmentR2Key: string | null = null;
-        if (attachment?.data) {
-          console.log(`[HelpDeskTicketService] Offloading attachment to Cloudflare R2 (background)...`);
-          const r2Upload = await apiClient.uploadRelayAttachmentBase64(
-            attachment.data,
-            attachment.type === 'multi'
-              ? 'application/json'
-              : (attachment.type === 'image' ? 'image/jpeg' : 'application/octet-stream')
-          );
-          if (r2Upload.success && r2Upload.r2_key) {
-            attachmentR2Key = r2Upload.r2_key;
-            console.log(`[HelpDeskTicketService] Attachment uploaded to R2 successfully:`, attachmentR2Key);
-          } else {
-            console.warn('[HelpDeskTicketService] R2 attachment upload warning:', r2Upload.error);
-          }
-        }
-
         let targetRecipientBlindId = finalEnterpriseBlindId || 'blind_thewhite_root';
         if (!isDiscussion && category !== 'root_support') {
-          // Fetch enterprise SLA from Neon Postgres (whitedesk_enterprises)
           let tenantSlaMins = 30;
           try {
             const advCfg = await helpDeskLicenseService.getAdvancedFeaturesConfig(finalEnterpriseBlindId);
@@ -416,6 +410,23 @@ export const helpDeskTicketService = {
         } else if (category === 'root_support') {
           // Strictly Confidential to TheWhite Root!
           targetRecipientBlindId = 'blind_thewhite_root';
+        }
+
+        const effectiveR2Recipient = isDiscussion ? (finalEnterpriseBlindId || 'default') : targetRecipientBlindId;
+        let attachmentR2Key: string | null = null;
+        if (attachment?.data) {
+          console.log(`[HelpDeskTicketService] Encrypting & offloading attachment to Cloudflare R2 (AES-256-GCM)...`);
+          const r2Upload = await apiClient.uploadRelayAttachmentBase64(
+            attachment.data,
+            'application/octet-stream',
+            { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient }
+          );
+          if (r2Upload.success && r2Upload.r2_key) {
+            attachmentR2Key = r2Upload.r2_key;
+            console.log(`[HelpDeskTicketService] Encrypted attachment uploaded to R2 successfully:`, attachmentR2Key);
+          } else {
+            console.warn('[HelpDeskTicketService] R2 attachment upload warning:', r2Upload.error);
+          }
         }
 
         const sanitizedAttachments = attachmentsList ? attachmentsList.map((a: any) => ({ name: a.name, type: a.type, data: '' })) : undefined;
@@ -519,6 +530,7 @@ export const helpDeskTicketService = {
                   bodyTr: i18nService.t('ticket_service.push_new_ticket_title'),
                   bodyEn: i18nService.t('ticket_service.push_new_ticket_title_en'),
                   ticketId,
+                  eventType: 'NEW_TICKET',
                 }
               );
             }
@@ -714,23 +726,6 @@ export const helpDeskTicketService = {
 
     void (async () => {
       try {
-        let attachmentR2Key: string | null = null;
-        if (attachment?.data) {
-          console.log(`[HelpDeskTicketService] Offloading reply attachment to Cloudflare R2 (background)...`);
-          const r2Upload = await apiClient.uploadRelayAttachmentBase64(
-            attachment.data,
-            attachment.type === 'multi'
-              ? 'application/json'
-              : (attachment.type === 'image' ? 'image/jpeg' : 'application/octet-stream')
-          );
-          if (r2Upload.success && r2Upload.r2_key) {
-            attachmentR2Key = r2Upload.r2_key;
-            console.log(`[HelpDeskTicketService] Reply attachment uploaded to R2:`, attachmentR2Key);
-          } else {
-            console.warn('[HelpDeskTicketService] R2 reply attachment upload warning:', r2Upload.error);
-          }
-        }
-
         // Hedef Blind ID Belirleme (Kullanıcıya Sıfır Sızıntı İlkesi!)
         let targetBlindId: string;
         if (isWhisper && whisperTargetBlindId) {
@@ -746,6 +741,23 @@ export const helpDeskTicketService = {
             : (target?.assigned_admin_blind_id && target.assigned_admin_blind_id !== 'unassigned'
                 ? WhiteDeskCrypto.generateBlindId(target.assigned_admin_blind_id)
                 : (target?.enterprise_blind_id || 'blind_thewhite_root'));
+        }
+
+        const effectiveR2Recipient = target?.is_discussion ? (target.enterprise_blind_id || 'default') : targetBlindId;
+        let attachmentR2Key: string | null = null;
+        if (attachment?.data) {
+          console.log(`[HelpDeskTicketService] Encrypting & offloading reply attachment to Cloudflare R2 (AES-256-GCM)...`);
+          const r2Upload = await apiClient.uploadRelayAttachmentBase64(
+            attachment.data,
+            'application/octet-stream',
+            { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient }
+          );
+          if (r2Upload.success && r2Upload.r2_key) {
+            attachmentR2Key = r2Upload.r2_key;
+            console.log(`[HelpDeskTicketService] Encrypted reply attachment uploaded to R2:`, attachmentR2Key);
+          } else {
+            console.warn('[HelpDeskTicketService] R2 reply attachment upload warning:', r2Upload.error);
+          }
         }
 
         const sanitizedAttachments = attachmentsList ? attachmentsList.map((a: any) => ({ name: a.name, type: a.type, data: '' })) : undefined;
@@ -880,6 +892,7 @@ export const helpDeskTicketService = {
                 bodyTr,
                 bodyEn,
                 ticketId,
+                eventType: isWhisper ? 'WHISPER' : (isAdmin ? 'ADMIN_REPLY' : 'USER_REPLY'),
               }
             );
           }

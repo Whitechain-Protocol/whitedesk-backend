@@ -1,5 +1,6 @@
 import { AppState, NativeEventSubscription } from 'react-native';
 import { SafeSecureStore } from '../storageService';
+import { STORAGE_KEYS } from './types';
 import { apiClient } from '../apiClient';
 import { WhiteDeskCrypto } from '../../whitedesk-sdk';
 import { keystoreTicketVault } from '../keystoreTicketVault';
@@ -192,6 +193,21 @@ class AdminRosterService {
    * Dispatches heartbeat to Cloudflare D1.
    */
   async sendHeartbeat(forceIsActive?: number, forceSnoozeUntil?: number): Promise<void> {
+    if (!this.currentWhiteId) {
+      const savedId = await SafeSecureStore.getItemAsync(STORAGE_KEYS.OWN_WHITE_ID).catch(() => null);
+      if (savedId) this.currentWhiteId = WhiteDeskCrypto.generateBlindId(savedId);
+    }
+    if (!this.currentEnterpriseBlindId) {
+      const savedEnt =
+        (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID).catch(() => null)) ||
+        (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ACTIVE_TENANT_BLIND_ID).catch(() => null)) ||
+        (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID).catch(() => null));
+      if (savedEnt) this.currentEnterpriseBlindId = savedEnt.trim();
+    }
+    if (!this.currentAlias) {
+      const savedAlias = await SafeSecureStore.getItemAsync(STORAGE_KEYS.CUSTOM_ALIAS).catch(() => null);
+      if (savedAlias) this.currentAlias = savedAlias.trim();
+    }
     if (!this.currentWhiteId || !this.currentEnterpriseBlindId) return;
 
     try {

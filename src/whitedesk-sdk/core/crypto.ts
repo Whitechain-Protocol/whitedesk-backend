@@ -6,7 +6,7 @@
 import { ed25519, x25519 } from '@noble/curves/ed25519.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
-import { utf8ToBytes, bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
+import { utf8ToBytes, bytesToUtf8, bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
 import { gcm } from '@noble/ciphers/aes.js';
 import { managedNonce } from '@noble/ciphers/utils.js';
 import { mnemonicToSeedSync } from '@scure/bip39';
@@ -134,6 +134,46 @@ export const WhiteDeskCrypto = {
       console.warn('[WhiteDeskCrypto] decryptPayload error:', e);
       return cipherHex; // Fallback during testing
     }
+  },
+
+  /**
+   * 8. DETERMINISTIK E2EE: User Blind ID + Admin Blind ID Çifti ile 256-bit Ortak Anahtar
+   * Ağ üzerinden anahtar taşımadan, her iki tarafın da aynı 256-bit AES-GCM anahtarını
+   * kendi cihazında türetmesini sağlar.
+   */
+  derivePairKey(blindIdA: string, blindIdB: string, salt: string = DEFAULT_SYSTEM_SALT): Uint8Array {
+    const normA = this.generateBlindId(blindIdA || '').toLowerCase();
+    const normB = this.generateBlindId(blindIdB || '').toLowerCase();
+    const canonicalPair = [normA, normB].sort().join(':');
+    return hmac(sha256, utf8ToBytes(salt), utf8ToBytes(canonicalPair));
+  },
+
+  /**
+   * 9. E2EE AES-256-GCM ŞİFRELEME (Rastgele 96-bit IV + 128-bit Auth Tag)
+   * Çıktı: "E2EE_GCM_V1:<hex>"
+   */
+  encryptForPair(plainText: string, blindIdA: string, blindIdB: string): string {
+    if (!plainText || !blindIdA || !blindIdB) return plainText;
+    if (plainText.startsWith('E2EE_GCM_V1:')) return plainText;
+    const aesKey = this.derivePairKey(blindIdA, blindIdB);
+    const cipher = managedNonce(gcm)(aesKey);
+    const encrypted = cipher.encrypt(utf8ToBytes(plainText));
+    return 'E2EE_GCM_V1:' + bytesToHex(encrypted);
+  },
+
+  /**
+   * 10. E2EE AES-256-GCM ÇÖZME (Geriye dönük uyumlu: E2EE_GCM_V1: öneki yoksa düz metni döndürür)
+   * Şifreli verinin doğrulama etiketi bozuksa hata fırlatır (Kesinti/Bütünlük Koruması).
+   */
+  decryptForPair(cipherOrPlain: string, blindIdA: string, blindIdB: string): string {
+    if (!cipherOrPlain || !cipherOrPlain.startsWith('E2EE_GCM_V1:')) {
+      return cipherOrPlain;
+    }
+    const aesKey = this.derivePairKey(blindIdA, blindIdB);
+    const cipherHex = cipherOrPlain.slice('E2EE_GCM_V1:'.length);
+    const cipher = managedNonce(gcm)(aesKey);
+    const decrypted = cipher.decrypt(hexToBytes(cipherHex));
+    return bytesToUtf8(decrypted);
   },
 
   /**

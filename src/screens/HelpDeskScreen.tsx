@@ -733,6 +733,22 @@ export default function HelpDeskScreen() {
     },
   });
 
+  // Admin Mola / Çalışma Durumu (WorkStatusModal) D1 Roster & Foreground Senkronizasyonu (Sıfır Polling)
+  useEffect(() => {
+    if (isAdmin && ownWhiteId && activeEnterpriseBlindId && activeEnterpriseBlindId !== 'all') {
+      helpDeskService.startAdminHeartbeat({
+        whiteId: ownWhiteId,
+        enterpriseBlindId: activeEnterpriseBlindId,
+        alias: customAlias || undefined,
+      });
+    }
+    return () => {
+      if (!isAdmin) {
+        helpDeskService.stopAdminHeartbeat();
+      }
+    };
+  }, [isAdmin, ownWhiteId, activeEnterpriseBlindId, customAlias]);
+
   // ─────────────────────────────────────────────────────────────────────────────
   // RENDER VIEWS WITH CLEAN SHARED CONTAINER
   // ─────────────────────────────────────────────────────────────────────────────

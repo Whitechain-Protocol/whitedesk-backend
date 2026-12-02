@@ -1,10 +1,50 @@
 /**
  * WhiteDesk Sovereign Relay Client (Cloudflare D1 + R2 + Vaporization)
- * Zero Personal Data: All messages transient in D1/R2 until Keystore ACK vaporization.
+ * Zero Personal Data: All messages E2EE AES-256-GCM encrypted & transient in D1/R2 until Keystore ACK vaporization.
  */
+
+import { WhiteDeskCrypto } from '../whitedesk-sdk';
 
 const RELAY_BASE_URL =
   process.env.EXPO_PUBLIC_DO_RELAY_URL || 'https://api.whitedesk.one';
+
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function asciiToBase64(str: string): string {
+  let out = '';
+  for (let i = 0; i < str.length; i += 3) {
+    const a = str.charCodeAt(i);
+    const b = i + 1 < str.length ? str.charCodeAt(i + 1) : 0;
+    const c = i + 2 < str.length ? str.charCodeAt(i + 2) : 0;
+    const triple = (a << 16) | (b << 8) | c;
+    out += BASE64_CHARS[(triple >> 18) & 63];
+    out += BASE64_CHARS[(triple >> 12) & 63];
+    out += i + 1 < str.length ? BASE64_CHARS[(triple >> 6) & 63] : '=';
+    out += i + 2 < str.length ? BASE64_CHARS[triple & 63] : '=';
+  }
+  return out;
+}
+
+function base64ToAscii(b64: string): string {
+  const clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+  let out = '';
+  for (let i = 0; i < clean.length; i += 4) {
+    const c1 = BASE64_CHARS.indexOf(clean[i]);
+    const c2 = BASE64_CHARS.indexOf(clean[i + 1]);
+    const c3 = clean[i + 2] === '=' ? -1 : BASE64_CHARS.indexOf(clean[i + 2]);
+    const c4 = clean[i + 3] === '=' ? -1 : BASE64_CHARS.indexOf(clean[i + 3]);
+    if (c1 < 0 || c2 < 0) break;
+    out += String.fromCharCode((c1 << 2) | (c2 >> 4));
+    if (c3 >= 0) out += String.fromCharCode(((c2 & 15) << 4) | (c3 >> 2));
+    if (c4 >= 0) out += String.fromCharCode(((c3 & 3) << 6) | c4);
+  }
+  return out;
+}
+
+export interface RelayPairIds {
+  senderBlindId: string;
+  recipientBlindId: string;
+}
 
 export interface RelayInboxMessage {
   id: string;
@@ -15,11 +55,13 @@ export interface RelayInboxMessage {
   attachment_r2_key?: string | null;
   created_at: number;
   expires_at: number;
+  _decryptFailed?: boolean;
 }
 
 export const relayClient = {
   /**
    * Sovereign Relay (Cloudflare D1 + R2 + Vaporization)
+   * Automatically encrypts payload with AES-256-GCM (User Blind ID + Admin Blind ID pair key).
    */
   async sendRelayMessage(payload: {
     ticket_id: string;
@@ -34,10 +76,22 @@ export const relayClient = {
     expires_at?: number;
   }): Promise<{ success: boolean; id?: string; error?: string }> {
     try {
+      const sealedPayload =
+        payload.encrypted_payload && payload.sender_blind_id && payload.recipient_blind_id
+          ? WhiteDeskCrypto.encryptForPair(
+              payload.encrypted_payload,
+              payload.sender_blind_id,
+              payload.recipient_blind_id
+            )
+          : payload.encrypted_payload;
+
       const res = await fetch(`${RELAY_BASE_URL.replace(/\/$/, '')}/api/relay/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          encrypted_payload: sealedPayload,
+        }),
       });
       if (res.ok) {
         const json = await res.json();
@@ -52,7 +106,7 @@ export const relayClient = {
   },
 
   /**
-   * Fetches transient encrypted items from Cloudflare D1 relay table.
+   * Fetches transient encrypted items from Cloudflare D1 relay table and decrypts AES-256-GCM locally.
    */
   async fetchRelayInbox(params: {
     recipient_blind_id?: string;
@@ -71,7 +125,23 @@ export const relayClient = {
       });
       if (res.ok) {
         const json = await res.json();
-        return json.messages || [];
+        const rawMessages: RelayInboxMessage[] = json.messages || [];
+        return rawMessages.map((msg) => {
+          if (msg.encrypted_payload && msg.encrypted_payload.startsWith('E2EE_GCM_V1:')) {
+            try {
+              const plain = WhiteDeskCrypto.decryptForPair(
+                msg.encrypted_payload,
+                msg.sender_blind_id,
+                msg.recipient_blind_id
+              );
+              return { ...msg, encrypted_payload: plain, _decryptFailed: false };
+            } catch (decErr) {
+              console.warn('[relayClient] AES-256-GCM decrypt failed for msg:', msg.id, decErr);
+              return { ...msg, _decryptFailed: true };
+            }
+          }
+          return msg;
+        });
       }
       return [];
     } catch (e) {
@@ -81,7 +151,7 @@ export const relayClient = {
   },
 
   /**
-   * ACK Vaporization: Immediately deletes message from D1 and attachment from R2.
+   * ACK Vaporization: Immediately deletes message from D1 and attachment from R2 (if no other refs remain).
    */
   async confirmRelayAck(id: string, r2_key?: string | null, admin_blind_id?: string | null): Promise<boolean> {
     try {
@@ -97,18 +167,31 @@ export const relayClient = {
   },
 
   /**
-   * Uploads base64 encoded attachment directly to Cloudflare R2 bucket.
+   * Uploads base64 encoded attachment to Cloudflare R2 bucket.
+   * When pairIds are provided, encrypts attachment client-side with AES-256-GCM before upload (.enc).
    */
   async uploadRelayAttachmentBase64(
     base64Data: string,
-    contentType: string = 'application/octet-stream'
+    contentType: string = 'application/octet-stream',
+    pairIds?: RelayPairIds
   ): Promise<{ success: boolean; r2_key?: string; error?: string }> {
     try {
       const cleanBase64 = base64Data.replace(/^data:[^;]+;base64,/, '');
+      let payloadBase64 = cleanBase64;
+      let effectiveContentType = contentType;
+      if (pairIds?.senderBlindId && pairIds?.recipientBlindId) {
+        const sealed = WhiteDeskCrypto.encryptForPair(
+          cleanBase64,
+          pairIds.senderBlindId,
+          pairIds.recipientBlindId
+        );
+        payloadBase64 = asciiToBase64(sealed);
+        effectiveContentType = 'application/octet-stream';
+      }
       const res = await fetch(`${RELAY_BASE_URL.replace(/\/$/, '')}/api/relay/upload-attachment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ base64: cleanBase64, content_type: contentType }),
+        body: JSON.stringify({ base64: payloadBase64, content_type: effectiveContentType }),
       });
       if (res.ok) {
         const json = await res.json();
@@ -122,8 +205,9 @@ export const relayClient = {
 
   /**
    * Downloads attachment from Cloudflare R2 bucket as base64 string.
+   * Automatically decrypts E2EE_GCM_V1 encrypted R2 blobs when pairIds are provided.
    */
-  async fetchRelayAttachment(r2Key: string): Promise<string | null> {
+  async fetchRelayAttachment(r2Key: string, pairIds?: RelayPairIds): Promise<string | null> {
     try {
       const res = await fetch(
         `${RELAY_BASE_URL.replace(/\/$/, '')}/api/relay/attachment/${encodeURIComponent(r2Key)}?format=base64`,
@@ -133,7 +217,27 @@ export const relayClient = {
       );
       if (res.ok) {
         const json = await res.json();
-        return json.base64 || null;
+        const rawB64: string | null = json.base64 || null;
+        if (!rawB64) return null;
+        // Check if R2 payload is an E2EE_GCM_V1 encrypted blob (starts with base64("E2EE_GCM_V1:") = "RTJFRV9HQ01fVjE6")
+        if (rawB64.startsWith('RTJFRV9HQ01fVjE6')) {
+          if (!pairIds?.senderBlindId || !pairIds?.recipientBlindId) {
+            console.warn('[relayClient] Encrypted R2 attachment requires pairIds to decrypt:', r2Key);
+            return null;
+          }
+          try {
+            const sealedAscii = base64ToAscii(rawB64);
+            return WhiteDeskCrypto.decryptForPair(
+              sealedAscii,
+              pairIds.senderBlindId,
+              pairIds.recipientBlindId
+            );
+          } catch (decErr) {
+            console.warn('[relayClient] R2 attachment AES-256-GCM decrypt failed:', r2Key, decErr);
+            return null;
+          }
+        }
+        return rawB64;
       }
       return null;
     } catch (e: any) {

@@ -128,6 +128,10 @@ export const helpDeskRelayService = {
             if (WhiteDeskCrypto.generateBlindId(item.sender_blind_id || '') === ownBlindId) {
               continue;
             }
+            if ((item as any)._decryptFailed) {
+              console.warn('[helpDeskRelayService] Skipping ACK for item with failed E2EE decryption:', item.id);
+              continue;
+            }
             let payloadData: any = null;
             try {
               payloadData = JSON.parse(item.encrypted_payload);
@@ -141,10 +145,17 @@ export const helpDeskRelayService = {
               let downloadedBase64: string | null = null;
               if (r2Key) {
                 try {
-                  console.log(`[helpDeskRelayService] Downloading ticket attachment from R2 (${r2Key})...`);
-                  downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key);
+                  console.log(`[helpDeskRelayService] Downloading encrypted ticket attachment from R2 (${r2Key})...`);
+                  downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
+                    senderBlindId: item.sender_blind_id,
+                    recipientBlindId: item.recipient_blind_id,
+                  });
                 } catch (r2Err) {
                   console.warn('[helpDeskRelayService] Failed to download R2 attachment:', r2Err);
+                }
+                if (!downloadedBase64) {
+                  console.warn('[helpDeskRelayService] Ticket R2 attachment download/decrypt failed — skipping ACK:', item.id);
+                  continue;
                 }
               }
 
@@ -214,10 +225,17 @@ export const helpDeskRelayService = {
               let downloadedBase64: string | null = null;
               if (r2Key && payloadData.message) {
                 try {
-                  console.log(`[helpDeskRelayService] Downloading reply attachment from R2 (${r2Key})...`);
-                  downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key);
+                  console.log(`[helpDeskRelayService] Downloading encrypted reply attachment from R2 (${r2Key})...`);
+                  downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
+                    senderBlindId: item.sender_blind_id,
+                    recipientBlindId: item.recipient_blind_id,
+                  });
                 } catch (r2Err) {
                   console.warn('[helpDeskRelayService] Failed to download reply R2 attachment:', r2Err);
+                }
+                if (!downloadedBase64) {
+                  console.warn('[helpDeskRelayService] Reply R2 attachment download/decrypt failed — skipping ACK:', item.id);
+                  continue;
                 }
               }
 
@@ -510,7 +528,7 @@ export const helpDeskRelayService = {
             // Global adminler ve kurucu başka admine atanmış bileti izlerken sunucuda kalır; doğrudan kendisine atanmışsa veya normal admin çektiğinde buharlaşır
             const shouldKeepInRelayForSubAdmin = isPrivilegedMonitor && payloadData?.type === 'ticket_header' && payloadData?.ticket?.is_relay_pending === true;
             if (!shouldKeepInRelayForSubAdmin) {
-              await apiClient.confirmRelayAck(item.id, item.attachment_r2_key);
+              await apiClient.confirmRelayAck(item.id, item.attachment_r2_key, ownBlindId);
             }
           } catch (itemErr) {
             console.warn('[helpDeskRelayService] syncRelayInbox item error:', itemErr);

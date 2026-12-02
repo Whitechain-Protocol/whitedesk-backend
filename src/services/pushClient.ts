@@ -366,6 +366,7 @@ export const pushClient = {
       title?: string;
       body?: string;
       ticketId?: string;
+      eventType?: 'NEW_TICKET' | 'ADMIN_REPLY' | 'USER_REPLY' | 'WHISPER';
     },
     body?: string,
     ticketId?: string,
@@ -381,6 +382,7 @@ export const pushClient = {
       let bodyTr: string | undefined;
       let bodyEn: string | undefined;
       let finalTicketId: string | undefined;
+      let eventType: string | undefined;
 
       if (typeof payloadOrTitle === 'object' && payloadOrTitle !== null) {
         titleTr = payloadOrTitle.titleTr;
@@ -390,6 +392,7 @@ export const pushClient = {
         title = payloadOrTitle.title || titleTr || titleEn || defaultSupportTitle;
         bodyText = payloadOrTitle.body || bodyTr || bodyEn || '';
         finalTicketId = payloadOrTitle.ticketId;
+        eventType = payloadOrTitle.eventType;
       } else {
         title = payloadOrTitle || defaultSupportTitle;
         bodyText = body || '';
@@ -415,6 +418,7 @@ export const pushClient = {
           messageText: bodyText,
           isHelpDesk: true,
           ticketId: finalTicketId,
+          event_type: eventType,
           priority: 'high',
           timestamp: Date.now(),
         }),
