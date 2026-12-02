@@ -723,6 +723,9 @@ export const helpDeskTicketService = {
         target.last_admin_reply_at = now;
         target.assigned_admin_blind_id = blindId;
       }
+      if (attachment?.data || (Array.isArray(attachmentsList) && attachmentsList.length > 0)) {
+        target.has_attachments = true;
+      }
       await keystoreTicketVault.upsertTicket(target);
     }
 

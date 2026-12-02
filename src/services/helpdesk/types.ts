@@ -188,6 +188,7 @@ export interface HelpDeskTicket {
   attachment_type?: string | null;
   attachment_r2_key?: string | null;
   attachments?: Array<{ data: string; name: string; type: string }>;
+  has_attachments?: boolean;
   is_relay_pending?: boolean;
   relay_item_id?: string;
   relay_attachment_r2_key?: string | null;

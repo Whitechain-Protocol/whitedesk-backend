@@ -10,8 +10,7 @@ import {
 import { HelpDeskTicket, TicketStatus, OrgEntry, helpDeskService } from '../../../services/helpDeskService';
 import { piiSanitizer } from '../../../services/piiSanitizer';
 import { AdminBadge, tierFromCategory } from '../AdminBadge';
-import { MoreVertical, Leaf, Clock, Paperclip, ImageIcon, FileText, ArrowRight, Cloud, Lock, User, ShieldCheck } from 'lucide-react-native';
-import { isImageFile } from '../utils/fileMimeUtils';
+import { MoreVertical, Leaf, Paperclip, ArrowRight, Cloud, Lock, User, ShieldCheck } from 'lucide-react-native';
 import { formatDisplayBlindId } from '../utils/helpdeskFormatters';
 
 interface TicketCardProps {
@@ -78,6 +77,12 @@ const TicketCardComponent: React.FC<TicketCardProps> = ({
   const badgeTier = tierFromCategory(effectiveCategory);
   const selfDestructInfo = helpDeskService.getTicketSelfDestructInfo(ticket);
   const lifecycle = helpDeskService.getTicketLifecycleStatus(ticket);
+  // Ek göstergesi: bilet açılış eki veya sonradan gelen yanıt eki varsa 4. satır sağ rayda yalın ataş ikonu
+  const hasAnyAttachment = Boolean(
+    ticket.has_attachments ||
+    ticket.attachment_data ||
+    (Array.isArray(ticket.attachments) && ticket.attachments.length > 0)
+  );
 
   return (
     <TouchableOpacity
@@ -216,11 +221,15 @@ const TicketCardComponent: React.FC<TicketCardProps> = ({
                 </Text>
               </View>
 
-              {/* Sağ: Tonal Shade Bulut + Tonal Shade Yaprak/Sayaç Rayı */}
+              {/* Sağ: Tonal Shade Bulut + Ek (Ataş) + Tonal Shade Yaprak/Sayaç Rayı */}
               <View style={styles.rightIconRail}>
                 <View style={styles.cloudChip}>
                   <Cloud size={11} color="#2563EB" strokeWidth={2.2} />
                 </View>
+
+                {hasAnyAttachment && (
+                  <Paperclip size={12} color="#64748B" strokeWidth={2.2} />
+                )}
 
                 {selfDestructInfo.inDestruction ? (
                   <View style={styles.leafChip}>
@@ -245,66 +254,6 @@ const TicketCardComponent: React.FC<TicketCardProps> = ({
               </View>
             </View>
           </>
-        );
-      })()}
-
-      {/* Row 4: Çoklu Ekler (Tarih satırının altında tek bir satırda yatay kaydırılabilir) */}
-      {(ticket.attachment_data || (ticket.attachments && ticket.attachments.length > 0)) && (() => {
-        let attList: any[] = [];
-        if (ticket.attachments && Array.isArray(ticket.attachments) && ticket.attachments.length > 0) {
-          attList = ticket.attachments;
-        } else if (ticket.attachment_data) {
-          try {
-            const parsed = JSON.parse(ticket.attachment_data);
-            if (Array.isArray(parsed)) attList = parsed;
-            else if (parsed && typeof parsed === 'object') attList = [parsed];
-          } catch {
-            attList = [{
-              name: ticket.attachment_name || (ticket.attachment_type === 'image' ? getLabel('helpdesk.attachment_photo_default') : getLabel('helpdesk.attachment_file_default')),
-              type: ticket.attachment_type || 'document'
-            }];
-          }
-        }
-        if (attList.length === 0) return null;
-        return (
-          <ScrollView
-            horizontal={true}
-            nestedScrollEnabled={true}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8 }}
-            style={{ width: '100%', marginTop: 8 }}
-          >
-            {attList.map((att, attIdx) => {
-              const isImg = isImageFile(att.name, att.mimeType, att.data);
-              return (
-                <View
-                  key={`card_att_${ticket.id}_${attIdx}`}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    backgroundColor: '#F8FAFC',
-                    paddingHorizontal: 8,
-                    paddingVertical: 3.5,
-                    borderRadius: 8,
-                    borderWidth: 1,
-                    borderColor: '#E2E8F0',
-                  }}
-                >
-                  {isImg ? (
-                    <ImageIcon size={11} color="#2563EB" style={{ marginRight: 4 }} />
-                  ) : (
-                    <FileText size={11} color="#2563EB" style={{ marginRight: 4 }} />
-                  )}
-                  <Text
-                    style={{ fontSize: 10, fontWeight: '600', color: '#334155', maxWidth: 140 }}
-                    numberOfLines={1}
-                  >
-                    {att.name || (isImg ? getLabel('helpdesk.image_numbered', { index: attIdx + 1 }) : getLabel('helpdesk.document_numbered', { index: attIdx + 1 }))}
-                  </Text>
-                </View>
-              );
-            })}
-          </ScrollView>
         );
       })()}
     </TouchableOpacity>

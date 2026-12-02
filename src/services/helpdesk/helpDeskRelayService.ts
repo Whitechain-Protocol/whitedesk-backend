@@ -352,6 +352,9 @@ export const helpDeskRelayService = {
                     target.attachment_type = mAttType || 'diagnostic';
                     target.attachments = mAttList;
                   }
+                  if (mAttData || (Array.isArray(mAttList) && mAttList.length > 0)) {
+                    target.has_attachments = true;
+                  }
                 }
                 await keystoreTicketVault.upsertTicket(target);
               }
