@@ -498,7 +498,10 @@
       "a11y_recents": "التطبيقات الأخيرة",
       "end_conn_title": "قطع الاتصال",
       "end_conn_desc": "هل أنت متأكد من أنك تريد إنهاء جلسة سطح المكتب البعيد؟",
-      "end_conn_confirm": "قطع الاتصال"
+      "end_conn_confirm": "قطع الاتصال",
+      "waiting_permission": "في انتظار إذن التحكم عن بُعد...",
+      "waiting_permission_sub": "ستظهر الشاشة تلقائياً بمجرد تفعيل إذن إمكانية الوصول \"WhiteDesk Remote Control\" على جهاز المستخدم.",
+      "connecting_stream": "جارٍ الاتصال ببث الشاشة..."
     },
     "security_privacy": {
       "title": "سياسة الخصوصية والأمان",

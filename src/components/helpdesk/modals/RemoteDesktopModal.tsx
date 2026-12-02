@@ -62,9 +62,8 @@ export const RemoteDesktopModal: React.FC<RemoteDesktopModalProps> = ({
   const [confirmExitVisible, setConfirmExitVisible] = useState<boolean>(false);
 
   useEffect(() => {
-    if (session?.liveFrameUri) {
-      setCurrentFrame(session.liveFrameUri);
-    }
+    setCurrentFrame(session?.liveFrameUri || null);
+    setPrevFrame(null);
     const unsub = remoteDesktopService.onFrame((frameUri) => {
       if (!frameUri) return;
       setCurrentFrame((prev) => {
@@ -76,6 +75,17 @@ export const RemoteDesktopModal: React.FC<RemoteDesktopModalProps> = ({
     });
     return () => unsub();
   }, [session?.ticketId]);
+
+  useEffect(() => {
+    if (session?.liveFrameUri) {
+      setCurrentFrame((prev) => {
+        if (prev && prev !== session.liveFrameUri) {
+          setPrevFrame(prev);
+        }
+        return session.liveFrameUri || null;
+      });
+    }
+  }, [session?.liveFrameUri]);
 
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
@@ -330,6 +340,16 @@ export const RemoteDesktopModal: React.FC<RemoteDesktopModalProps> = ({
               ) : (
                 <View style={styles.centerStatusBox}>
                   <ActivityIndicator size="large" color="#2563EB" />
+                  <Text style={styles.centerStatusTitle}>
+                    {session.remoteControlGranted === false
+                      ? t('helpdesk.remote_desktop.waiting_permission')
+                      : t('helpdesk.remote_desktop.connecting_stream')}
+                  </Text>
+                  {session.remoteControlGranted === false && (
+                    <Text style={styles.centerStatusSub}>
+                      {t('helpdesk.remote_desktop.waiting_permission_sub')}
+                    </Text>
+                  )}
                 </View>
               )}
             </View>

@@ -498,7 +498,10 @@
       "a11y_recents": "Nedavno",
       "end_conn_title": "Prekini povezavo",
       "end_conn_desc": "Ali ste prepričani, da želite prekiniti sejo oddaljenega namizja?",
-      "end_conn_confirm": "Prekini povezavo"
+      "end_conn_confirm": "Prekini povezavo",
+      "waiting_permission": "Čakanje na dovoljenje za oddaljeno upravljanje...",
+      "waiting_permission_sub": "Zaslon se bo samodejno prikazal, ko bo v napravi omogočena dostopnost »WhiteDesk Remote Control«.",
+      "connecting_stream": "Povezovanje zaslonskega toka..."
     },
     "security_privacy": {
       "title": "Politika zasebnosti in varnosti",

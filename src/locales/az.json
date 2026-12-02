@@ -498,7 +498,10 @@
       "a11y_recents": "Son Tətbiqlər",
       "end_conn_title": "Bağlantını Kəs",
       "end_conn_desc": "Uzaq iş masası sessiyasını kəsmək istədiyinizə əminsiniz?",
-      "end_conn_confirm": "Bağlantını Kəs"
+      "end_conn_confirm": "Bağlantını Kəs",
+      "waiting_permission": "Uzaqdan idarəetmə icazəsi gözlənilir...",
+      "waiting_permission_sub": "Qarşı cihazda \"WhiteDesk Remote Control\" əlçatanlıq icazəsi açıldıqda ekran avtomatik görünəcək.",
+      "connecting_stream": "Ekran yayımına qoşulur..."
     },
     "security_privacy": {
       "title": "Məxfilik və Təhlükəsizlik Siyasəti",

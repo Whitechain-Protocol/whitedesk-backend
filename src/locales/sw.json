@@ -498,7 +498,10 @@
       "a11y_recents": "Za hivi karibuni",
       "end_conn_title": "Tenganisha",
       "end_conn_desc": "Je, una uhakika unataka kutenganisha kipindi cha eneo-kazi la mbali?",
-      "end_conn_confirm": "Tenganisha"
+      "end_conn_confirm": "Tenganisha",
+      "waiting_permission": "Inasubiri ruhusa ya udhibiti wa mbali...",
+      "waiting_permission_sub": "Skrini itaonekana kiotomatiki mara tu ruhusa ya ufikivu ya \"WhiteDesk Remote Control\" itakapowashwa kwenye kifaa.",
+      "connecting_stream": "Inaunganisha mtiririko wa skrini..."
     },
     "security_privacy": {
       "title": "Sera ya Faragha na Usalama",

@@ -498,7 +498,10 @@
       "a11y_recents": "最近使用的應用程式",
       "end_conn_title": "中斷連線",
       "end_conn_desc": "您確定要中斷遠端桌面工作階段嗎？",
-      "end_conn_confirm": "中斷連線"
+      "end_conn_confirm": "中斷連線",
+      "waiting_permission": "正在等待遠端控制權限...",
+      "waiting_permission_sub": "在對方裝置上開啟「WhiteDesk Remote Control」協助工具權限後，畫面將自動顯示。",
+      "connecting_stream": "正在連線至螢幕串流..."
     },
     "security_privacy": {
       "title": "隱私與安全政策",

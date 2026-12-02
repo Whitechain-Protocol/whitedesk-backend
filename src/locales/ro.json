@@ -498,7 +498,10 @@
       "a11y_recents": "Recente",
       "end_conn_title": "Deconectare",
       "end_conn_desc": "Sigur doriți să deconectați sesiunea de desktop la distanță?",
-      "end_conn_confirm": "Deconectează"
+      "end_conn_confirm": "Deconectează",
+      "waiting_permission": "Se așteaptă permisiunea de control la distanță...",
+      "waiting_permission_sub": "Ecranul va apărea automat odată ce permisiunea de accesibilitate „WhiteDesk Remote Control” este activată pe dispozitiv.",
+      "connecting_stream": "Se conectează fluxul ecranului..."
     },
     "security_privacy": {
       "title": "Politica de confidențialitate și securitate",

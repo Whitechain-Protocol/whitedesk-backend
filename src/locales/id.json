@@ -498,7 +498,10 @@
       "a11y_recents": "Terbaru",
       "end_conn_title": "Putuskan Koneksi",
       "end_conn_desc": "Apakah Anda yakin ingin memutuskan sesi desktop jarak jauh?",
-      "end_conn_confirm": "Putuskan"
+      "end_conn_confirm": "Putuskan",
+      "waiting_permission": "Menunggu izin kendali jarak jauh...",
+      "waiting_permission_sub": "Layar akan muncul otomatis setelah izin aksesibilitas \"WhiteDesk Remote Control\" diaktifkan di perangkat.",
+      "connecting_stream": "Menghubungkan aliran layar..."
     },
     "security_privacy": {
       "title": "Kebijakan Privasi & Keamanan",

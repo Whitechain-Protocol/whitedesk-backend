@@ -498,7 +498,10 @@
       "a11y_recents": "Nýlegt",
       "end_conn_title": "Aftengja",
       "end_conn_desc": "Ertu viss um að þú viljir aftengja lotu fjartengds skjáborðs?",
-      "end_conn_confirm": "Aftengja"
+      "end_conn_confirm": "Aftengja",
+      "waiting_permission": "Beðið eftir heimild fyrir fjarstýringu...",
+      "waiting_permission_sub": "Skjárinn birtist sjálfkrafa um leið og aðgengisheimildin „WhiteDesk Remote Control“ er virkjuð í tækinu.",
+      "connecting_stream": "Tengist skjástraumi..."
     },
     "security_privacy": {
       "title": "Persónuverndar- og öryggisstefna",

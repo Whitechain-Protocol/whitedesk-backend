@@ -1499,8 +1499,9 @@ export default {
 
           const isCaller = role === 'caller';
           const isCallee = role === 'callee';
+          const isRdSubSignal = targetMode === 'rd_p2p_answer' || targetMode === 'rd_input';
 
-          const isRealOfferSdp = isCaller && (signalType === 'offer' || (typeof sdp === 'string' && (sdp.includes('v=') || sdp.includes('org_ptt_broadcast') || sdp.includes('pttMode'))));
+          const isRealOfferSdp = isCaller && !isRdSubSignal && (signalType === 'offer' || (typeof sdp === 'string' && (sdp.includes('v=') || sdp.includes('org_ptt_broadcast') || sdp.includes('pttMode'))));
           const isRealAnswerSdp = isCallee && (signalType === 'answer' || (typeof sdp === 'string' && sdp.includes('v=') && sdp.includes('m=')));
 
           const existing = await env.DB.prepare('SELECT * FROM ephemeral_signals WHERE room_name = ?').bind(roomName).first<any>();
@@ -1627,6 +1628,10 @@ export default {
                 }
               }
             }
+            if (isCaller && isRdSubSignal && sdp) {
+              updateQuery += ', offer_sdp = ?';
+              params.push(sdp);
+            }
             if (isRealAnswerSdp && sdp) {
               updateQuery += ', answer_sdp = ?';
               params.push(sdp);
@@ -1656,7 +1661,7 @@ export default {
                 updated_at = excluded.updated_at
             `).bind(
               roomName,
-              (isRealOfferSdp || signalType === 'mode-switch') ? (finalOfferSdp || null) : null,
+              (isRealOfferSdp || (isCaller && isRdSubSignal) || signalType === 'mode-switch') ? (finalOfferSdp || null) : null,
               isRealAnswerSdp ? (sdp || null) : null,
               signalType || null,
               targetMode || null,

@@ -498,7 +498,10 @@
       "a11y_recents": "So'nggilar",
       "end_conn_title": "Ulanishni uzish",
       "end_conn_desc": "Haqiqatan ham masofaviy ish stoli seansini uzmoqchimisiz?",
-      "end_conn_confirm": "Ulanishni uzish"
+      "end_conn_confirm": "Ulanishni uzish",
+      "waiting_permission": "Masofadan boshqarish ruxsati kutilmoqda...",
+      "waiting_permission_sub": "Qurilmada \"WhiteDesk Remote Control\" maxsus imkoniyatlar ruxsati yoqilganda ekran avtomatik ko‘rinadi.",
+      "connecting_stream": "Ekran oqimiga ulanilmoqda..."
     },
     "security_privacy": {
       "title": "Maxfiylik va xavfsizlik siyosati",

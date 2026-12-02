@@ -498,7 +498,10 @@
       "a11y_recents": "Nedávné",
       "end_conn_title": "Odpojit",
       "end_conn_desc": "Opravdu chcete odpojit relaci vzdálené plochy?",
-      "end_conn_confirm": "Odpojit"
+      "end_conn_confirm": "Odpojit",
+      "waiting_permission": "Čekání na oprávnění vzdáleného ovládání...",
+      "waiting_permission_sub": "Obrazovka se zobrazí automaticky po zapnutí oprávnění přístupnosti „WhiteDesk Remote Control“ v zařízení.",
+      "connecting_stream": "Připojování přenosu obrazovky..."
     },
     "security_privacy": {
       "title": "Zásady ochrany soukromí a bezpečnosti",

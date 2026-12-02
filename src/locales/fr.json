@@ -498,7 +498,10 @@
       "a11y_recents": "Applications récentes",
       "end_conn_title": "Déconnecter",
       "end_conn_desc": "Voulez-vous vraiment déconnecter la session de bureau à distance?",
-      "end_conn_confirm": "Déconnecter"
+      "end_conn_confirm": "Déconnecter",
+      "waiting_permission": "En attente de l’autorisation de contrôle à distance...",
+      "waiting_permission_sub": "L’écran s’affichera automatiquement dès que l’accessibilité « WhiteDesk Remote Control » sera activée sur l’appareil.",
+      "connecting_stream": "Connexion au flux d’écran..."
     },
     "security_privacy": {
       "title": "Politique de confidentialité et de sécurité",

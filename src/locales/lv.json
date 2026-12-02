@@ -498,7 +498,10 @@
       "a11y_recents": "Nesenie",
       "end_conn_title": "Atvienoties",
       "end_conn_desc": "Vai tiešām vēlaties atvienot attālās darbvirsmas sesiju?",
-      "end_conn_confirm": "Atvienoties"
+      "end_conn_confirm": "Atvienoties",
+      "waiting_permission": "Gaida attālās vadības atļauju...",
+      "waiting_permission_sub": "Ekrāns parādīsies automātiski, tiklīdz ierīcē būs iespējota piekļūstamības atļauja \"WhiteDesk Remote Control\".",
+      "connecting_stream": "Savieno ekrāna straumi..."
     },
     "security_privacy": {
       "title": "Privātuma un drošības politika",

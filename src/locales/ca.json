@@ -498,7 +498,10 @@
       "a11y_recents": "Apps recents",
       "end_conn_title": "Desconnecta",
       "end_conn_desc": "Segur que voleu desconnectar la sessió d'escriptori remot?",
-      "end_conn_confirm": "Desconnecta"
+      "end_conn_confirm": "Desconnecta",
+      "waiting_permission": "Esperant el permís de control remot...",
+      "waiting_permission_sub": "La pantalla apareixerà automàticament quan s’activi el permís d’accessibilitat \"WhiteDesk Remote Control\" al dispositiu.",
+      "connecting_stream": "Connectant la transmissió de pantalla..."
     },
     "security_privacy": {
       "title": "Política de privadesa i seguretat",

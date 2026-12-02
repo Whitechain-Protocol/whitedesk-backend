@@ -498,7 +498,10 @@
       "a11y_recents": "Viimeisimmät",
       "end_conn_title": "Katkaise yhteys",
       "end_conn_desc": "Haluatko varmasti katkaista etätyöpöytäistunnon?",
-      "end_conn_confirm": "Katkaise yhteys"
+      "end_conn_confirm": "Katkaise yhteys",
+      "waiting_permission": "Odotetaan etähallintalupaa...",
+      "waiting_permission_sub": "Näyttö näkyy automaattisesti, kun laitteen \"WhiteDesk Remote Control\" -helppokäyttötoimintolupa otetaan käyttöön.",
+      "connecting_stream": "Yhdistetään näytön suoratoistoon..."
     },
     "security_privacy": {
       "title": "Yksityisyys- ja turvallisuuskäytäntö",

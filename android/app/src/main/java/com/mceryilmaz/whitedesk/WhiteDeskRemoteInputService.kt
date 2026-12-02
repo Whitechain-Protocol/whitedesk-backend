@@ -25,6 +25,9 @@ class WhiteDeskRemoteInputService : AccessibilityService() {
 
         @Volatile
         var frameListener: ((String) -> Unit)? = null
+
+        @Volatile
+        var wantsStreaming: Boolean = false
     }
 
     private val screenshotExecutor = Executors.newSingleThreadExecutor()
@@ -49,6 +52,9 @@ class WhiteDeskRemoteInputService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        if (wantsStreaming && frameListener != null) {
+            startNativeStreaming()
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

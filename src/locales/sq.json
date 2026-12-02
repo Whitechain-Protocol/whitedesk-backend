@@ -498,7 +498,10 @@
       "a11y_recents": "Të fundit",
       "end_conn_title": "Shkëput",
       "end_conn_desc": "A jeni të sigurt se dëshironi të shkëputni sesionin e desktopit në distancë?",
-      "end_conn_confirm": "Shkëput"
+      "end_conn_confirm": "Shkëput",
+      "waiting_permission": "Duke pritur lejen e kontrollit në distancë...",
+      "waiting_permission_sub": "Ekrani do të shfaqet automatikisht sapo të aktivizohet leja e aksesueshmërisë \"WhiteDesk Remote Control\" në pajisje.",
+      "connecting_stream": "Duke lidhur transmetimin e ekranit..."
     },
     "security_privacy": {
       "title": "Politika e privatësisë & sigurisë",

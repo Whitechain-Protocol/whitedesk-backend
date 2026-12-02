@@ -498,7 +498,10 @@
       "a11y_recents": "Son Uygulamalar",
       "end_conn_title": "Bağlantıyı Kes",
       "end_conn_desc": "Uzak masaüstü bağlantısını kesmek istediğinize emin misiniz?",
-      "end_conn_confirm": "Bağlantıyı Kes"
+      "end_conn_confirm": "Bağlantıyı Kes",
+      "waiting_permission": "Uzak kontrol izni bekleniyor...",
+      "waiting_permission_sub": "Karşı cihazda \"WhiteDesk Uzak Masaüstü Kontrolü\" erişilebilirlik izni açıldığında ekran otomatik yansıyacaktır.",
+      "connecting_stream": "Ekran görüntüsü bağlanıyor..."
     },
     "security_privacy": {
       "title": "Gizlilik ve Güvenlik İlkesi",

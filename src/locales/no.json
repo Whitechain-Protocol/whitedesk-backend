@@ -498,7 +498,10 @@
       "a11y_recents": "Nylige",
       "end_conn_title": "Koble fra",
       "end_conn_desc": "Er du sikker på at du vil koble fra økten med eksternt skrivebord?",
-      "end_conn_confirm": "Koble fra"
+      "end_conn_confirm": "Koble fra",
+      "waiting_permission": "Venter på tillatelse for fjernstyring...",
+      "waiting_permission_sub": "Skjermen vises automatisk så snart tilgjengelighetstillatelsen «WhiteDesk Remote Control» aktiveres på enheten.",
+      "connecting_stream": "Kobler til skjermstrøm..."
     },
     "security_privacy": {
       "title": "Personvern- & sikkerhetspolicy",

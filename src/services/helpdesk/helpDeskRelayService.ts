@@ -445,10 +445,12 @@ export const helpDeskRelayService = {
             else if (payloadData.type === 'rd_invite_signal') {
               const ticketId = payloadData.ticket_id || item.ticket_id;
               if (ticketId) {
+                const inviteTs = Number(payloadData.timestamp || item.created_at || 0) || undefined;
                 void remoteDesktopService.receiveIncomingInvite(
                   ticketId,
                   payloadData.admin_alias || i18nService.t('relay_service.default_support_specialist'),
-                  true
+                  true,
+                  inviteTs
                 );
               }
             }

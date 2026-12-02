@@ -98,6 +98,7 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
             val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.cancel(CALL_NOTIFICATION_ID)
             notificationManager.cancel(PTT_NOTIFICATION_ID)
+            notificationManager.cancel(RD_NOTIFICATION_ID)
             try {
                 RingtonePlayer.stop()
             } catch (e: Exception) {
@@ -239,6 +240,19 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
             return
         }
 
+        val canOverlayFromBg = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && android.provider.Settings.canDrawOverlays(this))
+        if (canOverlayFromBg) {
+            try {
+                Log.i(TAG, "Overlay permission active; launching MainActivity directly from background.")
+                startActivity(launchIntent)
+                WhiteDeskNotificationModule.sendCallIntentEvent(launchIntent)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "Direct background startActivity failed, falling back to notification: ${e.message}")
+            }
+        }
+
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createCallNotificationChannels(notificationManager)
 
@@ -365,8 +379,7 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
             flags = flags or Notification.FLAG_INSISTENT
         }
 
-        val notificationId = if (isPtt) PTT_NOTIFICATION_ID else CALL_NOTIFICATION_ID
-        notificationManager.notify(notificationId, builtNotification)
+        notificationManager.notify(targetNotificationId, builtNotification)
     }
 
     private fun createCallNotificationChannels(manager: NotificationManager) {

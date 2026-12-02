@@ -498,7 +498,10 @@
       "a11y_recents": "حالیہ",
       "end_conn_title": "منقطع کریں",
       "end_conn_desc": "کیا آپ واقعی ریموٹ ڈیسک ٹاپ سیشن منقطع کرنا چاہتے ہیں؟",
-      "end_conn_confirm": "منقطع کریں"
+      "end_conn_confirm": "منقطع کریں",
+      "waiting_permission": "ریموٹ کنٹرول کی اجازت کا انتظار کیا جا رہا ہے...",
+      "waiting_permission_sub": "ڈیوائس پر \"WhiteDesk Remote Control\" ایکسیسبلٹی اجازت فعال ہوتے ہی اسکرین خودکار طور پر نظر آ جائے گی۔",
+      "connecting_stream": "اسکرین اسٹریم منسلک ہو رہی ہے..."
     },
     "security_privacy": {
       "title": "رازداری اور سیکیورٹی پالیسی",

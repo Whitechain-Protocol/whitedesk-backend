@@ -498,7 +498,10 @@
       "a11y_recents": "Сүүлийнх",
       "end_conn_title": "Салгах",
       "end_conn_desc": "Та алсын ширээний сессийг салгахдаа итгэлтэй байна уу?",
-      "end_conn_confirm": "Салгах"
+      "end_conn_confirm": "Салгах",
+      "waiting_permission": "Алсын удирдлагын зөвшөөрөл хүлээж байна...",
+      "waiting_permission_sub": "Төхөөрөмж дээр «WhiteDesk Remote Control» хүртээмжийн зөвшөөрөл асаагдмагц дэлгэц автоматаар харагдана.",
+      "connecting_stream": "Дэлгэцийн дамжуулалт холбогдож байна..."
     },
     "security_privacy": {
       "title": "Нууцлал ба Аюулгүй байдлын бодлого",

@@ -9,6 +9,7 @@ import { diagnosticRecorder } from './diagnosticRecorder';
 import { i18nService } from './i18nService';
 import { WhiteDeskCrypto } from '../whitedesk-sdk';
 import { InWhiteRingtone } from '../../modules/inwhite-ringtone';
+import { NotificationService } from './notificationService';
 
 export interface RemoteDesktopSession {
   ticketId: string;
@@ -42,9 +43,11 @@ class RemoteDesktopService {
   private lastRenderedFallbackTs: number = 0;
   private pollTimer: any = null;
   private userPollTimer: any = null;
+  private accessibilityWatchTimer: any = null;
   private nativeFrameSub: any = null;
   private lastProcessedCmdTs: number = 0;
   private isUploadingFallbackFrame: boolean = false;
+  private handledTicketTimestamps: Map<string, number> = new Map();
 
   // P2P WebRTC DataChannel
   private pc: any = null;
@@ -480,30 +483,52 @@ class RemoteDesktopService {
               InWhiteRingtone.stopRadioRingback();
             } catch {}
             if (this.currentSession && this.currentSession.status === 'offering') {
+              const incomingFirstFrame = parsed.firstFrame || parsed.frame || this.currentSession.liveFrameUri;
               this.currentSession = {
                 ...this.currentSession,
                 status: 'active',
                 peerPlatform: parsed.platform || 'android',
-                liveFrameUri: parsed.firstFrame || parsed.frame || this.currentSession.liveFrameUri,
+                remoteControlGranted:
+                  parsed.remoteControlGranted !== undefined
+                    ? Boolean(parsed.remoteControlGranted)
+                    : this.currentSession.remoteControlGranted,
+                liveFrameUri: incomingFirstFrame,
               };
-              const initFrame = parsed.firstFrame || parsed.frame;
-              if (initFrame) {
+              if (incomingFirstFrame) {
                 for (const fl of this.frameListeners) {
-                  fl(initFrame);
+                  fl(incomingFirstFrame);
                 }
               }
               this.notify();
-            } else if (parsed.frame && this.currentSession && !this.isP2pOpen) {
-              const ts = Number(parsed.timestamp) || 0;
-              if (!ts || ts > this.lastRenderedFallbackTs) {
-                this.lastRenderedFallbackTs = ts;
+            } else if (this.currentSession) {
+              let changed = false;
+              if (
+                parsed.remoteControlGranted !== undefined &&
+                Boolean(parsed.remoteControlGranted) !== this.currentSession.remoteControlGranted
+              ) {
                 this.currentSession = {
                   ...this.currentSession,
-                  liveFrameUri: parsed.frame,
+                  remoteControlGranted: Boolean(parsed.remoteControlGranted),
                 };
-                for (const fl of this.frameListeners) {
-                  fl(parsed.frame);
+                changed = true;
+              }
+              const incomingFrame = parsed.frame || parsed.firstFrame;
+              if (incomingFrame && !this.isP2pOpen) {
+                const ts = Number(parsed.timestamp) || 0;
+                if (!ts || ts > this.lastRenderedFallbackTs || !this.currentSession.liveFrameUri) {
+                  this.lastRenderedFallbackTs = ts || Date.now();
+                  this.currentSession = {
+                    ...this.currentSession,
+                    remoteControlGranted: true,
+                    liveFrameUri: incomingFrame,
+                  };
+                  for (const fl of this.frameListeners) {
+                    fl(incomingFrame);
+                  }
+                  changed = true;
                 }
+              }
+              if (changed) {
                 this.notify();
               }
             }
@@ -563,19 +588,34 @@ class RemoteDesktopService {
   public async receiveIncomingInvite(
     ticketId: string,
     adminAlias: string,
-    userRemoteDesktopEnabled: boolean = true
+    userRemoteDesktopEnabled: boolean = true,
+    inviteTs?: number
   ): Promise<void> {
     if (!ticketId) return;
+    const cleanIncoming = String(ticketId || '').replace(/^#/, '').toLowerCase().trim();
+    const cleanCurrent = (this.currentSession?.ticketId || '').replace(/^#/, '').toLowerCase().trim();
+
     if (
       this.currentSession &&
-      this.currentSession.ticketId === ticketId &&
-      this.currentSession.status === 'incoming_offer'
+      cleanCurrent === cleanIncoming &&
+      (this.currentSession.status === 'incoming_offer' ||
+        this.currentSession.status === 'connecting' ||
+        this.currentSession.status === 'active')
     ) {
-      // Zaten kullanıcıya bu bilet için onay penceresi açık durumda
+      // Zaten bu bilet için onay modalı açık veya oturum bağlanıyor/aktif — üzerine yazıp P2P'yi öldürme!
       return;
     }
 
-    // Önceki kapanmamış veya takılmış oturum varsa derhal temizle
+    // D1 relay üzerinden gecikmeli düşen eski davet sinyallerinin onay/red sonrası yeniden açılmasını engelle
+    const lastHandledTsForTicket = this.handledTicketTimestamps.get(cleanIncoming) || 0;
+    if (inviteTs && lastHandledTsForTicket > 0 && inviteTs <= lastHandledTsForTicket) {
+      return;
+    }
+    if (!inviteTs && lastHandledTsForTicket > 0 && Date.now() - lastHandledTsForTicket < 8000) {
+      return;
+    }
+
+    // Önceki kapanmamış veya takılmış farklı bilet oturumu varsa derhal temizle
     if (this.currentSession) {
       this.cleanupP2p();
       this.stopPolling();
@@ -584,14 +624,16 @@ class RemoteDesktopService {
     const roomName = this.getRoomName(ticketId);
 
     if (!userRemoteDesktopEnabled) {
+      this.handledTicketTimestamps.set(cleanIncoming, Date.now());
       await apiClient.publishFastSignal(roomName, 'callee', 'reject', '', 'rd_disabled_by_user');
       return;
     }
 
     const hasAccess = await this.isNativeAccessibilityEnabled();
     this.handledAnswerSdp = false;
-    // Hangi kanaldan gelirse gelsin (push / relay / fast-signal) bu davet işlenmiş sayılır
-    this.lastHandledInviteTs = Math.max(this.lastHandledInviteTs, Date.now());
+    const nowTs = Math.max(this.lastHandledInviteTs, inviteTs || 0, Date.now());
+    this.lastHandledInviteTs = nowTs;
+    this.handledTicketTimestamps.set(cleanIncoming, nowTs);
 
     // Aranan kullanıcı cihazında SMS benzeri nezih bildirim akoru ("dınnn dınnnn dınnnn") çalar
     try {
@@ -698,6 +740,10 @@ class RemoteDesktopService {
     if (!this.currentSession) return;
     const { roomName, ticketId } = this.currentSession;
 
+    const cleanTicketId = String(ticketId || '').replace(/^#/, '').toLowerCase().trim();
+    this.handledTicketTimestamps.set(cleanTicketId, Date.now());
+    NotificationService.dismissCallNotification();
+
     try {
       InWhiteRingtone.stopNotificationChime();
       InWhiteRingtone.stopRadioRingback();
@@ -709,7 +755,7 @@ class RemoteDesktopService {
       this.openNativeAccessibilitySettings();
     }
 
-    const firstFrame = await this.captureSystemScreenFrame();
+    const firstFrame = hasAccess ? await this.captureSystemScreenFrame() : null;
 
     this.currentSession = {
       ...this.currentSession,
@@ -753,6 +799,7 @@ class RemoteDesktopService {
           type: 'rd_p2p_offer',
           sdp: finalOfferSdp,
           platform: Platform.OS,
+          remoteControlGranted: hasAccess,
           firstFrame: firstFrame || undefined,
           timestamp: Date.now(),
         }),
@@ -769,15 +816,68 @@ class RemoteDesktopService {
     setTimeout(() => {
       this.startNativeStreamLoop();
     }, 100);
+
+    // Erişilebilirlik izni sonradan açılırsa (ayarlar ekranından dönünce) anında ilk kareyi gönder
+    if (!hasAccess && Platform.OS === 'android') {
+      if (this.accessibilityWatchTimer) {
+        clearInterval(this.accessibilityWatchTimer);
+      }
+      this.accessibilityWatchTimer = setInterval(async () => {
+        if (!this.currentSession || this.currentSession.role !== 'user' || this.currentSession.status !== 'active') {
+          if (this.accessibilityWatchTimer) {
+            clearInterval(this.accessibilityWatchTimer);
+            this.accessibilityWatchTimer = null;
+          }
+          return;
+        }
+        const nowEnabled = await this.isNativeAccessibilityEnabled();
+        if (nowEnabled) {
+          if (this.accessibilityWatchTimer) {
+            clearInterval(this.accessibilityWatchTimer);
+            this.accessibilityWatchTimer = null;
+          }
+          this.currentSession = {
+            ...this.currentSession,
+            remoteControlGranted: true,
+          };
+          this.notify();
+          this.startNativeStreamLoop();
+          const frame = await this.captureSystemScreenFrame();
+          if (frame) {
+            if (this.isP2pOpen) {
+              this.sendFrameOverP2p(frame);
+            } else {
+              void apiClient.publishFastSignal(
+                roomName,
+                'callee',
+                'answer',
+                JSON.stringify({
+                  type: this.cachedOfferSdp ? 'rd_p2p_offer' : 'rd_live_frame',
+                  sdp: this.cachedOfferSdp || undefined,
+                  platform: Platform.OS,
+                  remoteControlGranted: true,
+                  frame,
+                  timestamp: Date.now(),
+                }),
+                this.cachedOfferSdp ? 'rd_p2p_offer' : 'rd_live_frame'
+              );
+            }
+          }
+        }
+      }, 800);
+    }
   }
 
   public async rejectOffer(): Promise<void> {
+    NotificationService.dismissCallNotification();
     try {
       InWhiteRingtone.stopNotificationChime();
       InWhiteRingtone.stopRadioRingback();
     } catch {}
     if (!this.currentSession) return;
-    const { roomName } = this.currentSession;
+    const { roomName, ticketId } = this.currentSession;
+    const cleanTicketId = String(ticketId || '').replace(/^#/, '').toLowerCase().trim();
+    this.handledTicketTimestamps.set(cleanTicketId, Date.now());
     await apiClient.publishFastSignal(roomName, 'callee', 'reject', '', 'rd_rejected');
     this.cleanupP2p();
     this.stopPolling();
@@ -1048,6 +1148,7 @@ class RemoteDesktopService {
    * Karşı taraf vazgeçtiğinde gelen tekil iptal sinyaliyle kullanıcının açık onay modalını anında kapatır.
    */
   public dismissIncomingOffer(ticketId?: string): void {
+    NotificationService.dismissCallNotification();
     try {
       InWhiteRingtone.stopNotificationChime();
       InWhiteRingtone.stopRadioRingback();
@@ -1056,13 +1157,14 @@ class RemoteDesktopService {
       this.currentSession &&
       this.currentSession.role === 'user'
     ) {
+      const cleanCurrent = (this.currentSession.ticketId || '').replace(/^#/, '').toLowerCase().trim();
       if (ticketId) {
-        const cleanCurrent = (this.currentSession.ticketId || '').replace(/^#/, '').toLowerCase().trim();
         const cleanIncoming = ticketId.replace(/^#/, '').toLowerCase().trim();
         if (cleanCurrent !== cleanIncoming) {
           return;
         }
       }
+      this.handledTicketTimestamps.set(cleanCurrent, Date.now());
       this.cleanupP2p();
       this.stopPolling();
       this.currentSession = null;
@@ -1101,6 +1203,10 @@ class RemoteDesktopService {
     if (this.userPollTimer) {
       clearInterval(this.userPollTimer);
       this.userPollTimer = null;
+    }
+    if (this.accessibilityWatchTimer) {
+      clearInterval(this.accessibilityWatchTimer);
+      this.accessibilityWatchTimer = null;
     }
     this.isUploadingFallbackFrame = false;
   }

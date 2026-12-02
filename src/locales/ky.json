@@ -498,7 +498,10 @@
       "a11y_recents": "Акыркылар",
       "end_conn_title": "Ажыратуу",
       "end_conn_desc": "Алыскы иш такта сеансын ажыратууну каалаганыңызга ишенесизби?",
-      "end_conn_confirm": "Ажыратуу"
+      "end_conn_confirm": "Ажыратуу",
+      "waiting_permission": "Алыстан башкаруу уруксаты күтүлүүдө...",
+      "waiting_permission_sub": "Түзмөктө «WhiteDesk Remote Control» мүмкүнчүлүгү иштетилгенде экран автоматтык түрдө көрүнөт.",
+      "connecting_stream": "Экран агымы туташууда..."
     },
     "security_privacy": {
       "title": "Купуялуулук жана коопсуздук саясаты",

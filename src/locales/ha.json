@@ -498,7 +498,10 @@
       "a11y_recents": "Na Baya-bayan nan",
       "end_conn_title": "Cire Haɗi",
       "end_conn_desc": "Shin kun tabbata kuna son cire haɗin zaman na'urar tebur ta nesa?",
-      "end_conn_confirm": "Cire Haɗi"
+      "end_conn_confirm": "Cire Haɗi",
+      "waiting_permission": "Ana jiran izinin sarrafa nesa...",
+      "waiting_permission_sub": "Allon zai bayyana kai tsaye da zarar an kunna izinin samun dama na \"WhiteDesk Remote Control\" a na’urar.",
+      "connecting_stream": "Ana haɗa watsa allo..."
     },
     "security_privacy": {
       "title": "Manufar Sirri & Tsaro",

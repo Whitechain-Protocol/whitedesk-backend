@@ -498,7 +498,10 @@
       "a11y_recents": "履歴",
       "end_conn_title": "接続を終了",
       "end_conn_desc": "リモートデスクトップセッションを切断してもよろしいですか？",
-      "end_conn_confirm": "切断する"
+      "end_conn_confirm": "切断する",
+      "waiting_permission": "リモート操作の許可を待っています...",
+      "waiting_permission_sub": "端末で「WhiteDesk Remote Control」のユーザー補助権限が有効になると、画面が自動的に表示されます。",
+      "connecting_stream": "画面ストリームに接続中..."
     },
     "security_privacy": {
       "title": "プライバシーとセキュリティポリシー",

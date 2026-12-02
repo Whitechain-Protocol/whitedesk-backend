@@ -498,7 +498,10 @@
       "a11y_recents": "Naujausi",
       "end_conn_title": "Atjungti",
       "end_conn_desc": "Ar tikrai norite nutraukti nuotolinio darbalaukio seansą?",
-      "end_conn_confirm": "Atjungti"
+      "end_conn_confirm": "Atjungti",
+      "waiting_permission": "Laukiama nuotolinio valdymo leidimo...",
+      "waiting_permission_sub": "Ekranas pasirodys automatiškai, kai įrenginyje bus įjungtas „WhiteDesk Remote Control“ pritaikymo neįgaliesiems leidimas.",
+      "connecting_stream": "Jungiamasi prie ekrano transliacijos..."
     },
     "security_privacy": {
       "title": "Privatumo ir saugumo politika",

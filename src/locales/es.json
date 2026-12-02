@@ -498,7 +498,10 @@
       "a11y_recents": "Recientes",
       "end_conn_title": "Desconectar",
       "end_conn_desc": "¿Está seguro de que desea desconectar la sesión de escritorio remoto?",
-      "end_conn_confirm": "Desconectar"
+      "end_conn_confirm": "Desconectar",
+      "waiting_permission": "Esperando permiso de control remoto...",
+      "waiting_permission_sub": "La pantalla aparecerá automáticamente cuando se active el permiso de accesibilidad \"WhiteDesk Remote Control\" en el dispositivo.",
+      "connecting_stream": "Conectando transmisión de pantalla..."
     },
     "security_privacy": {
       "title": "Política de privacidad y seguridad",

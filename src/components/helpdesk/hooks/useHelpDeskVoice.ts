@@ -88,11 +88,7 @@ export function useHelpDeskVoice({
       if (data?.ticketId || data?.callerWhiteId) {
         console.warn('[PUSH] Cold start incoming call intent received:', data);
         if (data?.type === 'remote_desktop_offer' || data?.callType === 'remote_desktop') {
-          void remoteDesktopService.receiveIncomingInvite(
-            data.ticketId,
-            data.callerAlias || i18nService.t('helpdesk.voice_support_specialist'),
-            userAdvancedPrefs?.remoteDesktopEnabled !== false
-          );
+          // Handled centrally by App.tsx AppContent root listener (prevents duplicate override/teardown)
           return;
         }
         const autoAnswer = data?.callAction === 'answer';
@@ -112,11 +108,7 @@ export function useHelpDeskVoice({
       console.warn('[PUSH] Warm incoming call intent received:', data);
       if (data?.ticketId || data?.callerWhiteId) {
         if (data?.type === 'remote_desktop_offer' || data?.callType === 'remote_desktop') {
-          void remoteDesktopService.receiveIncomingInvite(
-            data.ticketId,
-            data.callerAlias || i18nService.t('helpdesk.voice_support_specialist'),
-            userAdvancedPrefs?.remoteDesktopEnabled !== false
-          );
+          // Handled centrally by App.tsx AppContent root listener (prevents killing active/answering sessions)
           return;
         }
         const autoAnswer = data?.callAction === 'answer';

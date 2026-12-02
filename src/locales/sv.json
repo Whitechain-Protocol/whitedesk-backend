@@ -498,7 +498,10 @@
       "a11y_recents": "Senaste",
       "end_conn_title": "Koppla från",
       "end_conn_desc": "Är du säker på att du vill koppla från fjärrskrivbordssessionen?",
-      "end_conn_confirm": "Koppla från"
+      "end_conn_confirm": "Koppla från",
+      "waiting_permission": "Väntar på behörighet för fjärrstyrning...",
+      "waiting_permission_sub": "Skärmen visas automatiskt när hjälpmedelsbehörigheten \"WhiteDesk Remote Control\" aktiveras på enheten.",
+      "connecting_stream": "Ansluter skärmström..."
     },
     "security_privacy": {
       "title": "Sekretess- & säkerhetspolicy",

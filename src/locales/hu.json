@@ -498,7 +498,10 @@
       "a11y_recents": "Legutóbbiak",
       "end_conn_title": "Kapcsolat bontása",
       "end_conn_desc": "Biztosan bontani szeretné a távoli asztali munkamenetet?",
-      "end_conn_confirm": "Kapcsolat bontása"
+      "end_conn_confirm": "Kapcsolat bontása",
+      "waiting_permission": "Várakozás a távoli vezérlés engedélyére...",
+      "waiting_permission_sub": "A képernyő automatikusan megjelenik, amint a „WhiteDesk Remote Control” kisegítő engedélyt bekapcsolják az eszközön.",
+      "connecting_stream": "Képernyőkép csatlakoztatása..."
     },
     "security_privacy": {
       "title": "Adatvédelmi és biztonsági szabályzat",

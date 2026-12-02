@@ -498,7 +498,10 @@
       "a11y_recents": "Ostatnie",
       "end_conn_title": "Rozłącz",
       "end_conn_desc": "Czy na pewno chcesz rozłączyć sesję pulpitu zdalnego?",
-      "end_conn_confirm": "Rozłącz"
+      "end_conn_confirm": "Rozłącz",
+      "waiting_permission": "Oczekiwanie na uprawnienia zdalnego sterowania...",
+      "waiting_permission_sub": "Ekran pojawi się automatycznie po włączeniu ułatwień dostępu „WhiteDesk Remote Control” na urządzeniu.",
+      "connecting_stream": "Łączenie ze strumieniem ekranu..."
     },
     "security_privacy": {
       "title": "Polityka prywatności i bezpieczeństwa",

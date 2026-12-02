@@ -498,7 +498,10 @@
       "a11y_recents": "Hiljutised",
       "end_conn_title": "Katkesta ühendus",
       "end_conn_desc": "Kas soovite kindlasti kaugtöölaua seansi katkestada?",
-      "end_conn_confirm": "Katkesta ühendus"
+      "end_conn_confirm": "Katkesta ühendus",
+      "waiting_permission": "Kaugjuhtimise loa ootamine...",
+      "waiting_permission_sub": "Ekraan ilmub automaatselt, kui seadmes lubatakse hõlbustusteenus „WhiteDesk Remote Control“.",
+      "connecting_stream": "Ekraanivoo ühendamine..."
     },
     "security_privacy": {
       "title": "Privaatsus- ja turvapoliitika",

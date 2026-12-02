@@ -498,7 +498,10 @@
       "a11y_recents": "Letzte Apps",
       "end_conn_title": "Verbindung trennen",
       "end_conn_desc": "Möchten Sie die Remote-Desktop-Sitzung wirklich trennen?",
-      "end_conn_confirm": "Trennen"
+      "end_conn_confirm": "Trennen",
+      "waiting_permission": "Warte auf Fernsteuerungsberechtigung...",
+      "waiting_permission_sub": "Der Bildschirm erscheint automatisch, sobald die Bedienungshilfe \"WhiteDesk Remote Control\" auf dem Gerät aktiviert wird.",
+      "connecting_stream": "Bildschirmstream wird verbunden..."
     },
     "security_privacy": {
       "title": "Datenschutz- & Sicherheitsrichtlinie",

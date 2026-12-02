@@ -498,7 +498,10 @@
       "a11y_recents": "Seneste",
       "end_conn_title": "Afbryd forbindelse",
       "end_conn_desc": "Er du sikker på, at du vil afbryde fjernskrivebordssessionen?",
-      "end_conn_confirm": "Afbryd forbindelse"
+      "end_conn_confirm": "Afbryd forbindelse",
+      "waiting_permission": "Venter på tilladelse til fjernbetjening...",
+      "waiting_permission_sub": "Skærmen vises automatisk, når tilgængelighedstilladelsen \"WhiteDesk Remote Control\" er aktiveret på enheden.",
+      "connecting_stream": "Forbinder skærmstream..."
     },
     "security_privacy": {
       "title": "Privatlivs- og sikkerhedspolitik",

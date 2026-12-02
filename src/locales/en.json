@@ -498,7 +498,10 @@
       "a11y_recents": "Recents",
       "end_conn_title": "Disconnect",
       "end_conn_desc": "Are you sure you want to disconnect the remote desktop session?",
-      "end_conn_confirm": "Disconnect"
+      "end_conn_confirm": "Disconnect",
+      "waiting_permission": "Waiting for remote control permission...",
+      "waiting_permission_sub": "The screen will appear automatically once \"WhiteDesk Remote Control\" accessibility permission is enabled on the user device.",
+      "connecting_stream": "Connecting screen stream..."
     },
     "security_privacy": {
       "title": "Privacy & Security Policy",

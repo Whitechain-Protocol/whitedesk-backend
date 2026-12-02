@@ -498,7 +498,10 @@
       "a11y_recents": "최근 앱",
       "end_conn_title": "연결 해제",
       "end_conn_desc": "원격 데스크톱 세션 연결을 해제하시겠습니까?",
-      "end_conn_confirm": "연결 해제"
+      "end_conn_confirm": "연결 해제",
+      "waiting_permission": "원격 제어 권한을 기다리는 중...",
+      "waiting_permission_sub": "기기에서 \"WhiteDesk Remote Control\" 접근성 권한이 켜지면 화면이 자동으로 표시됩니다.",
+      "connecting_stream": "화면 스트림에 연결 중..."
     },
     "security_privacy": {
       "title": "개인정보 보호 및 보안 정책",

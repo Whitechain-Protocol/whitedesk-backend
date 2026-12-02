@@ -498,7 +498,10 @@
       "a11y_recents": "اخیر",
       "end_conn_title": "قطع اتصال",
       "end_conn_desc": "آیا مطمئن هستید که می‌خواهید نشست دسکتاپ راه‌دور را قطع کنید؟",
-      "end_conn_confirm": "قطع اتصال"
+      "end_conn_confirm": "قطع اتصال",
+      "waiting_permission": "در انتظار مجوز کنترل از راه دور...",
+      "waiting_permission_sub": "به‌محض فعال شدن دسترسی «WhiteDesk Remote Control» در دستگاه کاربر، صفحه به‌طور خودکار نمایش داده می‌شود.",
+      "connecting_stream": "در حال اتصال به پخش صفحه..."
     },
     "security_privacy": {
       "title": "سیاست حریم خصوصی و امنیت",

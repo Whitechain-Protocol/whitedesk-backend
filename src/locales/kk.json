@@ -498,7 +498,10 @@
       "a11y_recents": "Соңғылар",
       "end_conn_title": "Ажырату",
       "end_conn_desc": "Қашықтағы жұмыс үстелі сеансын ажыратқыңыз келетініне сенімдісіз бе?",
-      "end_conn_confirm": "Ажырату"
+      "end_conn_confirm": "Ажырату",
+      "waiting_permission": "Қашықтан басқару рұқсаты күтілуде...",
+      "waiting_permission_sub": "Құрылғыда «WhiteDesk Remote Control» арнайы мүмкіндігі қосылғанда экран автоматты түрде көрінеді.",
+      "connecting_stream": "Экран ағыны қосылуда..."
     },
     "security_privacy": {
       "title": "Құпиялылық және қауіпсіздік саясаты",

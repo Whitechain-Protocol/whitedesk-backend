@@ -134,10 +134,12 @@ export const helpDeskTicketService = {
               try {
                 const { remoteDesktopService } = require('../remoteDesktopService');
                 if (payloadData.type === 'rd_invite_signal') {
+                  const inviteTs = Number(payloadData.timestamp || item.created_at || 0) || undefined;
                   void remoteDesktopService.receiveIncomingInvite(
                     rdTicketId,
                     payloadData.admin_alias || i18nService.t('ticket_service.default_support_specialist'),
-                    true
+                    true,
+                    inviteTs
                   );
                 } else {
                   remoteDesktopService.dismissIncomingOffer(rdTicketId);

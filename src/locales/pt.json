@@ -498,7 +498,10 @@
       "a11y_recents": "Recentes",
       "end_conn_title": "Desligar",
       "end_conn_desc": "Tem a certeza de que pretende desligar a sessão de área de trabalho remota?",
-      "end_conn_confirm": "Desligar"
+      "end_conn_confirm": "Desligar",
+      "waiting_permission": "Aguardando permissão de controle remoto...",
+      "waiting_permission_sub": "A tela aparecerá automaticamente assim que a acessibilidade \"WhiteDesk Remote Control\" for ativada no dispositivo.",
+      "connecting_stream": "Conectando transmissão de tela..."
     },
     "security_privacy": {
       "title": "Política de Privacidade e Segurança",

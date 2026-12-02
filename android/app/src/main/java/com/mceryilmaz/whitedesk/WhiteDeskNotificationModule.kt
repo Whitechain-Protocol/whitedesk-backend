@@ -239,6 +239,7 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
             val nm = reactApplicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
             nm.cancel(WhiteDeskMessagingService.CALL_NOTIFICATION_ID)
             nm.cancel(WhiteDeskMessagingService.PTT_NOTIFICATION_ID)
+            nm.cancel(WhiteDeskMessagingService.RD_NOTIFICATION_ID)
         } catch (_: Exception) {
         }
     }
@@ -389,6 +390,7 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
 
     @ReactMethod
     fun startNativeScreenStream() {
+        WhiteDeskRemoteInputService.wantsStreaming = true
         WhiteDeskRemoteInputService.frameListener = { b64 ->
             try {
                 if (reactContext.hasActiveReactInstance()) {
@@ -407,6 +409,7 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
 
     @ReactMethod
     fun stopNativeScreenStream() {
+        WhiteDeskRemoteInputService.wantsStreaming = false
         WhiteDeskRemoteInputService.frameListener = null
         WhiteDeskRemoteInputService.instance?.stopNativeStreaming()
     }

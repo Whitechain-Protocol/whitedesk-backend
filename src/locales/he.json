@@ -498,7 +498,10 @@
       "a11y_recents": "אחרונים",
       "end_conn_title": "ניתוק",
       "end_conn_desc": "האם אתה בטוח שברצונך לנתק את חיבור שולחן העבודה המרוחק?",
-      "end_conn_confirm": "נתק"
+      "end_conn_confirm": "נתק",
+      "waiting_permission": "ממתין להרשאת שליטה מרחוק...",
+      "waiting_permission_sub": "המסך יופיע אוטומטית ברגע שהרשאת הנגישות \"WhiteDesk Remote Control\" תופעל במכשיר המשתמש.",
+      "connecting_stream": "מתחבר לשידור המסך..."
     },
     "security_privacy": {
       "title": "מדיניות פרטיות ואבטחה",

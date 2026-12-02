@@ -498,7 +498,10 @@
       "a11y_recents": "最近任务",
       "end_conn_title": "断开连接",
       "end_conn_desc": "您确定要断开远程桌面会话吗？",
-      "end_conn_confirm": "断开连接"
+      "end_conn_confirm": "断开连接",
+      "waiting_permission": "正在等待远程控制权限...",
+      "waiting_permission_sub": "在对方设备上开启“WhiteDesk Remote Control”无障碍权限后，屏幕将自动显示。",
+      "connecting_stream": "正在连接屏幕画面..."
     },
     "security_privacy": {
       "title": "隐私与安全政策",

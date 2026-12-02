@@ -498,7 +498,10 @@
       "a11y_recents": "Nedavno",
       "end_conn_title": "Prekini vezu",
       "end_conn_desc": "Jeste li sigurni da želite prekinuti sesiju udaljene radne površine?",
-      "end_conn_confirm": "Prekini vezu"
+      "end_conn_confirm": "Prekini vezu",
+      "waiting_permission": "Čekanje dopuštenja za daljinsko upravljanje...",
+      "waiting_permission_sub": "Zaslon će se automatski prikazati čim se na uređaju omogući pristupačnost \"WhiteDesk Remote Control\".",
+      "connecting_stream": "Povezivanje prijenosa zaslona..."
     },
     "security_privacy": {
       "title": "Politika privatnosti i sigurnosti",

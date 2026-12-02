@@ -498,7 +498,10 @@
       "a11y_recents": "हालिया",
       "end_conn_title": "डिस्कनेक्ट करें",
       "end_conn_desc": "क्या आप वाकई रिमोट डेस्कटॉप सत्र को डिस्कनेक्ट करना चाहते हैं?",
-      "end_conn_confirm": "डिस्कनेक्ट करें"
+      "end_conn_confirm": "डिस्कनेक्ट करें",
+      "waiting_permission": "रिमोट कंट्रोल अनुमति की प्रतीक्षा की जा रही है...",
+      "waiting_permission_sub": "डिवाइस पर \"WhiteDesk Remote Control\" एक्सेसिबिलिटी अनुमति चालू होते ही स्क्रीन अपने आप दिखाई देगी।",
+      "connecting_stream": "स्क्रीन स्ट्रीम कनेक्ट हो रही है..."
     },
     "security_privacy": {
       "title": "गोपनीयता और सुरक्षा नीति",

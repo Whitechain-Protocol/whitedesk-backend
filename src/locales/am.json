@@ -498,7 +498,10 @@
       "a11y_recents": "የቅርብ ጊዜያት",
       "end_conn_title": "ግንኙነት አቋርጥ",
       "end_conn_desc": "የርቀት ዴስክቶፕ ክፍለ-ጊዜውን ማቋረጥ እንደሚፈልጉ እርግጠኛ ነዎት?",
-      "end_conn_confirm": "ግንኙነት አቋርጥ"
+      "end_conn_confirm": "ግንኙነት አቋርጥ",
+      "waiting_permission": "የርቀት መቆጣጠሪያ ፈቃድ በመጠበቅ ላይ...",
+      "waiting_permission_sub": "በመሳሪያው ላይ የ«WhiteDesk Remote Control» የተደራሽነት ፈቃድ ሲበራ ስክሪኑ በራስ-ሰር ይታያል።",
+      "connecting_stream": "የስክሪን ስርጭትን በማገናኘት ላይ..."
     },
     "security_privacy": {
       "title": "የግላዊነት እና ደህንነት ፖሊሲ",

@@ -498,7 +498,10 @@
       "a11y_recents": "Azkenak",
       "end_conn_title": "Deskonektatu",
       "end_conn_desc": "Ziur zaude urruneko mahaigaineko saioa deskonektatu nahi duzula?",
-      "end_conn_confirm": "Deskonektatu"
+      "end_conn_confirm": "Deskonektatu",
+      "waiting_permission": "Urruneko kontrolerako baimenaren zain...",
+      "waiting_permission_sub": "Pantaila automatikoki agertuko da gailuan \"WhiteDesk Remote Control\" erabilerraztasun-baimena gaitzen denean.",
+      "connecting_stream": "Pantaila-transmisiora konektatzen..."
     },
     "security_privacy": {
       "title": "Pribatutasun eta Segurtasun Politika",

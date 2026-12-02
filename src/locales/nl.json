@@ -498,7 +498,10 @@
       "a11y_recents": "Recent",
       "end_conn_title": "Verbinding verbreken",
       "end_conn_desc": "Weet u zeker dat u de Remote Desktop-sessie wilt verbreken?",
-      "end_conn_confirm": "Verbinding verbreken"
+      "end_conn_confirm": "Verbinding verbreken",
+      "waiting_permission": "Wachten op toestemming voor bediening op afstand...",
+      "waiting_permission_sub": "Het scherm verschijnt automatisch zodra de toegankelijkheidsmachtiging \"WhiteDesk Remote Control\" op het apparaat is ingeschakeld.",
+      "connecting_stream": "Schermstream verbinden..."
     },
     "security_privacy": {
       "title": "Privacy- & beveiligingsbeleid",

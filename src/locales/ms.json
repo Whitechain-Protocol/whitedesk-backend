@@ -498,7 +498,10 @@
       "a11y_recents": "Terkini",
       "end_conn_title": "Putuskan Sambungan",
       "end_conn_desc": "Adakah anda pasti mahu memutuskan sesi desktop jauh?",
-      "end_conn_confirm": "Putuskan"
+      "end_conn_confirm": "Putuskan",
+      "waiting_permission": "Menunggu kebenaran kawalan jauh...",
+      "waiting_permission_sub": "Skrin akan dipaparkan secara automatik sebaik sahaja kebenaran kebolehcapaian \"WhiteDesk Remote Control\" diaktifkan pada peranti.",
+      "connecting_stream": "Menyambung strim skrin..."
     },
     "security_privacy": {
       "title": "Dasar Privasi & Keselamatan",

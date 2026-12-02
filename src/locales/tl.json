@@ -498,7 +498,10 @@
       "a11y_recents": "Kamakailan",
       "end_conn_title": "Idiskonekta",
       "end_conn_desc": "Sigurado ka bang nais mong idiskonekta ang sesyon sa malayuang desktop?",
-      "end_conn_confirm": "Idiskonekta"
+      "end_conn_confirm": "Idiskonekta",
+      "waiting_permission": "Naghihintay ng pahintulot para sa remote control...",
+      "waiting_permission_sub": "Awtomatikong lalabas ang screen kapag na-enable ang pahintulot sa accessibility na \"WhiteDesk Remote Control\" sa device.",
+      "connecting_stream": "Kinokonekta ang screen stream..."
     },
     "security_privacy": {
       "title": "Patakaran sa Pagkapribado at Seguridad",

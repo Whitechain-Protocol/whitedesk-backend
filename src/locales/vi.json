@@ -498,7 +498,10 @@
       "a11y_recents": "Gần đây",
       "end_conn_title": "Ngắt kết nối",
       "end_conn_desc": "Bạn có chắc chắn muốn ngắt kết nối phiên máy tính từ xa không?",
-      "end_conn_confirm": "Ngắt kết nối"
+      "end_conn_confirm": "Ngắt kết nối",
+      "waiting_permission": "Đang chờ quyền điều khiển từ xa...",
+      "waiting_permission_sub": "Màn hình sẽ tự động hiển thị sau khi bật quyền trợ năng \"WhiteDesk Remote Control\" trên thiết bị.",
+      "connecting_stream": "Đang kết nối luồng màn hình..."
     },
     "security_privacy": {
       "title": "Chính sách Quyền riêng tư & Bảo mật",

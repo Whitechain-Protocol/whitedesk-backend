@@ -498,7 +498,10 @@
       "a11y_recents": "Recenti",
       "end_conn_title": "Disconnetti",
       "end_conn_desc": "Sei sicuro di voler disconnettere la sessione di desktop remoto?",
-      "end_conn_confirm": "Disconnetti"
+      "end_conn_confirm": "Disconnetti",
+      "waiting_permission": "In attesa del permesso di controllo remoto...",
+      "waiting_permission_sub": "Lo schermo apparirà automaticamente non appena il servizio di accessibilità \"WhiteDesk Remote Control\" sarà attivato sul dispositivo.",
+      "connecting_stream": "Connessione allo streaming dello schermo..."
     },
     "security_privacy": {
       "title": "Informativa sulla privacy e sulla sicurezza",
