@@ -98,28 +98,83 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
   anchorY = null,
 }) => {
   const { t } = useTranslation();
-  if (!ticket) return null;
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
 
-  const targetId = ticket.user_white_id || ticket.user_blind_id || '';
-  const isNotMe = targetId !== ownWhiteId;
-  const selfDestructInfo = helpDeskService.getTicketSelfDestructInfo(ticket);
-  const lifecycle = helpDeskService.getTicketLifecycleStatus(ticket);
-  const hasDiag = checkTicketHasDiagnostics(ticket, messages);
+  const targetId = ticket ? (ticket.user_white_id || ticket.user_blind_id || '') : '';
+  const selfDestructInfo = ticket ? helpDeskService.getTicketSelfDestructInfo(ticket) : { inDestruction: false };
+  const lifecycle = ticket ? helpDeskService.getTicketLifecycleStatus(ticket) : { stage: 'active' };
+  const hasDiag = ticket ? checkTicketHasDiagnostics(ticket, messages) : false;
 
   // Kırılmaz Sahiplik & Devralma Kontrolü (Zero-Trust Ticket Ownership)
-  const assignedBlind = (ticket.assigned_admin_blind_id || '').trim().toLowerCase();
+  const assignedBlind = (ticket?.assigned_admin_blind_id || '').trim().toLowerCase();
   const isPool = !assignedBlind || assignedBlind === 'unassigned';
   const myCleanWhiteId = (ownWhiteId || '').trim().toLowerCase();
   const myHashedBlindId = (myCleanWhiteId && typeof WhiteDeskCrypto?.generateBlindId === 'function')
     ? (myCleanWhiteId.startsWith('blind_') ? myCleanWhiteId : WhiteDeskCrypto.generateBlindId(myCleanWhiteId)).trim().toLowerCase()
     : myCleanWhiteId;
+  const targetCleanId = targetId.trim().toLowerCase();
+  const targetBlindId = (targetCleanId && typeof WhiteDeskCrypto?.generateBlindId === 'function')
+    ? (targetCleanId.startsWith('blind_') ? targetCleanId : WhiteDeskCrypto.generateBlindId(targetCleanId)).trim().toLowerCase()
+    : targetCleanId;
+  const isNotMe = targetBlindId
+    ? (targetBlindId !== myHashedBlindId && targetCleanId !== myCleanWhiteId)
+    : true;
+
   const isMyTicket = Boolean(
     !isPool && (
       (myHashedBlindId && assignedBlind && myHashedBlindId === assignedBlind) ||
       (myCleanWhiteId && assignedBlind && myCleanWhiteId === assignedBlind)
     )
   );
+  const canOwnerOrAssignedAct = isMyTicket || (!isAdmin && !isNotMe);
   const canClaim = (isAdmin || isMasterAdmin || isFounder || adminRole === 'founder' || adminRole === 'global_admin') && !isMyTicket;
+
+  const isInDestruction = Boolean(selfDestructInfo.inDestruction || (ticket?.auto_delete_at && Number(ticket.auto_delete_at) > 0));
+  const showInspectDiag = Boolean(ticket && canOwnerOrAssignedAct && hasDiag && onInspectDiagnostics);
+  const showDeleteDiag = Boolean(ticket && canOwnerOrAssignedAct && hasDiag && onDeleteDiagnostics);
+  const showAttachDiag = Boolean(ticket && canOwnerOrAssignedAct && !hasDiag && onAttachDiagnostics);
+  const showRateSupport = Boolean(ticket && !isAdmin && onOpenRating && (lifecycle.stage === 'closed_cooling' || lifecycle.stage === 'rating_pending'));
+  const showTakeOver = Boolean(ticket && !isMyTicket && canClaim && onTakeOverTicket);
+  const showChangeUnit = Boolean(ticket && (isAdmin || getRank(adminRole) >= 1) && onOpenOrgAssign);
+  const showHandOver = Boolean(ticket && isMyTicket && (isAdmin || getRank(adminRole) >= 1) && ticket.transfer_status !== 'pending' && onStartTransfer);
+  const showCancelHandOver = Boolean(ticket && isMyTicket && (isAdmin || getRank(adminRole) >= 1) && ticket.transfer_status === 'pending' && onCancelTransfer);
+  const showStopDestruct = Boolean(ticket && canOwnerOrAssignedAct && isInDestruction && onCancelSelfDestruct);
+  const showStartDestruct = Boolean(ticket && canOwnerOrAssignedAct && !isInDestruction && onStartSelfDestruct);
+  const showGrantAdmin = Boolean(ticket && isMyTicket && getRank(adminRole) >= 1 && targetActionRole === 'none' && isNotMe);
+  const showAssignGlobalAdmin = Boolean(ticket && isMyTicket && (isFounder || (adminRole === 'global_admin' && targetActionRole === 'admin')) && targetActionRole !== 'founder' && targetActionRole !== 'global_admin' && isNotMe);
+  const showRevokeAdmin = Boolean(ticket && isMyTicket && isNotMe && targetActionRole !== 'none' && getRank(adminRole) > getRank(targetActionRole));
+  const showBlockUser = Boolean(ticket && isMyTicket && isNotMe && (targetActionRole === 'none' || getRank(adminRole) > getRank(targetActionRole)));
+  const showDeleteTicket = Boolean(ticket && ((isMyTicket && isAdmin) || (!isAdmin && !isNotMe)));
+  const showDeleteTicketAndUser = Boolean(ticket && isMyTicket && isMasterAdmin && isNotMe && (targetActionRole === 'none' || getRank(adminRole) > getRank(targetActionRole)));
+
+  const hasTopSection =
+    showInspectDiag ||
+    showDeleteDiag ||
+    showAttachDiag ||
+    showRateSupport ||
+    showTakeOver ||
+    showChangeUnit ||
+    showHandOver ||
+    showCancelHandOver ||
+    showStopDestruct ||
+    showStartDestruct ||
+    showGrantAdmin ||
+    showAssignGlobalAdmin;
+  const hasDangerSection =
+    showRevokeAdmin ||
+    showBlockUser ||
+    showDeleteTicket ||
+    showDeleteTicketAndUser;
+  const hasAnyAction = hasTopSection || hasDangerSection;
+
+  React.useEffect(() => {
+    if (visible && ticket && !hasAnyAction) {
+      onCloseRef.current();
+    }
+  }, [visible, ticket, hasAnyAction]);
+
+  if (!visible || !ticket || !hasAnyAction) return null;
 
   const { height: screenHeight } = Dimensions.get('window');
   const shouldOpenUpwards = anchorY !== null && anchorY !== undefined && anchorY > screenHeight * 0.58;
@@ -146,65 +201,60 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           onPress={onClose}
         />
         <View style={[styles.popupContainer, dynamicPopupStyle]}>
-          {/* 1. Sistem Tanısı Aksiyonları - Yalnızca bilet sahibi admine ait biletlerde */}
-          {isMyTicket && (hasDiag ? (
-            <>
-              {onInspectDiagnostics && (
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => {
-                    onClose();
-                    onInspectDiagnostics(ticket);
-                  }}
-                  activeOpacity={0.65}
-                >
-                  <Activity size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
-                  <Text style={styles.menuText}>
-                    {t('helpdesk.ticket_action.inspect_diagnostic')}
-                  </Text>
-                </TouchableOpacity>
-              )}
-              {onDeleteDiagnostics && (
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => {
-                    onClose();
-                    onDeleteDiagnostics(ticket);
-                  }}
-                  activeOpacity={0.65}
-                >
-                  <Trash2 size={16} color="#DC2626" strokeWidth={2} style={styles.menuIcon} />
-                  <Text style={[styles.menuText, { color: '#DC2626' }]}>
-                    {t('helpdesk.ticket_action.delete_diagnostic')}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </>
-          ) : (
-            onAttachDiagnostics && (
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  onClose();
-                  onAttachDiagnostics(ticket);
-                }}
-                activeOpacity={0.65}
-              >
-                <Cpu size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
-                <Text style={styles.menuText}>
-                  {t('helpdesk.ticket_action.add_diagnostic')}
-                </Text>
-              </TouchableOpacity>
-            )
-          ))}
-
-          {/* 2. Hizmet Kalitesini Değerlendir */}
-          {!isAdmin && onOpenRating && (lifecycle.stage === 'closed_cooling' || lifecycle.stage === 'rating_pending') && (
+          {/* 1. Sistem Tanısı Aksiyonları */}
+          {showInspectDiag && (
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => {
                 onClose();
-                onOpenRating();
+                onInspectDiagnostics?.(ticket);
+              }}
+              activeOpacity={0.65}
+            >
+              <Activity size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
+              <Text style={styles.menuText}>
+                {t('helpdesk.ticket_action.inspect_diagnostic')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {showDeleteDiag && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                onClose();
+                onDeleteDiagnostics?.(ticket);
+              }}
+              activeOpacity={0.65}
+            >
+              <Trash2 size={16} color="#DC2626" strokeWidth={2} style={styles.menuIcon} />
+              <Text style={[styles.menuText, { color: '#DC2626' }]}>
+                {t('helpdesk.ticket_action.delete_diagnostic')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {showAttachDiag && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                onClose();
+                onAttachDiagnostics?.(ticket);
+              }}
+              activeOpacity={0.65}
+            >
+              <Cpu size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
+              <Text style={styles.menuText}>
+                {t('helpdesk.ticket_action.add_diagnostic')}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {/* 2. Hizmet Kalitesini Değerlendir */}
+          {showRateSupport && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                onClose();
+                onOpenRating?.();
               }}
               activeOpacity={0.65}
             >
@@ -215,13 +265,13 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
             </TouchableOpacity>
           )}
 
-          {/* 3.0 Bileti Devral (Take Over / Claim) - Kendisine ait olmayan biletlerde görünür (Normal menü renginde) */}
-          {!isMyTicket && canClaim && onTakeOverTicket && (
+          {/* 3.0 Bileti Devral (Take Over / Claim) - Kendisine ait olmayan biletlerde görünür */}
+          {showTakeOver && (
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => {
                 onClose();
-                onTakeOverTicket(ticket);
+                onTakeOverTicket?.(ticket);
               }}
               activeOpacity={0.65}
             >
@@ -233,12 +283,12 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           )}
 
           {/* 3.1 Birim / Uygulama Düzenle */}
-          {(isAdmin || getRank(adminRole) >= 1) && onOpenOrgAssign && (
+          {showChangeUnit && (
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => {
                 onClose();
-                onOpenOrgAssign();
+                onOpenOrgAssign?.();
               }}
               activeOpacity={0.65}
             >
@@ -250,12 +300,12 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           )}
 
           {/* 3.2 Bileti Devret - KESİNLİKLE YALNIZCA BİLETİN GERÇEK SAHİBİ DEVREDEBİLİR */}
-          {isMyTicket && (isAdmin || getRank(adminRole) >= 1) && ticket.transfer_status !== 'pending' && onStartTransfer && (
+          {showHandOver && (
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => {
                 onClose();
-                onStartTransfer(ticket);
+                onStartTransfer?.(ticket);
               }}
               activeOpacity={0.65}
             >
@@ -267,12 +317,12 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           )}
 
           {/* 3.3 Devri İptal Et */}
-          {isMyTicket && (isAdmin || getRank(adminRole) >= 1) && ticket.transfer_status === 'pending' && onCancelTransfer && (
+          {showCancelHandOver && (
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => {
                 onClose();
-                onCancelTransfer(ticket);
+                onCancelTransfer?.(ticket);
               }}
               activeOpacity={0.65}
             >
@@ -283,43 +333,40 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
             </TouchableOpacity>
           )}
 
-          {/* 4. Dijital Temizlik (Self-Destruct) - KESİNLİKLE YALNIZCA BİLET SAHİBİ BAŞLATABİLİR */}
-          {isMyTicket && (Boolean(selfDestructInfo.inDestruction || (ticket.auto_delete_at && Number(ticket.auto_delete_at) > 0)) ? (
-            onCancelSelfDestruct && (
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  onClose();
-                  onCancelSelfDestruct(ticket);
-                }}
-                activeOpacity={0.65}
-              >
-                <RotateCcw size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
-                <Text style={styles.menuText}>
-                  {t('helpdesk.ticket_action.stop_deletion')}
-                </Text>
-              </TouchableOpacity>
-            )
-          ) : (
-            onStartSelfDestruct && (
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  onClose();
-                  onStartSelfDestruct(ticket);
-                }}
-                activeOpacity={0.65}
-              >
-                <Leaf size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
-                <Text style={styles.menuText}>
-                  {t('helpdesk.ticket_action.start_deletion')}
-                </Text>
-              </TouchableOpacity>
-            )
-          ))}
+          {/* 4. Dijital Temizlik (Self-Destruct) */}
+          {showStopDestruct && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                onClose();
+                onCancelSelfDestruct?.(ticket);
+              }}
+              activeOpacity={0.65}
+            >
+              <RotateCcw size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
+              <Text style={styles.menuText}>
+                {t('helpdesk.ticket_action.stop_deletion')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {showStartDestruct && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                onClose();
+                onStartSelfDestruct?.(ticket);
+              }}
+              activeOpacity={0.65}
+            >
+              <Leaf size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
+              <Text style={styles.menuText}>
+                {t('helpdesk.ticket_action.start_deletion')}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {/* 5. Yönetici Yetkisi Ver - Yalnızca bilet sahibi admine ait biletlerde */}
-          {isMyTicket && getRank(adminRole) >= 1 && targetActionRole === 'none' && isNotMe && (
+          {showGrantAdmin && (
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => {
@@ -336,7 +383,7 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           )}
 
           {/* 6. Kiracı Global Yöneticisi Ata */}
-          {isMyTicket && (isFounder || (adminRole === 'global_admin' && targetActionRole === 'admin')) && targetActionRole !== 'founder' && targetActionRole !== 'global_admin' && isNotMe && (
+          {showAssignGlobalAdmin && (
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => {
@@ -353,10 +400,10 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           )}
 
           {/* Divider Before Danger Actions */}
-          {isMyTicket && <View style={styles.divider} />}
+          {hasTopSection && hasDangerSection && <View style={styles.divider} />}
 
           {/* 7. Yöneticilik Yetkisini İptal Et */}
-          {isMyTicket && isNotMe && targetActionRole !== 'none' && getRank(adminRole) > getRank(targetActionRole) && (
+          {showRevokeAdmin && (
             <TouchableOpacity
               style={[styles.menuItem, styles.menuItemWipe]}
               onPress={() => {
@@ -373,7 +420,7 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           )}
 
           {/* 8. Kullanıcıyı Engelle */}
-          {isMyTicket && isNotMe && (targetActionRole === 'none' || getRank(adminRole) > getRank(targetActionRole)) && (
+          {showBlockUser && (
             <TouchableOpacity
               style={[styles.menuItem, styles.menuItemWipe]}
               onPress={() => {
@@ -390,7 +437,7 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           )}
 
           {/* 9. Bileti Sil */}
-          {isMyTicket && (isAdmin || !isNotMe) && (
+          {showDeleteTicket && (
             <TouchableOpacity
               style={[styles.menuItem, styles.menuItemWipe]}
               onPress={() => {
@@ -407,7 +454,7 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
           )}
 
           {/* 10. Bileti ve Kullanıcıyı Sil (Master Admin) */}
-          {isMyTicket && isMasterAdmin && isNotMe && (targetActionRole === 'none' || getRank(adminRole) > getRank(targetActionRole)) && (
+          {showDeleteTicketAndUser && (
             <TouchableOpacity
               style={[styles.menuItem, styles.menuItemWipe]}
               onPress={() => {

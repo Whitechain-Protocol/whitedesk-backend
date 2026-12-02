@@ -407,7 +407,6 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
                 key={ticket.id}
                 ticket={ticket}
                 onTicketPress={openTicketDetail}
-                onTicketLongPress={onTicketMenuPress || handleTicketLongPress}
                 onMenuPress={onTicketMenuPress || handleTicketLongPress}
                 getLabel={getLabel}
                 formatWhiteId={formatWhiteId}

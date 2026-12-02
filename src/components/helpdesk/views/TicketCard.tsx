@@ -45,9 +45,6 @@ const TicketCardComponent: React.FC<TicketCardProps> = ({
   containerStyle,
 }) => {
   const effectiveOnPress = onPress ?? (onTicketPress ? () => onTicketPress(ticket) : undefined);
-  const effectiveOnLongPress = onLongPress
-    ? onLongPress
-    : (onTicketLongPress ? (e: any) => onTicketLongPress(ticket, e?.nativeEvent?.pageY) : undefined);
   const renderStatusPill = (status: TicketStatus) => {
     if (status === 'answered') {
       return (
@@ -86,7 +83,6 @@ const TicketCardComponent: React.FC<TicketCardProps> = ({
     <TouchableOpacity
       style={[styles.fluidTicketCard, containerStyle]}
       onPress={effectiveOnPress}
-      onLongPress={effectiveOnLongPress}
       disabled={!effectiveOnPress}
       delayPressIn={200}
       activeOpacity={effectiveOnPress ? 0.75 : 1}
