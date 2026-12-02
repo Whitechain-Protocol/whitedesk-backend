@@ -1,5 +1,6 @@
 package com.mceryilmaz.whitedesk
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,6 +18,11 @@ import androidx.core.graphics.drawable.IconCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.inwhiteringtone.RingtonePlayer
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
 class WhiteDeskMessagingService : FirebaseMessagingService() {
 
@@ -79,6 +85,10 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
             val msgBody = notification?.body ?: data["body"] ?: getString(R.string.wd_support_new_msg)
             WhiteDeskNotificationModule.sendTicketPushEvent(ticketId, msgTitle, msgBody)
             showStandardMessageNotification(msgTitle, msgBody, ticketId)
+            // Uygulama arka planda veya tamamen kapalıysa (killed state) D1 + R2'yi anında çekip yerel spooled kasaya mühürle ve Burn-on-ACK ile buharlaştır
+            if (!myWhiteId.isNullOrEmpty() && !isAppInForeground()) {
+                spoolFromRelayInBackground(myWhiteId, ticketId)
+            }
             return
         }
 
@@ -501,5 +511,124 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
             .build()
 
         notificationManager.notify(notifId, notification)
+    }
+
+    private fun isAppInForeground(): Boolean {
+        if (WhiteDeskNotificationModule.isAppInForeground) return true
+        return try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+            val procs = am.runningAppProcesses ?: return false
+            val pkg = applicationContext.packageName
+            procs.any {
+                it.processName == pkg &&
+                    it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Killed-State / Background Zero-Knowledge Spool:
+     * Fetches targeted encrypted ticket/message from D1 + encrypted R2 attachment,
+     * writes atomically to filesDir/wd_bg_spool/<id>.json (ciphertext remains E2EE_GCM_V1),
+     * and dispatches Burn-on-ACK ONLY when all data & R2 attachments are safely written on disk.
+     */
+    private fun spoolFromRelayInBackground(myBlindId: String, ticketId: String) {
+        try {
+            val relayBase = "https://api.whitedesk.one"
+            val encRecipient = URLEncoder.encode(myBlindId.trim(), "UTF-8").replace("+", "%20")
+            val ticketQuery = if (ticketId.isNotEmpty()) "&ticket_id=${URLEncoder.encode(ticketId.trim(), "UTF-8").replace("+", "%20")}" else ""
+            val inboxUrl = "$relayBase/api/relay/inbox?recipient_blind_id=$encRecipient$ticketQuery"
+
+            val conn = (URL(inboxUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                return
+            }
+            val bodyStr = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+
+            val root = JSONObject(bodyStr)
+            val messages = root.optJSONArray("messages") ?: return
+            if (messages.length() == 0) return
+
+            val spoolDir = File(applicationContext.filesDir, "wd_bg_spool")
+            if (!spoolDir.exists()) spoolDir.mkdirs()
+
+            for (i in 0 until messages.length()) {
+                val item = messages.optJSONObject(i) ?: continue
+                val msgId = item.optString("id", "").trim()
+                val senderId = item.optString("sender_blind_id", "").trim()
+                if (msgId.isEmpty() || senderId.equals(myBlindId, ignoreCase = true)) continue
+
+                // If encrypted R2 attachment exists, download it completely BEFORE writing & ACKing
+                val r2Key = item.optString("attachment_r2_key", "").trim()
+                if (r2Key.isNotEmpty() && r2Key != "null") {
+                    val attUrl = "$relayBase/api/relay/attachment/${URLEncoder.encode(r2Key, "UTF-8").replace("+", "%20")}?format=base64"
+                    val attConn = (URL(attUrl).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10000
+                        readTimeout = 15000
+                        setRequestProperty("Accept", "application/json")
+                    }
+                    val attCode = attConn.responseCode
+                    if (attCode !in 200..299) {
+                        attConn.disconnect()
+                        Log.w(TAG, "BgSpool: R2 fetch failed ($attCode) for $msgId — skipping ACK.")
+                        continue
+                    }
+                    val attBody = attConn.inputStream.bufferedReader().use { it.readText() }
+                    attConn.disconnect()
+                    val b64 = JSONObject(attBody).optString("base64", "")
+                    if (b64.isEmpty()) {
+                        Log.w(TAG, "BgSpool: R2 base64 empty for $msgId — skipping ACK.")
+                        continue
+                    }
+                    item.put("_spooled_r2_base64", b64)
+                }
+
+                // Atomic write to protected app filesDir (payload remains E2EE_GCM_V1 ciphertext)
+                val safeName = msgId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                val tmpFile = File(spoolDir, "$safeName.tmp")
+                val finalFile = File(spoolDir, "$safeName.json")
+                item.put("_already_acked", true)
+                tmpFile.writeText(item.toString(), Charsets.UTF_8)
+                if (!tmpFile.renameTo(finalFile)) {
+                    finalFile.writeText(item.toString(), Charsets.UTF_8)
+                    tmpFile.delete()
+                }
+
+                // Burn-on-ACK: Vaporize D1 + R2 immediately after disk persistence succeeds
+                try {
+                    val ackPayload = JSONObject().apply {
+                        put("id", msgId)
+                        if (r2Key.isNotEmpty() && r2Key != "null") put("r2_key", r2Key)
+                        put("admin_blind_id", myBlindId)
+                    }.toString()
+                    val ackConn = (URL("$relayBase/api/relay/ack").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        doOutput = true
+                        connectTimeout = 6000
+                        readTimeout = 6000
+                        setRequestProperty("Content-Type", "application/json")
+                    }
+                    ackConn.outputStream.use { it.write(ackPayload.toByteArray(Charsets.UTF_8)) }
+                    val ackCode = ackConn.responseCode
+                    ackConn.disconnect()
+                    Log.i(TAG, "BgSpool: Spooled & Burn-on-ACK ($ackCode) completed for msg=$msgId")
+                } catch (ackErr: Exception) {
+                    Log.w(TAG, "BgSpool: ACK error for $msgId: ${ackErr.message}")
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "BgSpool error: ${e.message}")
+        }
     }
 }

@@ -200,19 +200,19 @@ export function useHelpDeskTicketState({
     filteredTickets,
   } = useTicketFilter({ tickets, isFounder });
 
-  // Return to ticket list
+  // Return to ticket list (0ms instant switch — list layer remains mounted)
   const handleBackToList = useCallback(() => {
     Keyboard.dismiss();
-    diagnosticRecorder.recordNavigation(i18nService.t('helpdesk.diag_nav_list'));
-    setSelectedTicket(null);
-    setIsCreatingDiscussion(false);
-    setEscalationTarget('none');
-    setAttachDiagnostics(false);
     scrollY.setValue(0);
+    listScrollRef.current?.scrollTo({ y: 0, animated: false });
     setCurrentView('list');
-    setTimeout(() => {
-      listScrollRef.current?.scrollTo({ y: 0, animated: false });
-    }, 10);
+    requestAnimationFrame(() => {
+      diagnosticRecorder.recordNavigation(i18nService.t('helpdesk.diag_nav_list'));
+      setSelectedTicket(null);
+      setIsCreatingDiscussion(false);
+      setEscalationTarget('none');
+      setAttachDiagnostics(false);
+    });
   }, [scrollY, listScrollRef]);
 
   // Record view changes (compose / detail / list)
@@ -451,26 +451,31 @@ export function useHelpDeskTicketState({
         if (!myId || myId === 'anonymous') return;
         const tenantFilter = isFounder
           ? (selectedTenantBlindId !== 'all' ? selectedTenantBlindId : null)
-          : (activeEnterpriseBlindId || undefined);
+          : (selectedTenantBlindId !== 'all' ? selectedTenantBlindId : (activeEnterpriseBlindId || undefined));
         const hasChanges = await helpDeskService.syncRelayInbox(myId, tenantFilter, adminRole);
-        const updatedTickets = await helpDeskService.getTickets(myId, isAdmin, CURRENT_APP_ID, tenantFilter, adminRole);
-        setTickets(updatedTickets);
+        const slaRes = await helpDeskService.checkAndEscalateTickets({ ownWhiteId: myId });
+        const hasSlaChanges = Boolean(slaRes && slaRes.escalatedCount > 0);
 
-        const activeTicketId = selectedTicket?.id || incomingTicketId;
-        if (currentView === 'detail' && selectedTicket && (!incomingTicketId || incomingTicketId === selectedTicket.id || hasChanges)) {
-          const msgs = await helpDeskService.getTicketMessages(selectedTicket.id);
-          setTicketMessages(msgs);
-          const refreshedTicket = updatedTickets.find(t => t.id === selectedTicket.id);
-          if (refreshedTicket) {
-            setSelectedTicket(refreshedTicket);
-          }
-          setTimeout(() => {
-            messagesScrollRef.current?.scrollToEnd({ animated: true });
-          }, 150);
-        } else if (activeTicketId && hasChanges) {
-          const refreshedTicket = updatedTickets.find(t => t.id === activeTicketId);
-          if (refreshedTicket && selectedTicket?.id === activeTicketId) {
-            setSelectedTicket(refreshedTicket);
+        if (hasChanges || hasSlaChanges || incomingTicketId) {
+          const updatedTickets = await helpDeskService.getTickets(myId, isAdmin, CURRENT_APP_ID, tenantFilter, adminRole);
+          setTickets(updatedTickets);
+
+          const activeTicketId = selectedTicket?.id || incomingTicketId;
+          if (currentView === 'detail' && selectedTicket && (!incomingTicketId || incomingTicketId === selectedTicket.id || hasChanges || hasSlaChanges)) {
+            const msgs = await helpDeskService.getTicketMessages(selectedTicket.id);
+            setTicketMessages(msgs);
+            const refreshedTicket = updatedTickets.find(t => t.id === selectedTicket.id);
+            if (refreshedTicket) {
+              setSelectedTicket(refreshedTicket);
+            }
+            setTimeout(() => {
+              messagesScrollRef.current?.scrollToEnd({ animated: true });
+            }, 150);
+          } else if (activeTicketId && (hasChanges || hasSlaChanges)) {
+            const refreshedTicket = updatedTickets.find(t => t.id === activeTicketId);
+            if (refreshedTicket && selectedTicket?.id === activeTicketId) {
+              setSelectedTicket(refreshedTicket);
+            }
           }
         }
       } catch (err) {
@@ -519,11 +524,15 @@ export function useHelpDeskTicketState({
     scrollY.setValue(0);
     setCurrentView('detail');
     try {
-      const ticketTenantId = ticket.enterprise_blind_id || activeEnterpriseBlindId || 'default';
-      const cfg = await helpDeskService.getAdvancedFeaturesConfig(ticketTenantId);
-      if (cfg) setAdvancedFeaturesConfig(cfg);
+      const localMsgs = await helpDeskService.getLocalTicketMessages(ticket.id);
+      setTicketMessages(localMsgs);
 
-      const msgs = await helpDeskService.getTicketMessages(ticket.id);
+      const ticketTenantId = ticket.enterprise_blind_id || activeEnterpriseBlindId || 'default';
+      const [cfg, msgs] = await Promise.all([
+        helpDeskService.getAdvancedFeaturesConfig(ticketTenantId),
+        helpDeskService.getTicketMessages(ticket.id),
+      ]);
+      if (cfg) setAdvancedFeaturesConfig(cfg);
       setTicketMessages(msgs);
       if (isAdmin) {
         const clientTargetId = ticket.user_white_id || ticket.user_blind_id;
@@ -1117,37 +1126,7 @@ export function useHelpDeskTicketState({
     }
   }, [isAdmin, selectedTicket, activeEnterpriseBlindId]);
 
-  // Sovereign D1 Relay Periodic Foreground Synchronization (Detail: 3.5s, List: 8s, Background: 0)
-  useEffect(() => {
-    if (!ownWhiteId || ownWhiteId === 'anonymous') return;
-    const intervalMs = currentView === 'detail' ? 3500 : 8000;
-    const syncTimer = setInterval(async () => {
-      if (AppState.currentState !== 'active') return;
-      try {
-        const tenantFilter = isFounder ? (selectedTenantBlindId !== 'all' ? selectedTenantBlindId : null) : (selectedTenantBlindId !== 'all' ? selectedTenantBlindId : activeEnterpriseBlindId);
-        const hasChanges = await helpDeskService.syncRelayInbox(ownWhiteId, tenantFilter, adminRole);
-        if (hasChanges) {
-          const updated = await helpDeskService.getTickets(ownWhiteId, isAdmin, CURRENT_APP_ID, tenantFilter, adminRole);
-          setTickets(updated);
-          if (currentView === 'detail' && selectedTicket) {
-            const freshMsgs = await helpDeskService.getLocalTicketMessages(selectedTicket.id);
-            setTicketMessages(freshMsgs);
-          }
-        }
-        // SLA Engine Check (Periyodik döngüde hem kullanıcı hem admin için)
-        const slaRes = await helpDeskService.checkAndEscalateTickets({ ownWhiteId });
-        if (slaRes && slaRes.escalatedCount > 0) {
-          const updated = await helpDeskService.getTickets(ownWhiteId, isAdmin, CURRENT_APP_ID, tenantFilter, adminRole);
-          setTickets(updated);
-          if (currentView === 'detail' && selectedTicket) {
-            const freshMsgs = await helpDeskService.getLocalTicketMessages(selectedTicket.id);
-            setTicketMessages(freshMsgs);
-          }
-        }
-      } catch {}
-    }, intervalMs);
-    return () => clearInterval(syncTimer);
-  }, [ownWhiteId, isAdmin, isFounder, adminRole, selectedTenantBlindId, activeEnterpriseBlindId, currentView, selectedTicket?.id]);
+  // (Sıfır-Polling Kuralı #7: Periyodik setInterval döngüsü kaldırıldı; senkronizasyon %100 FCM Push + AppState 'active' olaylarıyla tetiklenir)
 
   // Hardware Back Press
   useEffect(() => {

@@ -1,4 +1,5 @@
-import { apiClient } from '../apiClient';
+import ReactNativeBlobUtil from 'react-native-blob-util';
+import { apiClient, relayClient } from '../apiClient';
 import { keystoreTicketVault } from '../keystoreTicketVault';
 import { keystoreConfigVault } from '../keystoreConfigVault';
 import { remoteDesktopService } from '../remoteDesktopService';
@@ -85,6 +86,42 @@ export const helpDeskRelayService = {
       const allTransientItems: any[] = [];
       const seenItemIds = new Set<string>();
 
+      // 0. NATIVE BACKGROUND SPOOL İNCELEME (Uygulama kapalıyken Android FCM servisinin indirip mühürlediği paketler — İnternetsiz de çalışır!)
+      try {
+        const spoolDir = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/wd_bg_spool`;
+        if (await ReactNativeBlobUtil.fs.isDir(spoolDir)) {
+          const spoolFiles = await ReactNativeBlobUtil.fs.ls(spoolDir);
+          for (const fname of spoolFiles) {
+            if (!fname.endsWith('.json')) continue;
+            const fullPath = `${spoolDir}/${fname}`;
+            try {
+              const rawStr = await ReactNativeBlobUtil.fs.readFile(fullPath, 'utf8');
+              const spooled = JSON.parse(rawStr);
+              if (spooled && spooled.id && !seenItemIds.has(spooled.id)) {
+                if (typeof spooled.encrypted_payload === 'string' && spooled.encrypted_payload.startsWith('E2EE_GCM_V1:')) {
+                  try {
+                    spooled.encrypted_payload = WhiteDeskCrypto.decryptForPair(
+                      spooled.encrypted_payload,
+                      spooled.sender_blind_id,
+                      spooled.recipient_blind_id
+                    );
+                  } catch (decErr) {
+                    console.warn('[helpDeskRelayService] Native spool E2EE decrypt failed:', spooled.id, decErr);
+                    spooled._decryptFailed = true;
+                  }
+                }
+                spooled._fromBgSpool = true;
+                spooled._spoolFilePath = fullPath;
+                seenItemIds.add(spooled.id);
+                allTransientItems.push(spooled);
+              }
+            } catch (sfErr) {
+              console.warn('[helpDeskRelayService] Failed reading spool file:', fname, sfErr);
+            }
+          }
+        }
+      } catch {}
+
       // Kurucu ise tek çağrıda tüm D1 havuzunu çeker
       if (isFounder) {
         try {
@@ -144,14 +181,21 @@ export const helpDeskRelayService = {
               const r2Key = item.attachment_r2_key || payloadData.ticket?.attachment_r2_key || payloadData.initial_message?.attachment_r2_key;
               let downloadedBase64: string | null = null;
               if (r2Key) {
-                try {
-                  console.log(`[helpDeskRelayService] Downloading encrypted ticket attachment from R2 (${r2Key})...`);
-                  downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
+                if (item._spooled_r2_base64) {
+                  downloadedBase64 = relayClient.decryptSpooledR2Base64(item._spooled_r2_base64, {
                     senderBlindId: item.sender_blind_id,
                     recipientBlindId: item.recipient_blind_id,
                   });
-                } catch (r2Err) {
-                  console.warn('[helpDeskRelayService] Failed to download R2 attachment:', r2Err);
+                } else {
+                  try {
+                    console.log(`[helpDeskRelayService] Downloading encrypted ticket attachment from R2 (${r2Key})...`);
+                    downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
+                      senderBlindId: item.sender_blind_id,
+                      recipientBlindId: item.recipient_blind_id,
+                    });
+                  } catch (r2Err) {
+                    console.warn('[helpDeskRelayService] Failed to download R2 attachment:', r2Err);
+                  }
                 }
                 if (!downloadedBase64) {
                   console.warn('[helpDeskRelayService] Ticket R2 attachment download/decrypt failed — skipping ACK:', item.id);
@@ -224,14 +268,21 @@ export const helpDeskRelayService = {
               const r2Key = item.attachment_r2_key || payloadData.message?.attachment_r2_key;
               let downloadedBase64: string | null = null;
               if (r2Key && payloadData.message) {
-                try {
-                  console.log(`[helpDeskRelayService] Downloading encrypted reply attachment from R2 (${r2Key})...`);
-                  downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
+                if (item._spooled_r2_base64) {
+                  downloadedBase64 = relayClient.decryptSpooledR2Base64(item._spooled_r2_base64, {
                     senderBlindId: item.sender_blind_id,
                     recipientBlindId: item.recipient_blind_id,
                   });
-                } catch (r2Err) {
-                  console.warn('[helpDeskRelayService] Failed to download reply R2 attachment:', r2Err);
+                } else {
+                  try {
+                    console.log(`[helpDeskRelayService] Downloading encrypted reply attachment from R2 (${r2Key})...`);
+                    downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
+                      senderBlindId: item.sender_blind_id,
+                      recipientBlindId: item.recipient_blind_id,
+                    });
+                  } catch (r2Err) {
+                    console.warn('[helpDeskRelayService] Failed to download reply R2 attachment:', r2Err);
+                  }
                 }
                 if (!downloadedBase64) {
                   console.warn('[helpDeskRelayService] Reply R2 attachment download/decrypt failed — skipping ACK:', item.id);
@@ -524,10 +575,17 @@ export const helpDeskRelayService = {
               hasChanges = true;
             }
 
+            // Native spool dosyası işlendiyse temizle
+            if (item._fromBgSpool && item._spoolFilePath) {
+              try {
+                await ReactNativeBlobUtil.fs.unlink(item._spoolFilePath);
+              } catch {}
+            }
+
             // ⚡ INSTANT VAPORIZATION: D1 ve R2'den anında sil (Sunucuda 0 iz!)
             // Global adminler ve kurucu başka admine atanmış bileti izlerken sunucuda kalır; doğrudan kendisine atanmışsa veya normal admin çektiğinde buharlaşır
             const shouldKeepInRelayForSubAdmin = isPrivilegedMonitor && payloadData?.type === 'ticket_header' && payloadData?.ticket?.is_relay_pending === true;
-            if (!shouldKeepInRelayForSubAdmin) {
+            if (!shouldKeepInRelayForSubAdmin && !item._already_acked) {
               await apiClient.confirmRelayAck(item.id, item.attachment_r2_key, ownBlindId);
             }
           } catch (itemErr) {

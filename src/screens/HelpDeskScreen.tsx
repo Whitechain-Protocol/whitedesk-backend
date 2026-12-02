@@ -749,369 +749,366 @@ export default function HelpDeskScreen() {
     };
   }, [isAdmin, ownWhiteId, activeEnterpriseBlindId, customAlias]);
 
-  // ─────────────────────────────────────────────────────────────────────────────
-  // RENDER VIEWS WITH CLEAN SHARED CONTAINER
-  // ─────────────────────────────────────────────────────────────────────────────
-  if (currentView === 'compose') {
-    return (
-      <View style={styles.screenContainer}>
-        <TicketComposeView
-          safeTop={safeTop}
-          keyboardHeight={keyboardHeight}
-          composeScrollRef={composeScrollRef}
-          composeSubject={composeSubject}
-          setComposeSubject={setComposeSubject}
-          composeMessage={composeMessage}
-          setComposeMessage={setComposeMessage}
-          composeCategory={composeCategory}
-          setComposeCategory={setComposeCategory}
-          availableCategories={availableCategories}
-          attachedFile={attachedFile}
-          setAttachedFile={setAttachedFile}
-          attachedFiles={attachedFiles}
-          onRemoveAttachedFile={handleRemoveAttachedFile}
-          isSendActive={isSendActive}
-          sending={sending}
-          language={language}
-          getLabel={getLabel}
-          onBack={handleBackToList}
-          onPickCamera={handlePickCamera}
-          onPickGallery={handlePickGallery}
-          onPickDocument={handlePickDocument}
-          onCreateTicket={handleCreateTicket}
-          customFields={tenantCustomFields}
-          customFieldValues={customFieldValues}
-          setCustomFieldValues={setCustomFieldValues}
-          catalog={tenantCatalog}
-          supportTicketTarget={escalationTarget}
-          isHelpCommand={isHelpCommand}
-          isAdmin={isAdmin}
-          isFounder={isFounder}
-          enterpriseName={currentEnterpriseName}
-          isCreatingDiscussion={isCreatingDiscussion}
-          attachDiagnostics={attachDiagnostics}
-          setAttachDiagnostics={setAttachDiagnostics}
-        />
-        <HelpDeskModalsContainer {...modalsContainerProps} />
-        {slaToast?.visible && (
-          <View style={styles.slaToastContainer}>
-            <View style={styles.slaToastDot} />
-            <Text style={styles.slaToastText} numberOfLines={2}>
-              {t('helpdesk.sla_delayed_transferred_toast', { ticketId: slaToast.ticketId })}
-            </Text>
-          </View>
-        )}
-      </View>
-    );
-  }
+  const handleIdentifyPress = useCallback(() => {
+    setIdentityInput(customAlias || '');
+    setIdentityModalVisible(true);
+  }, [customAlias]);
+
+  const handleNewTicketPress = useCallback(() => {
+    setIsCreatingDiscussion(false);
+    setEscalationTarget('none');
+    setComposeCategory(availableCategories[0]?.id || '');
+    setCurrentView('compose');
+  }, [availableCategories, setIsCreatingDiscussion, setEscalationTarget, setComposeCategory, setCurrentView]);
+
+  const handleNewDiscussionPress = useCallback(() => {
+    setIsCreatingDiscussion(true);
+    setEscalationTarget('none');
+    setCurrentView('compose');
+  }, [setIsCreatingDiscussion, setEscalationTarget, setCurrentView]);
+
+  const handleAdminSupportTicketPress = useMemo(() => {
+    const canEscalateToWhite =
+      isAdmin &&
+      !isMasterAdmin &&
+      !isFounder &&
+      !(currentEnterpriseName && (currentEnterpriseName.toLowerCase().includes('thewhite') || currentEnterpriseName.toLowerCase().includes('the white')));
+    if (!canEscalateToWhite) return undefined;
+    return () => {
+      setIsCreatingDiscussion(false);
+      setEscalationTarget('thewhite');
+      setComposeCategory('internal_admin_ticket');
+      setCurrentView('compose');
+    };
+  }, [isAdmin, isMasterAdmin, isFounder, currentEnterpriseName, setIsCreatingDiscussion, setEscalationTarget, setComposeCategory, setCurrentView]);
+
+  const handleOpenFilterModal = useCallback(() => {
+    setFilterModalVisible(true);
+  }, []);
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // RENDER: DETAIL VIEW (THREAD MESSAGES) — FLUID & RESPONSIVE
-  // ─────────────────────────────────────────────────────────────────────────────
-  if (currentView === 'detail' && selectedTicket) {
-    return (
-      <View style={styles.screenContainer}>
-        <TicketDetailView
-          safeTop={safeTop}
-          keyboardHeight={keyboardHeight}
-          insetsBottom={insets.bottom}
-          scrollY={scrollY}
-          messagesScrollRef={messagesScrollRef}
-          selectedTicket={selectedTicket}
-          ticketMessages={ticketMessages}
-          ownWhiteId={ownWhiteId}
-          isAdmin={isAdmin}
-          customAlias={customAlias}
-          editingMessage={editingMessage}
-          setEditingMessage={setEditingMessage}
-          replyText={replyText}
-          setReplyText={setReplyText}
-          replyFocused={replyFocused}
-          setReplyFocused={setReplyFocused}
-          attachedFile={attachedFile}
-          setAttachedFile={setAttachedFile}
-          attachedFiles={attachedFiles}
-          onRemoveAttachedFile={handleRemoveAttachedFile}
-          onSetAttachedFiles={setAttachedFiles}
-          sending={sending}
-          language={language}
-          getLabel={getLabel}
-          formatWhiteId={formatWhiteId}
-          formatAppId={formatAppId}
-          formatTicketDate={formatTicketDate}
-          getCategoryLabel={getCategoryLabel}
-          showResolutionCheck={shouldShowResolutionCheck}
-          isAutoClosed={isTicketAutoClosed}
-          isSecondReminder={isTicketSecondReminder}
-          onResolutionClose={handleUserCloseTicket}
-          onResolutionAsk={handleUserAskQuestion}
-          onBack={handleBackToList}
-          onToggleStatus={handleToggleStatus}
-          onTicketLongPress={handleTicketLongPress}
-          onTicketMenuPress={handleTicketMenuPress}
-          onOpenDocument={handleOpenDocument}
-          onPreviewImage={handlePreviewImage}
-          onPickCamera={handlePickCamera}
-          onPickGallery={handlePickGallery}
-          onPickDocument={handlePickDocument}
-          onCallPress={handleCallPress}
-          onPttPress={handlePttPress}
-          onReplyTicket={ticketState.isTransferMode ? ticketState.handleSendTransfer : handleReplyTicket}
-          showVoiceCall={effectiveVoiceCall}
-          showPushToTalk={effectivePushToTalk}
-          onOpenRating={() => handleOpenRating(selectedTicket)}
-          onStartSelfDestruct={() => handleStartSelfDestruct(selectedTicket)}
-          onCancelSelfDestruct={() => handleCancelSelfDestruct(selectedTicket)}
-          onInspectDiagnostics={handleInspectDiagnostics}
-          attachDiagnostics={attachDiagnostics}
-          setAttachDiagnostics={setAttachDiagnostics}
-          onMainMenuPress={() => setAdminMenuVisible(true)}
-          onRemoteDesktopPress={handleRemoteDesktopPress}
-          showRemoteDesktop={advancedFeaturesConfig?.remoteDesktop?.enabled !== false}
-          userRemoteDesktopEnabled={userAdvancedPrefs?.remoteDesktopEnabled !== false}
-          userRemoteDesktopScope={userAdvancedPrefs?.remoteDesktopScope || 'in_app'}
-          isTransferMode={ticketState.isTransferMode}
-          selectedTransferAdmin={ticketState.selectedTransferAdmin}
-          transferSearchText={ticketState.transferSearchText}
-          setTransferSearchText={ticketState.setTransferSearchText}
-          transferBottomSheetVisible={ticketState.transferBottomSheetVisible}
-          setTransferBottomSheetVisible={ticketState.setTransferBottomSheetVisible}
-          enterpriseAdminsList={ticketState.enterpriseAdminsList}
-          onSelectTransferAdmin={ticketState.handleSelectTransferAdmin}
-          onCancelTransfer={ticketState.handleCancelTransfer}
-          onSendTransfer={ticketState.handleSendTransfer}
-          onAcceptTransfer={ticketState.handleAcceptTransfer}
-          onOpenReject={ticketState.handleOpenReject}
-          rejectModalVisible={ticketState.rejectModalVisible}
-          setRejectModalVisible={ticketState.setRejectModalVisible}
-          rejectReason={ticketState.rejectReason}
-          setRejectReason={ticketState.setRejectReason}
-          onConfirmReject={ticketState.handleConfirmReject}
-          isInspectMode={ticketState.isInspectMode}
-          setIsInspectMode={ticketState.setIsInspectMode}
-          onTriggerWhisperAt={ticketState.handleTriggerWhisperAt}
-          onTakeOverTicket={ticketState.handleTakeOverTicket}
-        />
-        <HelpDeskModalsContainer {...modalsContainerProps} />
-        {slaToast?.visible && (
-          <View style={styles.slaToastContainer}>
-            <View style={styles.slaToastDot} />
-            <Text style={styles.slaToastText} numberOfLines={2}>
-              {t('helpdesk.sla_delayed_transferred_toast', { ticketId: slaToast.ticketId })}
-            </Text>
-          </View>
-        )}
-      </View>
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // RENDER: LIST VIEW (MAIN FLUID DASHBOARD)
+  // RENDER VIEWS WITH CLEAN SHARED CONTAINER (0ms INSTANT BACK NAVIGATION)
   // ─────────────────────────────────────────────────────────────────────────────
   return (
     <View style={styles.screenContainer}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent={true} />
 
-      {/* 50% SEMI-TRANSPARENT STATUS BAR OVERLAY (HELPDESK EXCLUSIVE) */}
-      <View 
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: safeTop,
-          backgroundColor: 'rgba(244, 247, 250, 0.5)',
-          zIndex: 50,
-        }}
-        pointerEvents="none"
-      />
-
-      {/* FLUID LIST CONTENT */}
-      <Animated.ScrollView
-        key="helpdesk-list-scroll"
-        ref={listScrollRef}
-        style={[
-          StyleSheet.absoluteFillObject,
-          isSearchActive ? { bottom: keyboardHeight } : null,
-        ]}
-        contentContainerStyle={[
-          styles.scrollContainerFluid,
-          {
-            paddingTop: isSearchActive ? safeTop + 6 : safeTop + 10,
-            paddingBottom: isSearchActive ? 8 : 40 + Math.max(insets.bottom, 16),
-            flexGrow: isSearchActive ? 1 : undefined,
-            justifyContent: isSearchActive ? 'flex-end' : undefined,
-          }
-        ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => {
-          if (isSearchActive) {
-            listScrollRef.current?.scrollToEnd({ animated: false });
-          }
-        }}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
-        )}
-        scrollEventThrottle={16}
-        refreshControl={
-          <RefreshControl 
-            refreshing={loading} 
-            onRefresh={loadData} 
-            tintColor="#3B82F6" 
-            colors={['#3B82F6']} 
-            progressViewOffset={safeTop + 40}
-          />
-        }
+      {/* LIST LAYER — KEPT MOUNTED FOR 0ms INSTANT BACK NAVIGATION */}
+      <View
+        style={[StyleSheet.absoluteFill, currentView !== 'list' && { opacity: 0 }]}
+        pointerEvents={currentView === 'list' ? 'auto' : 'none'}
+        importantForAccessibility={currentView === 'list' ? 'auto' : 'no-hide-descendants'}
       >
-        {/* WHITEDESK LOGO (SOLA YANAŞIK - BİLET DETAY EKRANI İLE BİREBİR AYNI) */}
-        {!isSearchActive && (
-          <View style={[styles.scrollLogoRow, { alignItems: 'flex-start' }]}>
-            {tenantLogoUri ? (
-              <TenantLogo
-                uri={tenantLogoUri}
-                autoSize={true}
-                maxHeight={76}
-                align="left"
-              />
-            ) : (
-              <Text
-                style={[
-                  styles.logoText,
-                  { textAlign: 'left' },
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                WhiteDesk
-              </Text>
-            )}
-          </View>
-        )}
+        {/* 50% SEMI-TRANSPARENT STATUS BAR OVERLAY (HELPDESK EXCLUSIVE) */}
+        <View 
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: safeTop,
+            backgroundColor: 'rgba(244, 247, 250, 0.5)',
+            zIndex: 50,
+          }}
+          pointerEvents="none"
+        />
 
-        {/* TOP ACTION BUTTONS ROW (Samsung geri oku ve kapı çıkış ikonu kaldırıldı; çıkış 3 nokta menüsünde) */}
-        {!isSearchActive && (
-          <View style={[styles.topBackHeaderRow, { justifyContent: 'flex-end' }]}>
-            {/* Right action buttons: Approvals Badge + Admin Guide (?) + Refresh icon + Scanner + 3-Dot Menu */}
-            <View style={styles.headerButtonlessActions}>
-              {isAdmin && pendingApprovals.length > 0 && (
-                <TouchableOpacity
+        {/* FLUID LIST CONTENT */}
+        <Animated.ScrollView
+          key="helpdesk-list-scroll"
+          ref={listScrollRef}
+          style={[
+            StyleSheet.absoluteFillObject,
+            isSearchActive ? { bottom: keyboardHeight } : null,
+          ]}
+          contentContainerStyle={[
+            styles.scrollContainerFluid,
+            {
+              paddingTop: isSearchActive ? safeTop + 6 : safeTop + 10,
+              paddingBottom: isSearchActive ? 8 : 40 + Math.max(insets.bottom, 16),
+              flexGrow: isSearchActive ? 1 : undefined,
+              justifyContent: isSearchActive ? 'flex-end' : undefined,
+            }
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            if (isSearchActive) {
+              listScrollRef.current?.scrollToEnd({ animated: false });
+            }
+          }}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: false }
+          )}
+          scrollEventThrottle={16}
+          refreshControl={
+            <RefreshControl 
+              refreshing={loading} 
+              onRefresh={loadData} 
+              tintColor="#3B82F6" 
+              colors={['#3B82F6']} 
+              progressViewOffset={safeTop + 40}
+            />
+          }
+        >
+          {/* WHITEDESK LOGO (SOLA YANAŞIK - BİLET DETAY EKRANI İLE BİREBİR AYNI) */}
+          {!isSearchActive && (
+            <View style={[styles.scrollLogoRow, { alignItems: 'flex-start' }]}>
+              {tenantLogoUri ? (
+                <TenantLogo
+                  uri={tenantLogoUri}
+                  autoSize={true}
+                  maxHeight={76}
+                  align="left"
+                />
+              ) : (
+                <Text
                   style={[
-                    styles.refreshRoundBtn,
-                    { marginRight: 8, backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }
+                    styles.logoText,
+                    { textAlign: 'left' },
                   ]}
-                  onPress={() => setApprovalsModalVisible(true)}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  WhiteDesk
+                </Text>
+              )}
+            </View>
+          )}
+
+          {/* TOP ACTION BUTTONS ROW (Samsung geri oku ve kapı çıkış ikonu kaldırıldı; çıkış 3 nokta menüsünde) */}
+          {!isSearchActive && (
+            <View style={[styles.topBackHeaderRow, { justifyContent: 'flex-end' }]}>
+              {/* Right action buttons: Approvals Badge + Admin Guide (?) + Refresh icon + Scanner + 3-Dot Menu */}
+              <View style={styles.headerButtonlessActions}>
+                {isAdmin && pendingApprovals.length > 0 && (
+                  <TouchableOpacity
+                    style={[
+                      styles.refreshRoundBtn,
+                      { marginRight: 8, backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }
+                    ]}
+                    onPress={() => setApprovalsModalVisible(true)}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <UserCheck size={16} color="#D97706" strokeWidth={2} />
+                    <View style={styles.pendingBadgeCircle}>
+                      <Text style={styles.pendingBadgeCircleText}>{pendingApprovals.length}</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  style={styles.refreshRoundBtn}
+                  onPress={() => (navigation as any).navigate('WhiteDeskScanner')}
                   activeOpacity={0.7}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <UserCheck size={16} color="#D97706" strokeWidth={2} />
-                  <View style={styles.pendingBadgeCircle}>
-                    <Text style={styles.pendingBadgeCircleText}>{pendingApprovals.length}</Text>
-                  </View>
+                  <ScanLine size={16} color="#475569" strokeWidth={2} />
                 </TouchableOpacity>
-              )}
 
-              <TouchableOpacity
-                style={styles.refreshRoundBtn}
-                onPress={() => (navigation as any).navigate('WhiteDeskScanner')}
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <ScanLine size={16} color="#475569" strokeWidth={2} />
-              </TouchableOpacity>
-
-              {/* 3 NOKTA MENÜSÜ: TÜM KULLANICILAR VE YÖNETİCİLER İÇİN */}
-              <TouchableOpacity
-                style={[
-                  styles.refreshRoundBtn,
-                  {
-                    marginLeft: 8,
-                    backgroundColor: isAdmin ? '#EFF6FF' : '#F8FAFC',
-                    borderColor: isAdmin ? '#BFDBFE' : '#E2E8F0',
-                  },
-                ]}
-                onPress={() => setAdminMenuVisible(true)}
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <MoreVertical size={16} color={isAdmin ? '#2563EB' : '#475569'} strokeWidth={2.2} />
-              </TouchableOpacity>
+                {/* 3 NOKTA MENÜSÜ: TÜM KULLANICILAR VE YÖNETİCİLER İÇİN */}
+                <TouchableOpacity
+                  style={[
+                    styles.refreshRoundBtn,
+                    {
+                      marginLeft: 8,
+                      backgroundColor: isAdmin ? '#EFF6FF' : '#F8FAFC',
+                      borderColor: isAdmin ? '#BFDBFE' : '#E2E8F0',
+                    },
+                  ]}
+                  onPress={() => setAdminMenuVisible(true)}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <MoreVertical size={16} color={isAdmin ? '#2563EB' : '#475569'} strokeWidth={2.2} />
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        )}
+          )}
 
-        {/* WHITE PANEL CONTAINER (MODULAR TICKET LIST VIEW) */}
-        <TicketListView
-          isSearchActive={isSearchActive}
-          onSearchFocusChange={setSearchFocused}
-          isAdmin={isAdmin}
-          isFounder={isFounder}
-          isMasterAdmin={isMasterAdmin}
-          isGlobalAdmin={adminRole === 'global_admin'}
-          currentEnterpriseName={currentEnterpriseName || ''}
-          customAlias={customAlias}
-          onIdentifyPress={() => {
-            setIdentityInput(customAlias || '');
-            setIdentityModalVisible(true);
-          }}
-          onNewTicketPress={() => {
-            setIsCreatingDiscussion(false);
-            setEscalationTarget('none');
-            setComposeCategory(availableCategories[0]?.id || '');
-            setCurrentView('compose');
-          }}
-          onNewDiscussionPress={() => {
-            setIsCreatingDiscussion(true);
-            setEscalationTarget('none');
-            setCurrentView('compose');
-          }}
-          ticketSearchQuery={ticketSearchQuery}
-          setTicketSearchQuery={setTicketSearchQuery}
-          statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
-          filteredTickets={filteredTickets}
-          openTicketDetail={openTicketDetail}
-          handleTicketLongPress={handleTicketLongPress}
-          getLabel={getLabel}
-          formatWhiteId={formatWhiteId}
-          formatAppId={formatAppId}
-          formatTicketDate={formatTicketDate}
-          getCategoryLabel={getCategoryLabel}
-          language={language}
-          onAdminSupportTicketPress={
-            isAdmin && !isMasterAdmin && !isFounder && !(currentEnterpriseName && (currentEnterpriseName.toLowerCase().includes('thewhite') || currentEnterpriseName.toLowerCase().includes('the white')))
-              ? () => {
-                  setIsCreatingDiscussion(false);
-                  setEscalationTarget('thewhite');
-                  setComposeCategory('internal_admin_ticket');
-                  setCurrentView('compose');
-                }
-              : undefined
-          }
-          onTicketMenuPress={handleTicketMenuPress}
-          onFilterPress={() => setFilterModalVisible(true)}
-          hasActiveFilters={hasActiveHierarchyFilters}
-          filterTenantBlindId={filterTenantBlindId}
-          setFilterTenantBlindId={setFilterTenantBlindId}
-          filterOrgId={filterOrgId}
-          setFilterOrgId={setFilterOrgId}
-          filterAppId={filterAppId}
-          setFilterAppId={setFilterAppId}
-          filterCategoryId={filterCategoryId}
-          setFilterCategoryId={setFilterCategoryId}
-          tenantsList={tenantsList}
-          orgsList={orgsList}
-          appsList={appsList}
-          onResetHierarchyFilters={handleResetHierarchyFilters}
-          showRadioBroadcastBar={
-            Boolean(advancedFeaturesConfig?.pushToTalk?.radioEnabled ?? advancedFeaturesConfig?.pushToTalk?.enabled) &&
-            (isAdmin || Boolean(advancedFeaturesConfig?.pushToTalk?.allowGroupBroadcast ?? advancedFeaturesConfig?.pushToTalk?.allowUserPtt))
-          }
-          onRadioBroadcastPress={handleOrgGroupPttPress}
-          buttonTheme={buttonTheme}
-        />
-      </Animated.ScrollView>
+          {/* WHITE PANEL CONTAINER (MODULAR TICKET LIST VIEW) */}
+          <TicketListView
+            isSearchActive={isSearchActive}
+            onSearchFocusChange={setSearchFocused}
+            isAdmin={isAdmin}
+            isFounder={isFounder}
+            isMasterAdmin={isMasterAdmin}
+            isGlobalAdmin={adminRole === 'global_admin'}
+            currentEnterpriseName={currentEnterpriseName || ''}
+            customAlias={customAlias}
+            onIdentifyPress={handleIdentifyPress}
+            onNewTicketPress={handleNewTicketPress}
+            onNewDiscussionPress={handleNewDiscussionPress}
+            ticketSearchQuery={ticketSearchQuery}
+            setTicketSearchQuery={setTicketSearchQuery}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            filteredTickets={filteredTickets}
+            openTicketDetail={openTicketDetail}
+            handleTicketLongPress={handleTicketLongPress}
+            getLabel={getLabel}
+            formatWhiteId={formatWhiteId}
+            formatAppId={formatAppId}
+            formatTicketDate={formatTicketDate}
+            getCategoryLabel={getCategoryLabel}
+            language={language}
+            onAdminSupportTicketPress={handleAdminSupportTicketPress}
+            onTicketMenuPress={handleTicketMenuPress}
+            onFilterPress={handleOpenFilterModal}
+            hasActiveFilters={hasActiveHierarchyFilters}
+            filterTenantBlindId={filterTenantBlindId}
+            setFilterTenantBlindId={setFilterTenantBlindId}
+            filterOrgId={filterOrgId}
+            setFilterOrgId={setFilterOrgId}
+            filterAppId={filterAppId}
+            setFilterAppId={setFilterAppId}
+            filterCategoryId={filterCategoryId}
+            setFilterCategoryId={setFilterCategoryId}
+            tenantsList={tenantsList}
+            orgsList={orgsList}
+            appsList={appsList}
+            onResetHierarchyFilters={handleResetHierarchyFilters}
+            showRadioBroadcastBar={
+              Boolean(advancedFeaturesConfig?.pushToTalk?.radioEnabled ?? advancedFeaturesConfig?.pushToTalk?.enabled) &&
+              (isAdmin || Boolean(advancedFeaturesConfig?.pushToTalk?.allowGroupBroadcast ?? advancedFeaturesConfig?.pushToTalk?.allowUserPtt))
+            }
+            onRadioBroadcastPress={handleOrgGroupPttPress}
+            buttonTheme={buttonTheme}
+          />
+        </Animated.ScrollView>
+      </View>
+
+      {/* COMPOSE OVERLAY LAYER */}
+      {currentView === 'compose' && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F4F7FA', zIndex: 60 }]}>
+          <TicketComposeView
+            safeTop={safeTop}
+            keyboardHeight={keyboardHeight}
+            composeScrollRef={composeScrollRef}
+            composeSubject={composeSubject}
+            setComposeSubject={setComposeSubject}
+            composeMessage={composeMessage}
+            setComposeMessage={setComposeMessage}
+            composeCategory={composeCategory}
+            setComposeCategory={setComposeCategory}
+            availableCategories={availableCategories}
+            attachedFile={attachedFile}
+            setAttachedFile={setAttachedFile}
+            attachedFiles={attachedFiles}
+            onRemoveAttachedFile={handleRemoveAttachedFile}
+            isSendActive={isSendActive}
+            sending={sending}
+            language={language}
+            getLabel={getLabel}
+            onBack={handleBackToList}
+            onPickCamera={handlePickCamera}
+            onPickGallery={handlePickGallery}
+            onPickDocument={handlePickDocument}
+            onCreateTicket={handleCreateTicket}
+            customFields={tenantCustomFields}
+            customFieldValues={customFieldValues}
+            setCustomFieldValues={setCustomFieldValues}
+            catalog={tenantCatalog}
+            supportTicketTarget={escalationTarget}
+            isHelpCommand={isHelpCommand}
+            isAdmin={isAdmin}
+            isFounder={isFounder}
+            enterpriseName={currentEnterpriseName}
+            isCreatingDiscussion={isCreatingDiscussion}
+            attachDiagnostics={attachDiagnostics}
+            setAttachDiagnostics={setAttachDiagnostics}
+          />
+        </View>
+      )}
+
+      {/* DETAIL OVERLAY LAYER (THREAD MESSAGES) — FLUID & RESPONSIVE */}
+      {currentView === 'detail' && selectedTicket && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F4F7FA', zIndex: 60 }]}>
+          <TicketDetailView
+            safeTop={safeTop}
+            keyboardHeight={keyboardHeight}
+            insetsBottom={insets.bottom}
+            scrollY={scrollY}
+            messagesScrollRef={messagesScrollRef}
+            selectedTicket={selectedTicket}
+            ticketMessages={ticketMessages}
+            ownWhiteId={ownWhiteId}
+            isAdmin={isAdmin}
+            customAlias={customAlias}
+            editingMessage={editingMessage}
+            setEditingMessage={setEditingMessage}
+            replyText={replyText}
+            setReplyText={setReplyText}
+            replyFocused={replyFocused}
+            setReplyFocused={setReplyFocused}
+            attachedFile={attachedFile}
+            setAttachedFile={setAttachedFile}
+            attachedFiles={attachedFiles}
+            onRemoveAttachedFile={handleRemoveAttachedFile}
+            onSetAttachedFiles={setAttachedFiles}
+            sending={sending}
+            language={language}
+            getLabel={getLabel}
+            formatWhiteId={formatWhiteId}
+            formatAppId={formatAppId}
+            formatTicketDate={formatTicketDate}
+            getCategoryLabel={getCategoryLabel}
+            showResolutionCheck={shouldShowResolutionCheck}
+            isAutoClosed={isTicketAutoClosed}
+            isSecondReminder={isTicketSecondReminder}
+            onResolutionClose={handleUserCloseTicket}
+            onResolutionAsk={handleUserAskQuestion}
+            onBack={handleBackToList}
+            onToggleStatus={handleToggleStatus}
+            onTicketLongPress={handleTicketLongPress}
+            onTicketMenuPress={handleTicketMenuPress}
+            onOpenDocument={handleOpenDocument}
+            onPreviewImage={handlePreviewImage}
+            onPickCamera={handlePickCamera}
+            onPickGallery={handlePickGallery}
+            onPickDocument={handlePickDocument}
+            onCallPress={handleCallPress}
+            onPttPress={handlePttPress}
+            onReplyTicket={ticketState.isTransferMode ? ticketState.handleSendTransfer : handleReplyTicket}
+            showVoiceCall={effectiveVoiceCall}
+            showPushToTalk={effectivePushToTalk}
+            onOpenRating={() => handleOpenRating(selectedTicket)}
+            onStartSelfDestruct={() => handleStartSelfDestruct(selectedTicket)}
+            onCancelSelfDestruct={() => handleCancelSelfDestruct(selectedTicket)}
+            onInspectDiagnostics={handleInspectDiagnostics}
+            attachDiagnostics={attachDiagnostics}
+            setAttachDiagnostics={setAttachDiagnostics}
+            onMainMenuPress={() => setAdminMenuVisible(true)}
+            onRemoteDesktopPress={handleRemoteDesktopPress}
+            showRemoteDesktop={advancedFeaturesConfig?.remoteDesktop?.enabled !== false}
+            userRemoteDesktopEnabled={userAdvancedPrefs?.remoteDesktopEnabled !== false}
+            userRemoteDesktopScope={userAdvancedPrefs?.remoteDesktopScope || 'in_app'}
+            isTransferMode={ticketState.isTransferMode}
+            selectedTransferAdmin={ticketState.selectedTransferAdmin}
+            transferSearchText={ticketState.transferSearchText}
+            setTransferSearchText={ticketState.setTransferSearchText}
+            transferBottomSheetVisible={ticketState.transferBottomSheetVisible}
+            setTransferBottomSheetVisible={ticketState.setTransferBottomSheetVisible}
+            enterpriseAdminsList={ticketState.enterpriseAdminsList}
+            onSelectTransferAdmin={ticketState.handleSelectTransferAdmin}
+            onCancelTransfer={ticketState.handleCancelTransfer}
+            onSendTransfer={ticketState.handleSendTransfer}
+            onAcceptTransfer={ticketState.handleAcceptTransfer}
+            onOpenReject={ticketState.handleOpenReject}
+            rejectModalVisible={ticketState.rejectModalVisible}
+            setRejectModalVisible={ticketState.setRejectModalVisible}
+            rejectReason={ticketState.rejectReason}
+            setRejectReason={ticketState.setRejectReason}
+            onConfirmReject={ticketState.handleConfirmReject}
+            isInspectMode={ticketState.isInspectMode}
+            setIsInspectMode={ticketState.setIsInspectMode}
+            onTriggerWhisperAt={ticketState.handleTriggerWhisperAt}
+            onTakeOverTicket={ticketState.handleTakeOverTicket}
+          />
+        </View>
+      )}
 
       {/* UNIFIED MODULAR MODALS CONTAINER */}
       <HelpDeskModalsContainer {...modalsContainerProps} />

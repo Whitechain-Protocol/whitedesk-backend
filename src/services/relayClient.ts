@@ -204,6 +204,28 @@ export const relayClient = {
   },
 
   /**
+   * Decrypts a raw base64 R2 blob that was already downloaded by Native background spool.
+   */
+  decryptSpooledR2Base64(rawB64: string, pairIds?: RelayPairIds): string | null {
+    if (!rawB64) return null;
+    if (rawB64.startsWith('RTJFRV9HQ01fVjE6')) {
+      if (!pairIds?.senderBlindId || !pairIds?.recipientBlindId) return null;
+      try {
+        const sealedAscii = base64ToAscii(rawB64);
+        return WhiteDeskCrypto.decryptForPair(
+          sealedAscii,
+          pairIds.senderBlindId,
+          pairIds.recipientBlindId
+        );
+      } catch (decErr) {
+        console.warn('[relayClient] Spooled R2 AES-256-GCM decrypt failed:', decErr);
+        return null;
+      }
+    }
+    return rawB64;
+  },
+
+  /**
    * Downloads attachment from Cloudflare R2 bucket as base64 string.
    * Automatically decrypts E2EE_GCM_V1 encrypted R2 blobs when pairIds are provided.
    */
@@ -219,25 +241,7 @@ export const relayClient = {
         const json = await res.json();
         const rawB64: string | null = json.base64 || null;
         if (!rawB64) return null;
-        // Check if R2 payload is an E2EE_GCM_V1 encrypted blob (starts with base64("E2EE_GCM_V1:") = "RTJFRV9HQ01fVjE6")
-        if (rawB64.startsWith('RTJFRV9HQ01fVjE6')) {
-          if (!pairIds?.senderBlindId || !pairIds?.recipientBlindId) {
-            console.warn('[relayClient] Encrypted R2 attachment requires pairIds to decrypt:', r2Key);
-            return null;
-          }
-          try {
-            const sealedAscii = base64ToAscii(rawB64);
-            return WhiteDeskCrypto.decryptForPair(
-              sealedAscii,
-              pairIds.senderBlindId,
-              pairIds.recipientBlindId
-            );
-          } catch (decErr) {
-            console.warn('[relayClient] R2 attachment AES-256-GCM decrypt failed:', r2Key, decErr);
-            return null;
-          }
-        }
-        return rawB64;
+        return relayClient.decryptSpooledR2Base64(rawB64, pairIds);
       }
       return null;
     } catch (e: any) {

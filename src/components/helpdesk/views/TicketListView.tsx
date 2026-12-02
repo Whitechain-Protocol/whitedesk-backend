@@ -78,7 +78,7 @@ interface TicketListViewProps {
   buttonTheme?: ButtonTheme;
 }
 
-export const TicketListView: React.FC<TicketListViewProps> = ({
+const TicketListViewComponent: React.FC<TicketListViewProps> = ({
   isAdmin,
   isFounder,
   isMasterAdmin = false,
@@ -406,9 +406,9 @@ export const TicketListView: React.FC<TicketListViewProps> = ({
               <TicketCard
                 key={ticket.id}
                 ticket={ticket}
-                onPress={() => openTicketDetail(ticket)}
-                onLongPress={() => handleTicketLongPress(ticket)}
-                onMenuPress={(tkt, pageY) => (onTicketMenuPress || handleTicketLongPress)(tkt, pageY)}
+                onTicketPress={openTicketDetail}
+                onTicketLongPress={handleTicketLongPress}
+                onMenuPress={onTicketMenuPress || handleTicketLongPress}
                 getLabel={getLabel}
                 formatWhiteId={formatWhiteId}
                 formatAppId={formatAppId}
@@ -423,6 +423,8 @@ export const TicketListView: React.FC<TicketListViewProps> = ({
     </View>
   );
 };
+
+export const TicketListView = React.memo(TicketListViewComponent);
 
 // 🔒 KİLİTLİ TASARIM: Ana ekran panel, buton, arama çubuğu ve filtre haplarının durumları tespit edilip kilitlenmiştir. Asla değiştirilmemelidir.
 const styles = Object.freeze(StyleSheet.create({

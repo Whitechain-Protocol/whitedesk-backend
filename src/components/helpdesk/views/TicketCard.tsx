@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   StyleSheet,
   View,
@@ -17,6 +18,8 @@ interface TicketCardProps {
   ticket: HelpDeskTicket;
   onPress?: () => void;
   onLongPress?: () => void;
+  onTicketPress?: (ticket: HelpDeskTicket) => void;
+  onTicketLongPress?: (ticket: HelpDeskTicket) => void;
   onMenuPress?: (ticket: HelpDeskTicket, pageY?: number) => void;
   getLabel: (key: string, trOrParams?: string | Record<string, string | number>, en?: string, maybeParams?: Record<string, string | number>) => string;
   formatWhiteId?: (id: string) => string;
@@ -27,10 +30,12 @@ interface TicketCardProps {
   containerStyle?: any;
 }
 
-export const TicketCard: React.FC<TicketCardProps> = ({
+const TicketCardComponent: React.FC<TicketCardProps> = ({
   ticket,
   onPress,
   onLongPress,
+  onTicketPress,
+  onTicketLongPress,
   onMenuPress,
   getLabel,
   formatAppId,
@@ -39,6 +44,8 @@ export const TicketCard: React.FC<TicketCardProps> = ({
   orgsList,
   containerStyle,
 }) => {
+  const effectiveOnPress = onPress ?? (onTicketPress ? () => onTicketPress(ticket) : undefined);
+  const effectiveOnLongPress = onLongPress ?? (onTicketLongPress ? () => onTicketLongPress(ticket) : undefined);
   const renderStatusPill = (status: TicketStatus) => {
     if (status === 'answered') {
       return (
@@ -76,10 +83,11 @@ export const TicketCard: React.FC<TicketCardProps> = ({
   return (
     <TouchableOpacity
       style={[styles.fluidTicketCard, containerStyle]}
-      onPress={onPress}
-      disabled={!onPress}
+      onPress={effectiveOnPress}
+      onLongPress={effectiveOnLongPress}
+      disabled={!effectiveOnPress}
       delayPressIn={200}
-      activeOpacity={onPress ? 0.75 : 1}
+      activeOpacity={effectiveOnPress ? 0.75 : 1}
     >
       {/* Row 1: ID · ORG (Birim / Departman) · Status */}
       <View style={styles.cardHeaderTopRow}>
@@ -304,6 +312,8 @@ export const TicketCard: React.FC<TicketCardProps> = ({
     </TouchableOpacity>
   );
 };
+
+export const TicketCard = React.memo(TicketCardComponent);
 
 // 🔒 KİLİTLİ TASARIM: Ana ekran bilet kartı (#F4F7FA, kenarlıksız, kontürsüz, gölgesiz) ve iç öğeleri kilitlenmiştir. Asla değiştirilmemelidir.
 const styles = Object.freeze(StyleSheet.create({
