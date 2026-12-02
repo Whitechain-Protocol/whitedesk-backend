@@ -607,6 +607,12 @@ export class VoiceCallService {
 
     const answerSdpToSend = remoteOfferSdp ? await signalingService.createAnswerSdp(remoteOfferSdp) : '';
 
+    if (this.currentSession?.scope === 'org_group') {
+      const myId = this.getOwnSessionWhiteId();
+      const myAlias = this.getOwnSessionDisplayName();
+      await pttBroadcastService.broadcastPeerEvent(roomName, 'callee', 'joined', myAlias, myId);
+    }
+
     await apiClient.publishFastSignal(
       roomName,
       'callee',
@@ -614,16 +620,6 @@ export class VoiceCallService {
       answerSdpToSend,
       'call_connected'
     );
-
-    if (this.currentSession?.scope === 'org_group') {
-      const myId = this.getOwnSessionWhiteId();
-      const myAlias = this.getOwnSessionDisplayName();
-      setTimeout(() => {
-        if (this.currentSession && this.currentSession.roomName === roomName && !this.currentSession.isStandby) {
-          void pttBroadcastService.broadcastPeerEvent(roomName, 'callee', 'joined', myAlias, myId);
-        }
-      }, 1800);
-    }
 
     void InWhiteRingtone.routeAudio(true);
 
@@ -674,6 +670,21 @@ export class VoiceCallService {
 
   async rejectCallRequest(): Promise<void> {
     return this.rejectCall();
+  }
+
+  /**
+   * Uzaktan gelen `cancel_call` (hangup) bildirimi yalnızca henüz cevaplanmamış
+   * (`incoming_ringing`) çağrıyı susturur; kabul edilmiş (`connecting` / `connected`)
+   * telsiz veya ses oturumunu kesinlikle düşürmez.
+   */
+  dismissUnansweredIncomingCall(_ticketId?: string): void {
+    NotificationService.dismissCallNotification();
+    if (!this.currentSession) return;
+    if (this.currentSession.state !== 'incoming_ringing') {
+      return;
+    }
+    InWhiteRingtone.stopRingtone();
+    this.cleanupSession();
   }
 
   async endCall(): Promise<void> {

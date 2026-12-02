@@ -8,39 +8,47 @@ import {
   TextInput,
   Platform,
   StatusBar,
-  KeyboardAvoidingView,
   ActivityIndicator,
-  Image,
   Modal,
 } from 'react-native';
 import {
-  ChevronLeft,
   ChevronDown,
   ChevronUp,
   Camera,
   Paperclip,
   FileText,
+  FileSpreadsheet,
+  Presentation,
+  Music,
+  Video,
+  FileArchive,
+  FileCode,
+  File as FileIcon,
   Send,
   X,
   Search,
   Tag,
   Package,
   HelpCircle,
-    ShieldCheck,
+  ShieldCheck,
   Activity,
   MoreVertical,
+  MoreHorizontal,
   Cpu,
   Image as ImageIcon,
-  Check,
+  UserCheck,
+  ScanLine,
 } from 'lucide-react-native';
 import { piiSanitizer } from '../../../services/piiSanitizer';
 import { useTranslation } from '../../../services/i18nService';
-import { HeadphoneChatIcon } from '../icons/HeadphoneChatIcon';
 import { HelpDeskCategory } from '../../../services/helpDeskService';
 import { AttachedFile, CustomFieldDef, CatalogItem } from '../types';
+import { getFileCategory, FileCategory } from '../utils/fileMimeUtils';
+import { TenantLogo } from '../../TenantLogo';
 
 interface TicketComposeViewProps {
   safeTop: number;
+  insetsBottom?: number;
   keyboardHeight: number;
   composeScrollRef: React.RefObject<ScrollView | null>;
   composeSubject: string;
@@ -58,7 +66,12 @@ interface TicketComposeViewProps {
   isHelpCommand?: boolean;
   sending: boolean;
   language: string;
-  getLabel: (key: string, trOrParams?: string | Record<string, string | number>, en?: string, maybeParams?: Record<string, string | number>) => string;
+  getLabel: (
+    key: string,
+    trOrParams?: string | Record<string, string | number>,
+    en?: string,
+    maybeParams?: Record<string, string | number>
+  ) => string;
   onBack: () => void;
   onPickCamera: () => void;
   onPickGallery: () => void;
@@ -75,10 +88,44 @@ interface TicketComposeViewProps {
   isCreatingDiscussion?: boolean;
   attachDiagnostics?: boolean;
   setAttachDiagnostics?: (v: boolean) => void;
+  tenantLogoUri?: string | null;
+  pendingApprovalsCount?: number;
+  onOpenApprovals?: () => void;
+  onOpenScanner?: () => void;
+  onOpenMainMenu?: () => void;
 }
+
+const renderCompactFileIcon = (category: FileCategory) => {
+  const s = { marginRight: 4, flexShrink: 0 } as const;
+  switch (category) {
+    case 'diagnostic':
+      return <Activity size={11} color="#0D9488" style={s} />;
+    case 'image':
+      return <ImageIcon size={11} color="#4F46E5" style={s} />;
+    case 'pdf':
+      return <FileText size={11} color="#DC2626" style={s} />;
+    case 'word':
+      return <FileText size={11} color="#2563EB" style={s} />;
+    case 'excel':
+      return <FileSpreadsheet size={11} color="#16A34A" style={s} />;
+    case 'powerpoint':
+      return <Presentation size={11} color="#EA580C" style={s} />;
+    case 'audio':
+      return <Music size={11} color="#9333EA" style={s} />;
+    case 'video':
+      return <Video size={11} color="#E11D48" style={s} />;
+    case 'archive':
+      return <FileArchive size={11} color="#D97706" style={s} />;
+    case 'code':
+      return <FileCode size={11} color="#475569" style={s} />;
+    default:
+      return <FileIcon size={11} color="#64748B" style={s} />;
+  }
+};
 
 export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
   safeTop,
+  insetsBottom = 0,
   keyboardHeight,
   composeScrollRef,
   composeSubject,
@@ -108,22 +155,42 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
   catalog = [],
   supportTicketTarget = 'none',
   isAdmin = false,
-  isFounder = false,
-  enterpriseName = null,
   isCreatingDiscussion = false,
   attachDiagnostics = false,
   setAttachDiagnostics,
+  tenantLogoUri = null,
+  pendingApprovalsCount = 0,
+  onOpenApprovals,
+  onOpenScanner,
+  onOpenMainMenu,
 }) => {
   const { t } = useTranslation();
   const [activeFieldKey, setActiveFieldKey] = React.useState<string | null>(null);
   const [isCustomFieldsExpanded, setIsCustomFieldsExpanded] = React.useState<boolean>(false);
-  const [isMenuModalVisible, setIsMenuModalVisible] = React.useState<boolean>(false);
   const [isDiagConsentModalVisible, setIsDiagConsentModalVisible] = React.useState<boolean>(false);
+  const [subjectFocused, setSubjectFocused] = React.useState<boolean>(false);
+  const [messageFocused, setMessageFocused] = React.useState<boolean>(false);
+  const stagedScrollRef = React.useRef<ScrollView | null>(null);
+  const [stagedMetrics, setStagedMetrics] = React.useState({ cw: 0, sw: 0, sx: 0 });
+
   const hasPiiDetected = React.useMemo(() => {
     return piiSanitizer.hasPii(composeSubject) || piiSanitizer.hasPii(composeMessage);
   }, [composeSubject, composeMessage]);
 
-  // Normalizes keys to match catalog keys case-insensitively
+  const effectiveAttachedFiles = React.useMemo(
+    () => (attachedFiles.length > 0 ? attachedFiles : attachedFile ? [attachedFile] : []),
+    [attachedFiles, attachedFile]
+  );
+
+  // Dynamic compact sizing so 2-3 attachments fit side-by-side simultaneously on a single row
+  const chipTextMaxWidth =
+    effectiveAttachedFiles.length >= 3 ? 66 : effectiveAttachedFiles.length === 2 ? 108 : 165;
+  const chipPadH = effectiveAttachedFiles.length >= 3 ? 7 : 9;
+  const hasMoreRight =
+    effectiveAttachedFiles.length >= 3 &&
+    stagedMetrics.sw > stagedMetrics.cw + 4 &&
+    stagedMetrics.sx + stagedMetrics.cw < stagedMetrics.sw - 4;
+
   const getCatalogValue = (item: CatalogItem, field: CustomFieldDef): string | undefined => {
     if (item[field.key] !== undefined) return String(item[field.key]);
     if (item[field.label] !== undefined) return String(item[field.label]);
@@ -150,25 +217,27 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
   const getCatalogSuggestions = (field: CustomFieldDef, query: string): CatalogItem[] => {
     if (!catalog || catalog.length === 0 || !query || query.trim().length < 2) return [];
     const q = query.toLowerCase().trim();
-    return catalog.filter(item => {
-      const val = getCatalogValue(item, field);
-      if (val && val.toLowerCase().includes(q)) return true;
-      for (const v of Object.values(item)) {
-        if (typeof v === 'string' && v.toLowerCase().includes(q)) return true;
-      }
-      return false;
-    }).slice(0, 5);
+    return catalog
+      .filter((item) => {
+        const val = getCatalogValue(item, field);
+        if (val && val.toLowerCase().includes(q)) return true;
+        for (const v of Object.values(item)) {
+          if (typeof v === 'string' && v.toLowerCase().includes(q)) return true;
+        }
+        return false;
+      })
+      .slice(0, 5);
   };
 
   const handleSelectCatalogItem = (selectedItem: CatalogItem, currentField: CustomFieldDef) => {
     if (!setCustomFieldValues) return;
-    setCustomFieldValues(prev => {
+    setCustomFieldValues((prev) => {
       const updated = { ...(prev || {}) };
       const currentVal = getCatalogValue(selectedItem, currentField);
       if (currentVal) {
         updated[currentField.key] = currentVal;
       }
-      customFields.forEach(f => {
+      customFields.forEach((f) => {
         const matchVal = getCatalogValue(selectedItem, f);
         if (matchVal) {
           updated[f.key] = matchVal;
@@ -178,113 +247,144 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
     });
     setActiveFieldKey(null);
   };
+
+  const activeAccentColor = isCreatingDiscussion ? '#EA6A15' : '#2563EB';
+
+  const modalTitleText =
+    supportTicketTarget === 'thewhite'
+      ? getLabel('helpdesk.cat_thewhite_support')
+      : isCreatingDiscussion
+        ? getLabel('helpdesk.start_new_discussion_header')
+        : getLabel('helpdesk.create_new_ticket_btn');
+
   return (
-    <View style={styles.screenContainer}>
+    <View style={[styles.screenContainer, { paddingTop: safeTop + 6 }]}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent={true} />
 
-      {/* 50% SEMI-TRANSPARENT STATUS BAR OVERLAY */}
-      <View 
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: safeTop,
-          backgroundColor: 'rgba(244, 247, 250, 0.5)',
-          zIndex: 50,
-        }}
-        pointerEvents="none"
-      />
+      {/* 1. PRESERVED TOP WHITEDESK / CORPORATE LOGO ON #F4F7FA GROUND */}
+      <View style={styles.groundLogoRow}>
+        {tenantLogoUri ? (
+          <TenantLogo uri={tenantLogoUri} autoSize={true} maxHeight={68} align="left" />
+        ) : (
+          <Text style={styles.logoText} numberOfLines={1} adjustsFontSizeToFit>
+            WhiteDesk
+          </Text>
+        )}
+      </View>
 
-      {/* FLUID INPUT CARD */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={safeTop}
-        style={styles.fluidFlexWrapper}
-      >
-        <ScrollView
-          ref={composeScrollRef}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[
-            styles.fluidScrollContent,
-            {
-              paddingTop: safeTop + 6,
-              paddingBottom: keyboardHeight > 0 ? keyboardHeight : 20,
-            }
-          ]}
-        >
-          {/* TOP HEADER ROW */}
+      {/* 2. RIGHT-ALIGNED GROUND ACTION BUTTONS ABOVE MODAL */}
+      <View style={styles.groundActionsRow}>
+        {isAdmin && pendingApprovalsCount > 0 && onOpenApprovals && (
           <TouchableOpacity
-            style={styles.samsungBackRow}
-            onPress={onBack}
+            style={[styles.groundRoundBtn, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}
+            onPress={onOpenApprovals}
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           >
-            <ChevronLeft size={22} color="#1E293B" strokeWidth={2.4} style={{ marginRight: 4 }} />
-            <Text style={styles.samsungBackText}>
-              {isCreatingDiscussion
-                ? getLabel('helpdesk.start_new_discussion_header')
-                : getLabel('helpdesk.create_new_ticket_btn')}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.composeCardFluid}>
-            {/* PANEL HEADER ROW WITH HEADPHONES ICON (SAME AS ENTRANCE SCREEN) */}
-            <View style={styles.panelHeaderRow}>
-              <View style={styles.sectionTitleContainer}>
-                <View style={styles.titleIconBox}>
-                  <HeadphoneChatIcon size={28} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.sectionTitleText} numberOfLines={1}>
-                    {isAdmin ? t('helpdesk.titleAdmin') : t('helpdesk.titleUser')}
-                  </Text>
-                  <Text style={styles.sectionSubtitleText} numberOfLines={1}>
-                    {isAdmin 
-                      ? (isFounder ? getLabel('helpdesk.founder_root_subtitle') : (enterpriseName || getLabel('helpdesk.enterprise_support_desk')))
-                      : (enterpriseName || getLabel('helpdesk.support_and_ops_center'))}
-                  </Text>
-                </View>
-              </View>
-
-              {/* BİLET KARTININ SAĞ ÜST KÖŞESİ: 3 NOKTA MENÜSÜ */}
-              <TouchableOpacity
-                style={styles.composeMoreBtn}
-                onPress={() => setIsMenuModalVisible(true)}
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <MoreVertical size={18} color="#64748B" strokeWidth={2.2} />
-              </TouchableOpacity>
+            <UserCheck size={15} color="#D97706" strokeWidth={2.1} />
+            <View style={styles.pendingBadgeCircle}>
+              <Text style={styles.pendingBadgeCircleText}>{pendingApprovalsCount}</Text>
             </View>
-            {/* Category Selector (Horizontal Scroll) */}
-            <View style={styles.composeFieldGroup}>
-              <Text style={styles.composeFieldLabel}>
-                {getLabel('helpdesk.category')}
-              </Text>
-              <ScrollView
-                horizontal={true}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.categoryScrollContainer}
-              >
-                {availableCategories.map((cat) => {
+          </TouchableOpacity>
+        )}
+
+        {onOpenScanner && (
+          <TouchableOpacity
+            style={styles.groundRoundBtn}
+            onPress={onOpenScanner}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+          >
+            <ScanLine size={15} color="#475569" strokeWidth={2.1} />
+          </TouchableOpacity>
+        )}
+
+        {onOpenMainMenu && (
+          <TouchableOpacity
+            style={[
+              styles.groundRoundBtn,
+              {
+                backgroundColor: isAdmin ? '#EFF6FF' : '#F8FAFC',
+                borderColor: isAdmin ? '#BFDBFE' : '#E2E8F0',
+              },
+            ]}
+            onPress={onOpenMainMenu}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+          >
+            <MoreVertical size={15} color={isAdmin ? '#2563EB' : '#475569'} strokeWidth={2.2} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* 3. SUBTLE DIM CONTAINER + KEYBOARD-AWARE WHITEPDF MODAL CARD */}
+      <View
+        style={[
+          styles.modalBackdropShell,
+          {
+            marginBottom: keyboardHeight > 0 ? keyboardHeight + 6 : Math.max(insetsBottom, 10),
+          },
+        ]}
+      >
+        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onBack} />
+
+        <View style={styles.newTicketModalCard}>
+          {/* Modal Header */}
+          <View style={styles.newTicketModalHeader}>
+            <Text style={styles.newTicketModalTitle} numberOfLines={1}>
+              {modalTitleText}
+            </Text>
+            <TouchableOpacity
+              style={styles.newTicketModalCloseBtn}
+              onPress={onBack}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              activeOpacity={0.75}
+            >
+              <X size={16} color="#475569" strokeWidth={2.2} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Scrollable Form Body */}
+          <ScrollView
+            ref={composeScrollRef}
+            style={styles.newTicketModalScroll}
+            contentContainerStyle={styles.newTicketModalScrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Category Pills (Hidden in Discussion Mode) */}
+            {!isCreatingDiscussion && availableCategories && availableCategories.length > 0 && (
+              <View style={styles.newTicketSectionBlock}>
+                <Text style={styles.newTicketSectionLabel}>{getLabel('helpdesk.category')}</Text>
+                <ScrollView
+                  horizontal={true}
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={styles.newTicketCatsScrollRow}
+                >
+                  {availableCategories.map((cat) => {
                     const isSelected = composeCategory === cat.id;
                     const i18nCat = t(`helpdesk.cat_${cat.id}`);
-                    const catLabel = i18nCat !== `helpdesk.cat_${cat.id}` ? i18nCat : (language === 'tr' ? cat.labelTr : (cat.labelEn || cat.labelTr));
+                    const catLabel =
+                      i18nCat !== `helpdesk.cat_${cat.id}`
+                        ? i18nCat
+                        : language === 'tr'
+                          ? cat.labelTr
+                          : cat.labelEn || cat.labelTr;
                     return (
                       <TouchableOpacity
-                        key={cat.id}
+                        key={`cmp_cat_${cat.id}`}
                         style={[
-                          styles.categoryPill,
-                          isSelected && styles.categoryPillActive,
+                          styles.newTicketCatPill,
+                          isSelected && styles.newTicketCatPillActive,
                         ]}
                         onPress={() => setComposeCategory(cat.id)}
-                        activeOpacity={0.7}
+                        activeOpacity={0.78}
                       >
                         <Text
                           style={[
-                            styles.categoryPillText,
-                            isSelected && styles.categoryPillTextActive,
+                            styles.newTicketCatPillText,
+                            isSelected && styles.newTicketCatPillTextActive,
                           ]}
                         >
                           {catLabel}
@@ -293,187 +393,198 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
                     );
                   })}
                 </ScrollView>
+              </View>
+            )}
+
+            {/* Subject Box */}
+            <View style={styles.newTicketSectionBlock}>
+              <Text style={styles.newTicketSectionLabel}>{getLabel('helpdesk.subject')}</Text>
+              <View
+                style={[
+                  styles.newTicketSubjectBox,
+                  subjectFocused && { borderColor: activeAccentColor },
+                ]}
+              >
+                <TextInput
+                  style={styles.newTicketSubjectInput}
+                  placeholder={
+                    supportTicketTarget === 'thewhite'
+                      ? getLabel('helpdesk.theWhiteSubjectPlaceholder')
+                      : supportTicketTarget === 'global_admin'
+                        ? getLabel('helpdesk.globalAdminSubjectPlaceholder')
+                        : getLabel('helpdesk.subjectPlaceholder')
+                  }
+                  placeholderTextColor="#94A3B8"
+                  value={composeSubject}
+                  onChangeText={setComposeSubject}
+                  onFocus={() => setSubjectFocused(true)}
+                  onBlur={() => setSubjectFocused(false)}
+                />
+              </View>
             </View>
 
-            {/* Subject Input */}
-            <View style={styles.composeFieldGroup}>
-              <Text style={styles.composeFieldLabel}>
-                {getLabel('helpdesk.subject')}
-              </Text>
-              <TextInput
-                style={styles.composeInputField}
-                placeholder={
-                  supportTicketTarget === 'thewhite'
-                    ? getLabel('helpdesk.theWhiteSubjectPlaceholder')
-                    : supportTicketTarget === 'global_admin'
-                    ? getLabel('helpdesk.globalAdminSubjectPlaceholder')
-                    : getLabel('helpdesk.subjectPlaceholder')
-                }
-                placeholderTextColor="#94a3b8"
-                value={composeSubject}
-                onChangeText={setComposeSubject}
-                onFocus={() => {
-                  setTimeout(() => {
-                    composeScrollRef.current?.scrollTo({ y: 0, animated: true });
-                  }, 50);
-                }}
-              />
-            </View>
-
-
-
-            {/* Custom Enterprise Fields Section (if configured by tenant) */}
-            {customFields && customFields.length > 0 && (
+            {/* Collapsible Enterprise Custom Fields & Catalog Autocomplete */}
+            {!isCreatingDiscussion && customFields && customFields.length > 0 && (
               <View style={styles.customFieldsSection}>
                 <TouchableOpacity
                   style={[
                     styles.customFieldsHeaderRow,
-                    { justifyContent: 'space-between', marginBottom: isCustomFieldsExpanded ? 10 : 0 }
+                    { justifyContent: 'space-between', marginBottom: isCustomFieldsExpanded ? 8 : 0 },
                   ]}
-                  onPress={() => setIsCustomFieldsExpanded(prev => !prev)}
+                  onPress={() => setIsCustomFieldsExpanded((prev) => !prev)}
                   activeOpacity={0.7}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                    <Tag size={13} color="#2563EB" style={{ marginRight: 6 }} />
+                    <Tag size={12} color="#2563EB" style={{ marginRight: 5 }} />
                     <Text style={styles.customFieldsSectionTitle}>
                       {getLabel('helpdesk.customFieldsTitle')}
                     </Text>
                   </View>
                   {isCustomFieldsExpanded ? (
-                    <ChevronUp size={16} color="#64748B" strokeWidth={2.4} />
+                    <ChevronUp size={15} color="#64748B" strokeWidth={2.3} />
                   ) : (
-                    <ChevronDown size={16} color="#64748B" strokeWidth={2.4} />
+                    <ChevronDown size={15} color="#64748B" strokeWidth={2.3} />
                   )}
                 </TouchableOpacity>
 
                 {isCustomFieldsExpanded && (
                   <View style={{ marginTop: 4 }}>
                     {customFields.map((field) => {
-                  const currentValue = customFieldValues?.[field.key] || '';
-                  const suggestions = activeFieldKey === field.key ? getCatalogSuggestions(field, currentValue) : [];
-                  const hasSuggestions = suggestions.length > 0;
+                      const currentValue = customFieldValues?.[field.key] || '';
+                      const suggestions =
+                        activeFieldKey === field.key ? getCatalogSuggestions(field, currentValue) : [];
+                      const hasSuggestions = suggestions.length > 0;
 
-                  return (
-                    <View key={field.key} style={styles.customFieldItem}>
-                      <View style={styles.customFieldLabelRow}>
-                        <Text style={styles.customFieldLabelText}>
-                          {field.label}
-                          {field.required && <Text style={{ color: '#EF4444' }}> *</Text>}
-                        </Text>
-                        {catalog && catalog.length > 0 && (
-                          <View style={styles.catalogSearchBadge}>
-                            <Search size={10} color="#2563EB" style={{ marginRight: 3 }} />
-                            <Text style={styles.catalogSearchBadgeText}>{getLabel('helpdesk.search_from_catalog')}</Text>
-                          </View>
-                        )}
-                      </View>
-
-                      <View style={styles.customFieldInputWrap}>
-                        <TextInput
-                          style={styles.customFieldInput}
-                          placeholder={
-                            catalog && catalog.length > 0
-                              ? getLabel('helpdesk.search_or_type_field', { label: field.label })
-                              : getLabel('helpdesk.enter_field', { label: field.label })
-                          }
-                          placeholderTextColor="#94a3b8"
-                          value={currentValue}
-                          onChangeText={(text) => {
-                            setCustomFieldValues?.((prev) => ({
-                              ...(prev || {}),
-                              [field.key]: text,
-                            }));
-                            setActiveFieldKey(field.key);
-                          }}
-                          onFocus={() => setActiveFieldKey(field.key)}
-                        />
-                        {currentValue.length > 0 && (
-                          <TouchableOpacity
-                            style={styles.customFieldClearBtn}
-                            onPress={() => {
-                              setCustomFieldValues?.((prev) => ({
-                                ...(prev || {}),
-                                [field.key]: '',
-                              }));
-                              setActiveFieldKey(null);
-                            }}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          >
-                            <X size={14} color="#94A3B8" />
-                          </TouchableOpacity>
-                        )}
-                      </View>
-
-                      {/* Autocomplete Suggestions Dropdown */}
-                      {hasSuggestions && (
-                        <View style={styles.suggestionsDropdown}>
-                          <View style={styles.suggestionsHeader}>
-                            <Text style={styles.suggestionsHeaderText}>
-                              {getLabel('helpdesk.catalog_matches_count', { count: suggestions.length })}
+                      return (
+                        <View key={field.key} style={styles.customFieldItem}>
+                          <View style={styles.customFieldLabelRow}>
+                            <Text style={styles.customFieldLabelText}>
+                              {field.label}
+                              {field.required && <Text style={{ color: '#EF4444' }}> *</Text>}
                             </Text>
-                            <TouchableOpacity onPress={() => setActiveFieldKey(null)}>
-                              <X size={13} color="#94A3B8" />
-                            </TouchableOpacity>
+                            {catalog && catalog.length > 0 && (
+                              <View style={styles.catalogSearchBadge}>
+                                <Search size={10} color="#2563EB" style={{ marginRight: 3 }} />
+                                <Text style={styles.catalogSearchBadgeText}>
+                                  {getLabel('helpdesk.search_from_catalog')}
+                                </Text>
+                              </View>
+                            )}
                           </View>
-                          {suggestions.map((item, idx) => {
-                            const mainVal = getCatalogValue(item, field) || Object.values(item)[0] || '';
-                            const subText = getItemSubtitle(item, field.key);
-                            return (
+
+                          <View style={styles.customFieldInputWrap}>
+                            <TextInput
+                              style={styles.customFieldInput}
+                              placeholder={
+                                catalog && catalog.length > 0
+                                  ? getLabel('helpdesk.search_or_type_field', { label: field.label })
+                                  : getLabel('helpdesk.enter_field', { label: field.label })
+                              }
+                              placeholderTextColor="#94A3B8"
+                              value={currentValue}
+                              onChangeText={(text) => {
+                                setCustomFieldValues?.((prev) => ({
+                                  ...(prev || {}),
+                                  [field.key]: text,
+                                }));
+                                setActiveFieldKey(field.key);
+                              }}
+                              onFocus={() => setActiveFieldKey(field.key)}
+                            />
+                            {currentValue.length > 0 && (
                               <TouchableOpacity
-                                key={`sug_${idx}`}
-                                style={styles.suggestionRow}
-                                onPress={() => handleSelectCatalogItem(item, field)}
-                                activeOpacity={0.7}
+                                style={styles.customFieldClearBtn}
+                                onPress={() => {
+                                  setCustomFieldValues?.((prev) => ({
+                                    ...(prev || {}),
+                                    [field.key]: '',
+                                  }));
+                                  setActiveFieldKey(null);
+                                }}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                               >
-                                <Package size={14} color="#2563EB" style={{ marginRight: 8, marginTop: 2 }} />
-                                <View style={{ flex: 1 }}>
-                                  <Text style={styles.suggestionMainText}>{mainVal}</Text>
-                                  {subText ? (
-                                    <Text style={styles.suggestionSubText} numberOfLines={1}>
-                                      {subText}
-                                    </Text>
-                                  ) : null}
-                                </View>
+                                <X size={13} color="#94A3B8" />
                               </TouchableOpacity>
-                            );
-                          })}
+                            )}
+                          </View>
+
+                          {hasSuggestions && (
+                            <View style={styles.suggestionsDropdown}>
+                              <View style={styles.suggestionsHeader}>
+                                <Text style={styles.suggestionsHeaderText}>
+                                  {getLabel('helpdesk.catalog_matches_count', { count: suggestions.length })}
+                                </Text>
+                                <TouchableOpacity onPress={() => setActiveFieldKey(null)}>
+                                  <X size={13} color="#94A3B8" />
+                                </TouchableOpacity>
+                              </View>
+                              {suggestions.map((item, idx) => {
+                                const mainVal =
+                                  getCatalogValue(item, field) || Object.values(item)[0] || '';
+                                const subText = getItemSubtitle(item, field.key);
+                                return (
+                                  <TouchableOpacity
+                                    key={`sug_${idx}`}
+                                    style={styles.suggestionRow}
+                                    onPress={() => handleSelectCatalogItem(item, field)}
+                                    activeOpacity={0.7}
+                                  >
+                                    <Package size={13} color="#2563EB" style={{ marginRight: 8, marginTop: 2 }} />
+                                    <View style={{ flex: 1 }}>
+                                      <Text style={styles.suggestionMainText}>{mainVal}</Text>
+                                      {subText ? (
+                                        <Text style={styles.suggestionSubText} numberOfLines={1}>
+                                          {subText}
+                                        </Text>
+                                      ) : null}
+                                    </View>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+                          )}
                         </View>
-                      )}
-                    </View>
-                  );
-                })}
+                      );
+                    })}
                   </View>
                 )}
               </View>
             )}
 
-            {/* Message Body Input — OR /help command card when isHelpCommand */}
-            <View style={styles.composeFieldGroup}>
-              <Text style={styles.composeFieldLabel}>
-                {getLabel('helpdesk.message')}
-              </Text>
-              <TextInput
-                style={styles.composeMessageField}
-                placeholder={
-                  supportTicketTarget === 'thewhite'
-                    ? getLabel('helpdesk.theWhiteMessagePlaceholder')
-                    : supportTicketTarget === 'global_admin'
-                    ? getLabel('helpdesk.globalAdminMessagePlaceholder')
-                    : getLabel('helpdesk.messagePlaceholder')
-                }
-                placeholderTextColor="#94a3b8"
-                value={composeMessage}
-                onChangeText={setComposeMessage}
-                multiline={true}
-                scrollEnabled={true}
-                textAlignVertical="top"
-                onFocus={() => {
-                  setTimeout(() => {
-                    composeScrollRef.current?.scrollTo({ y: 155, animated: true });
-                  }, 120);
-                }}
-              />
-              {/* /help INLINE COMMAND REFERENCE — appears inside message area when user types /help */}
+            {/* Message Multiline Box */}
+            <View style={styles.newTicketSectionBlock}>
+              <Text style={styles.newTicketSectionLabel}>{getLabel('helpdesk.message')}</Text>
+              <View
+                style={[
+                  styles.newTicketMessageBox,
+                  messageFocused && { borderColor: activeAccentColor },
+                ]}
+              >
+                <TextInput
+                  style={styles.newTicketMessageInput}
+                  placeholder={
+                    supportTicketTarget === 'thewhite'
+                      ? getLabel('helpdesk.theWhiteMessagePlaceholder')
+                      : supportTicketTarget === 'global_admin'
+                        ? getLabel('helpdesk.globalAdminMessagePlaceholder')
+                        : getLabel('helpdesk.messagePlaceholder')
+                  }
+                  placeholderTextColor="#94A3B8"
+                  value={composeMessage}
+                  onChangeText={setComposeMessage}
+                  multiline={true}
+                  scrollEnabled={true}
+                  textAlignVertical="top"
+                  onFocus={() => {
+                    setMessageFocused(true);
+                    setTimeout(() => {
+                      composeScrollRef.current?.scrollTo({ y: 90, animated: true });
+                    }, 90);
+                  }}
+                  onBlur={() => setMessageFocused(false)}
+                />
+              </View>
+
               {isHelpCommand && (
                 <View style={styles.helpCommandCard}>
                   <View style={styles.helpCommandCardHeader}>
@@ -483,26 +594,11 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
                     </Text>
                   </View>
                   {[
-                    {
-                      cmd: '/help',
-                      desc: getLabel('helpdesk.cmd_help_desc'),
-                    },
-                    {
-                      cmd: getLabel('helpdesk.cmd_admin_syntax'),
-                      desc: getLabel('helpdesk.cmd_admin_desc'),
-                    },
-                    {
-                      cmd: getLabel('helpdesk.cmd_tenant_syntax'),
-                      desc: getLabel('helpdesk.cmd_tenant_desc'),
-                    },
-                    {
-                      cmd: getLabel('helpdesk.cmd_alias_syntax'),
-                      desc: getLabel('helpdesk.cmd_alias_desc'),
-                    },
-                    {
-                      cmd: getLabel('helpdesk.cmd_default_syntax'),
-                      desc: getLabel('helpdesk.cmd_default_desc'),
-                    },
+                    { cmd: '/help', desc: getLabel('helpdesk.cmd_help_desc') },
+                    { cmd: getLabel('helpdesk.cmd_admin_syntax'), desc: getLabel('helpdesk.cmd_admin_desc') },
+                    { cmd: getLabel('helpdesk.cmd_tenant_syntax'), desc: getLabel('helpdesk.cmd_tenant_desc') },
+                    { cmd: getLabel('helpdesk.cmd_alias_syntax'), desc: getLabel('helpdesk.cmd_alias_desc') },
+                    { cmd: getLabel('helpdesk.cmd_default_syntax'), desc: getLabel('helpdesk.cmd_default_desc') },
                   ].map((item, idx) => (
                     <View key={idx} style={styles.helpCommandRow}>
                       <Text style={styles.helpCommandCode}>{item.cmd}</Text>
@@ -513,89 +609,115 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
               )}
             </View>
 
-            {/* Attachment Preview if selected (Multiple Support) */}
-            {(() => {
-              const effectiveAttachedFiles = attachedFiles.length > 0 ? attachedFiles : (attachedFile ? [attachedFile] : []);
-              if (effectiveAttachedFiles.length === 0) return null;
-              return (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ flexDirection: 'row', gap: 8, paddingBottom: 6 }}
-                >
-                  {effectiveAttachedFiles.map((file, fIdx) => (
-                    <View key={`compose_att_${fIdx}`} style={styles.attachPreviewBarFluid}>
-                      {file.type === 'image' && file.data ? (
-                        <Image
-                          source={{ uri: file.data.startsWith('data:') ? file.data : `data:image/jpeg;base64,${file.data}` }}
-                          style={styles.attachThumb}
-                        />
-                      ) : (
-                        <View style={styles.attachDocIconBox}>
-                          <FileText size={18} color="#3B82F6" />
+            {/* Staged Attachments Row (2-3 visible side-by-side simultaneously, NO "Ek" label) + Round Icon Buttons */}
+            <View style={{ marginBottom: 14 }}>
+              {effectiveAttachedFiles.length > 0 && (
+                <View style={styles.stagedRowWrapper}>
+                  <ScrollView
+                    ref={stagedScrollRef}
+                    horizontal={true}
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.m3StagedRowContent}
+                    style={{ flex: 1 }}
+                    scrollEventThrottle={16}
+                    onLayout={(e) => {
+                      const w = e.nativeEvent.layout.width || 0;
+                      if (w > 0) setStagedMetrics((p) => (p.cw === w ? p : { ...p, cw: w }));
+                    }}
+                    onContentSizeChange={(w) => {
+                      if (w > 0) setStagedMetrics((p) => (p.sw === w ? p : { ...p, sw: w }));
+                    }}
+                    onScroll={(e) => {
+                      const sx = e.nativeEvent.contentOffset.x || 0;
+                      const cw = e.nativeEvent.layoutMeasurement.width || stagedMetrics.cw;
+                      const sw = e.nativeEvent.contentSize.width || stagedMetrics.sw;
+                      setStagedMetrics({ cw, sw, sx });
+                    }}
+                  >
+                    {effectiveAttachedFiles.map((file, fIdx) => {
+                      const fileCat = getFileCategory(file.name, file.mimeType, file.data, (file as any).type);
+                      return (
+                        <View
+                          key={`compose_att_${fIdx}`}
+                          style={[styles.m3StagedPill, { paddingHorizontal: chipPadH }]}
+                        >
+                          {renderCompactFileIcon(fileCat)}
+                          <Text
+                            style={[styles.m3StagedPillText, { maxWidth: chipTextMaxWidth }]}
+                            numberOfLines={1}
+                            ellipsizeMode="middle"
+                          >
+                            {file.name}
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() => {
+                              if (onRemoveAttachedFile) {
+                                onRemoveAttachedFile(fIdx);
+                              } else {
+                                setAttachedFile(null);
+                              }
+                            }}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            style={{ marginLeft: 4 }}
+                          >
+                            <X size={12} color="#2563EB" strokeWidth={2.4} />
+                          </TouchableOpacity>
                         </View>
-                      )}
-                      <Text style={styles.attachFileName} numberOfLines={1}>
-                        {file.name}
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => {
-                          if (onRemoveAttachedFile) {
-                            onRemoveAttachedFile(fIdx);
-                          } else {
-                            setAttachedFile(null);
-                          }
-                        }}
-                        style={styles.attachRemoveBtn}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <X size={16} color="#94a3b8" />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                </ScrollView>
-              );
-            })()}
+                      );
+                    })}
+                  </ScrollView>
+                  {hasMoreRight && (
+                    <TouchableOpacity
+                      style={styles.stagedMoreIndicator}
+                      onPress={() =>
+                        stagedScrollRef.current?.scrollTo({
+                          x: stagedMetrics.sx + Math.max(80, Math.round(stagedMetrics.cw * 0.65)),
+                          animated: true,
+                        })
+                      }
+                      activeOpacity={0.7}
+                    >
+                      <MoreHorizontal size={14} color="#64748B" strokeWidth={2.2} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
 
-            {/* Attachment Selection Row */}
-            <View style={styles.composeAttachRowFluid}>
-              <Text style={styles.composeAttachLabel}>
-                {getLabel('helpdesk.attachment')}
-              </Text>
-              <View style={styles.composeAttachBtnsRow}>
+              <View style={styles.newTicketAttachRow}>
                 <TouchableOpacity
-                  style={styles.attachMiniBtn}
+                  style={styles.newTicketAttachCircleBtn}
                   onPress={onPickCamera}
-                  activeOpacity={0.7}
+                  activeOpacity={0.75}
                 >
-                  <Camera size={16} color="#64748B" />
+                  <Camera size={16} color="#64748B" strokeWidth={1.8} />
                 </TouchableOpacity>
+
                 <TouchableOpacity
-                  style={styles.attachMiniBtn}
+                  style={styles.newTicketAttachCircleBtn}
                   onPress={onPickGallery}
-                  activeOpacity={0.7}
+                  activeOpacity={0.75}
                 >
-                  <Paperclip size={16} color="#64748B" />
+                  <Paperclip size={16} color="#64748B" strokeWidth={1.8} />
                 </TouchableOpacity>
+
                 <TouchableOpacity
-                  style={styles.attachMiniBtn}
+                  style={styles.newTicketAttachCircleBtn}
                   onPress={onPickDocument}
-                  activeOpacity={0.7}
+                  activeOpacity={0.75}
                 >
-                  <FileText size={16} color="#64748B" />
+                  <FileText size={16} color="#64748B" strokeWidth={1.8} />
                 </TouchableOpacity>
+
                 <TouchableOpacity
                   style={[
-                    styles.attachMiniBtn,
-                    attachDiagnostics && styles.attachMiniBtnActiveDiag,
+                    styles.newTicketAttachCircleBtn,
+                    attachDiagnostics && styles.attachCircleBtnActiveDiag,
                   ]}
                   onPress={() => setIsDiagConsentModalVisible(true)}
-                  activeOpacity={0.7}
+                  activeOpacity={0.75}
                 >
-                  <Cpu
-                    size={16}
-                    color={attachDiagnostics ? '#15803D' : '#64748B'}
-                  />
+                  <Cpu size={16} color={attachDiagnostics ? '#15803D' : '#64748B'} strokeWidth={1.8} />
                   {attachDiagnostics && <View style={styles.attachActiveDot} />}
                 </TouchableOpacity>
               </View>
@@ -604,117 +726,58 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
             {attachDiagnostics && (
               <View style={styles.diagNoticeBox}>
                 <Activity size={13} color="#15803D" style={{ marginRight: 6 }} />
-                <Text style={styles.diagNoticeText}>
-                  {getLabel('helpdesk.diag_encrypted_notice')}
-                </Text>
+                <Text style={styles.diagNoticeText}>{getLabel('helpdesk.diag_encrypted_notice')}</Text>
               </View>
             )}
 
-            {/* PII Redaction Live Protection Badge */}
             {hasPiiDetected && (
               <View style={styles.piiShieldBadge}>
                 <ShieldCheck size={14} color="#059669" strokeWidth={2.5} style={{ marginRight: 6 }} />
-                <Text style={styles.piiShieldText}>
-                  {getLabel('helpdesk.pii_protected_notice')}
-                </Text>
+                <Text style={styles.piiShieldText}>{getLabel('helpdesk.pii_protected_notice')}</Text>
               </View>
             )}
 
-            {/* Submit Button */}
+            {/* Submit Button (#2563EB Blue for Ticket, #EA6A15 Orange for Discussion) */}
             <TouchableOpacity
               style={[
-                styles.fluidSubmitBtn,
-                isSendActive && !sending && styles.fluidSubmitBtnActive,
+                styles.newTicketSubmitBtn,
+                isSendActive &&
+                  !sending &&
+                  (isCreatingDiscussion
+                    ? styles.newTicketSubmitBtnDiscussionActive
+                    : styles.newTicketSubmitBtnActive),
               ]}
               onPress={onCreateTicket}
               disabled={!isSendActive || sending}
-              activeOpacity={0.8}
+              activeOpacity={0.84}
             >
               {sending ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Send size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.fluidSubmitBtnText}>
-                    {getLabel('helpdesk.send')}
+                <>
+                  <Send
+                    size={15}
+                    color={isSendActive ? '#FFFFFF' : '#94A3B8'}
+                    strokeWidth={2.2}
+                  />
+                  <Text
+                    style={[
+                      styles.newTicketSubmitBtnText,
+                      isSendActive && styles.newTicketSubmitBtnTextActive,
+                    ]}
+                  >
+                    {isCreatingDiscussion
+                      ? getLabel('helpdesk.start_new_discussion_header')
+                      : getLabel('helpdesk.send')}
                   </Text>
-                </View>
+                </>
               )}
             </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-      {/* 3 NOKTA MENÜSÜ DROPDOWN MODALI */}
-      <Modal
-        visible={isMenuModalVisible}
-        transparent={true}
-        animationType="fade"
-        statusBarTranslucent={true}
-        onRequestClose={() => setIsMenuModalVisible(false)}
-      >
-        <View style={styles.dropdownOverlay}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFillObject}
-            activeOpacity={1}
-            onPress={() => setIsMenuModalVisible(false)}
-          />
-          <View style={[styles.dropdownPopupContainer, { top: safeTop + 54 }]}>
-            {/* 1. Sistem Tanısı Ekle / Kaldır */}
-            <TouchableOpacity
-              style={styles.dropdownMenuItem}
-              onPress={() => {
-                setIsMenuModalVisible(false);
-                if (setAttachDiagnostics) {
-                  setAttachDiagnostics(!attachDiagnostics);
-                }
-              }}
-              activeOpacity={0.65}
-            >
-              <Cpu size={16} color={attachDiagnostics ? '#15803D' : '#4A5568'} strokeWidth={2} style={styles.dropdownMenuIcon} />
-              <Text style={[styles.dropdownMenuText, attachDiagnostics && { color: '#15803D', fontWeight: '600' }]}>
-                {attachDiagnostics
-                  ? getLabel('helpdesk.remove_system_diag')
-                  : getLabel('helpdesk.add_system_diag')}
-              </Text>
-              {attachDiagnostics && <Check size={15} color="#15803D" strokeWidth={2.5} style={{ marginLeft: 'auto' }} />}
-            </TouchableOpacity>
-
-            <View style={styles.dropdownDivider} />
-
-            {/* 2. Resim Ekle */}
-            <TouchableOpacity
-              style={styles.dropdownMenuItem}
-              onPress={() => {
-                setIsMenuModalVisible(false);
-                onPickGallery();
-              }}
-              activeOpacity={0.65}
-            >
-              <ImageIcon size={16} color="#4A5568" strokeWidth={2} style={styles.dropdownMenuIcon} />
-              <Text style={styles.dropdownMenuText}>
-                {getLabel('helpdesk.add_image')}
-              </Text>
-            </TouchableOpacity>
-
-            {/* 3. Belge Ekle */}
-            <TouchableOpacity
-              style={styles.dropdownMenuItem}
-              onPress={() => {
-                setIsMenuModalVisible(false);
-                onPickDocument();
-              }}
-              activeOpacity={0.65}
-            >
-              <FileText size={16} color="#4A5568" strokeWidth={2} style={styles.dropdownMenuIcon} />
-              <Text style={styles.dropdownMenuText}>
-                {getLabel('helpdesk.add_document')}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          </ScrollView>
         </View>
-      </Modal>
+      </View>
 
-      {/* ÇARK İKONUNA BASILINCA AÇILAN SİSTEM TANISI BİLGİLENDİRME VE ONAY MODALI */}
+      {/* SİSTEM TANISI BİLGİLENDİRME VE ONAY MODALI */}
       <Modal
         visible={isDiagConsentModalVisible}
         transparent={true}
@@ -735,12 +798,8 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
                   <Cpu size={20} color="#2563EB" />
                 </View>
                 <View>
-                  <Text style={styles.modalTitle}>
-                    {getLabel('helpdesk.system_diag_title')}
-                  </Text>
-                  <Text style={styles.modalSubtitle}>
-                    {getLabel('helpdesk.system_diag_subtitle')}
-                  </Text>
+                  <Text style={styles.modalTitle}>{getLabel('helpdesk.system_diag_title')}</Text>
+                  <Text style={styles.modalSubtitle}>{getLabel('helpdesk.system_diag_subtitle')}</Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -751,22 +810,14 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
               </TouchableOpacity>
             </View>
 
-            {/* Bilgilendirme Kutusu */}
             <View style={styles.diagConsentInfoBox}>
-              <Text style={styles.diagConsentText}>
-                {getLabel('helpdesk.system_diag_info_text')}
-              </Text>
+              <Text style={styles.diagConsentText}>{getLabel('helpdesk.system_diag_info_text')}</Text>
               <View style={{ marginTop: 8, gap: 4 }}>
-                <Text style={styles.diagConsentBullet}>
-                  {getLabel('helpdesk.system_diag_bullet_zero_pii')}
-                </Text>
-                <Text style={styles.diagConsentBullet}>
-                  {getLabel('helpdesk.system_diag_bullet_e2ee')}
-                </Text>
+                <Text style={styles.diagConsentBullet}>{getLabel('helpdesk.system_diag_bullet_zero_pii')}</Text>
+                <Text style={styles.diagConsentBullet}>{getLabel('helpdesk.system_diag_bullet_e2ee')}</Text>
               </View>
             </View>
 
-            {/* Durum Göstergesi */}
             <View style={[styles.diagStatusBanner, attachDiagnostics ? styles.diagStatusBannerActive : styles.diagStatusBannerInactive]}>
               <Text style={[styles.diagStatusBannerText, attachDiagnostics ? styles.diagStatusBannerTextActive : styles.diagStatusBannerTextInactive]}>
                 {attachDiagnostics
@@ -775,7 +826,6 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
               </Text>
             </View>
 
-            {/* Onay Butonları */}
             <TouchableOpacity
               style={[styles.modalPrimaryBtn, attachDiagnostics && { backgroundColor: '#DC2626' }]}
               onPress={() => {
@@ -798,14 +848,11 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
               onPress={() => setIsDiagConsentModalVisible(false)}
               activeOpacity={0.7}
             >
-              <Text style={styles.modalCancelBtnText}>
-                {getLabel('helpdesk.cancel')}
-              </Text>
+              <Text style={styles.modalCancelBtnText}>{getLabel('helpdesk.cancel')}</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
-
     </View>
   );
 };
@@ -815,464 +862,239 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F4F7FA',
   },
-  fluidFlexWrapper: {
-    flex: 1,
-    width: '100%',
-    alignSelf: 'stretch',
-  },
-  fluidScrollContent: {
-    paddingHorizontal: 4,
-    width: '100%',
-    alignSelf: 'stretch',
-  },
-  scrollLogoRow: {
-    paddingHorizontal: 8,
-    marginBottom: 4,
+  groundLogoRow: {
+    paddingHorizontal: 12,
+    paddingTop: 2,
+    paddingBottom: 4,
+    alignItems: 'flex-start',
+    flexShrink: 0,
   },
   logoText: {
-    fontSize: 58,
+    fontSize: 52,
     fontWeight: '900',
-    color: '#ffffff',
+    color: '#FFFFFF',
     letterSpacing: -1.8,
-    fontFamily: 'Arial Black',
+    fontFamily: Platform.OS === 'android' ? 'sans-serif-black' : 'Arial Black',
     includeFontPadding: false,
     textAlignVertical: 'center',
     textShadowColor: 'rgba(0, 0, 0, 0.18)',
     textShadowOffset: { width: 0, height: 2.5 },
     textShadowRadius: 4.5,
   },
-  samsungBackRow: {
+  groundActionsRow: {
+    paddingHorizontal: 12,
+    paddingBottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    marginBottom: 8,
+    justifyContent: 'flex-end',
+    gap: 8,
+    flexShrink: 0,
   },
-  samsungBackText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-    letterSpacing: -0.2,
+  groundRoundBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  composeCardFluid: {
+  pendingBadgeCircle: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  pendingBadgeCircleText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  modalBackdropShell: {
+    flex: 1,
+    marginHorizontal: 8,
+    borderRadius: 24,
+    backgroundColor: 'rgba(15, 23, 42, 0.16)',
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  newTicketModalCard: {
     width: '100%',
-    alignSelf: 'stretch',
+    maxHeight: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 18,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.04,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    overflow: 'hidden',
+    flexShrink: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.14,
     shadowRadius: 20,
-    elevation: 3,
+    elevation: 20,
   },
-  panelHeaderRow: {
+  newTicketModalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    flexShrink: 0,
   },
-  sectionTitleContainer: {
+  newTicketModalTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#1E293B',
     flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 8,
+    marginRight: 10,
   },
-  panelHeaderActions: {
+  newTicketModalCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  newTicketModalScroll: {
+    flexShrink: 1,
+  },
+  newTicketModalScrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  newTicketSectionBlock: {
+    marginBottom: 12,
+  },
+  newTicketSectionLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+    marginBottom: 6,
+  },
+  newTicketCatsScrollRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flexShrink: 0,
+    paddingVertical: 1,
   },
-  titleIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  sectionTitleText: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
-  },
-  sectionSubtitleText: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: '#94A3B8',
-  },
-  composeFieldGroup: {
-    marginBottom: 16,
-  },
-  composeFieldLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
-    marginBottom: 8,
-    letterSpacing: 0.5,
-  },
-  categoryScrollContainer: {
-    paddingVertical: 2,
-  },
-  categoryPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
+  newTicketCatPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
+  },
+  newTicketCatPillActive: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+  },
+  newTicketCatPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#2563EB',
+  },
+  newTicketCatPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  newTicketSubjectBox: {
+    width: '100%',
+    height: 38,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginRight: 8,
-  },
-  categoryPillActive: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#3B82F6',
-  },
-  categoryPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  categoryPillTextActive: {
-    color: '#2563EB',
-    fontWeight: '700',
-  },
-  composeInputField: {
-    width: '100%',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 13,
-    color: '#0F172A',
-  },
-  composeMessageField: {
-    width: '100%',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 13,
-    color: '#0F172A',
-    minHeight: 120,
-  },
-  attachPreviewBarFluid: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 8,
-    marginBottom: 14,
-  },
-  attachThumb: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    marginRight: 8,
-  },
-  attachDocIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: '#EFF6FF',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 8,
   },
-  attachFileName: {
-    flex: 1,
+  newTicketSubjectInput: {
+    width: '100%',
     fontSize: 12,
-    fontWeight: '500',
     color: '#334155',
+    paddingVertical: 0,
   },
-  attachRemoveBtn: {
-    padding: 6,
+  newTicketMessageBox: {
+    width: '100%',
+    minHeight: 96,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  composeAttachRowFluid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  composeAttachLabel: {
+  newTicketMessageInput: {
+    width: '100%',
+    minHeight: 76,
+    maxHeight: 150,
     fontSize: 12,
-    color: '#64748B',
+    lineHeight: 18,
+    color: '#334155',
+    paddingVertical: 0,
   },
-  composeAttachBtnsRow: {
+  stagedRowWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  m3StagedRowContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  m3StagedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4.5,
+    borderRadius: 999,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  m3StagedPillText: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    color: '#1E3A8A',
+  },
+  stagedMoreIndicator: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 4,
+  },
+  newTicketAttachRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  attachMiniBtn: {
+  newTicketAttachCircleBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  composeDiagBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-  },
-  composeMoreBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  composeDiagBtnActive: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
-  },
-  composeDiagBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  composeDiagBtnTextActive: {
-    color: '#15803D',
-    fontWeight: '700',
-  },
-  diagNoticeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 10,
-  },
-  diagNoticeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#15803D',
-    flex: 1,
-  },
-  piiShieldBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    marginBottom: 12,
-  },
-  piiShieldText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#065F46',
-    flex: 1,
-    lineHeight: 16,
-  },
-  fluidSubmitBtn: {
-    backgroundColor: '#94A3B8',
-    borderRadius: 14,
-    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fluidSubmitBtnActive: {
-    backgroundColor: '#3B82F6',
-  },
-  fluidSubmitBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  customFieldsSection: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  customFieldsHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  customFieldsSectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
-    letterSpacing: 0.5,
-  },
-  customFieldItem: {
-    marginBottom: 12,
-  },
-  customFieldLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  customFieldLabelText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  catalogSearchBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderWidth: 0.5,
-    borderColor: '#BFDBFE',
-  },
-  catalogSearchBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#2563EB',
-  },
-  customFieldInputWrap: {
-    position: 'relative',
-    justifyContent: 'center',
-  },
-  customFieldInput: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    paddingRight: 32,
-    fontSize: 13,
-    color: '#0F172A',
-    fontWeight: '500',
-  },
-  customFieldClearBtn: {
-    position: 'absolute',
-    right: 10,
-    padding: 4,
-  },
-  suggestionsDropdown: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    marginTop: 6,
-    paddingVertical: 4,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  suggestionsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  suggestionsHeaderText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#64748B',
-    textTransform: 'uppercase',
-  },
-  suggestionRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-  },
-  suggestionMainText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  suggestionSubText: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  // /help inline command reference card
-  helpCommandCard: {
-    backgroundColor: '#F0F9FF',
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 12,
-  },
-  helpCommandCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  helpCommandCardTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#0369A1',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  helpCommandRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 7,
-    gap: 10,
-  },
-  helpCommandCode: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#1D4ED8',
-    backgroundColor: '#DBEAFE',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    minWidth: 100,
-  },
-  helpCommandDesc: {
-    fontSize: 11.5,
-    color: '#334155',
-    flex: 1,
-    flexWrap: 'wrap',
-    lineHeight: 17,
-    paddingTop: 2,
-  },
-  composeTopHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-    marginBottom: 8,
-  },
-  attachMiniBtnActiveDiag: {
+  attachCircleBtnActiveDiag: {
     backgroundColor: '#F0FDF4',
     borderColor: '#BBF7D0',
   },
@@ -1283,132 +1105,283 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#15803D',
+    backgroundColor: '#16A34A',
+  },
+  newTicketSubmitBtn: {
+    width: '100%',
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  newTicketSubmitBtnActive: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+  },
+  newTicketSubmitBtnDiscussionActive: {
+    backgroundColor: '#EA6A15',
+    borderColor: '#EA6A15',
+  },
+  newTicketSubmitBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#94A3B8',
+  },
+  newTicketSubmitBtnTextActive: {
+    color: '#FFFFFF',
+  },
+  customFieldsSection: {
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 14,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  customFieldsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  customFieldsSectionTitle: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#2563EB',
+  },
+  customFieldItem: {
+    marginBottom: 8,
+  },
+  customFieldLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  customFieldLabelText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  catalogSearchBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  catalogSearchBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '600',
+    color: '#2563EB',
+  },
+  customFieldInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 34,
+  },
+  customFieldInput: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#334155',
+    paddingVertical: 0,
+  },
+  customFieldClearBtn: {
+    paddingLeft: 6,
+  },
+  suggestionsDropdown: {
+    marginTop: 4,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    overflow: 'hidden',
+  },
+  suggestionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  suggestionsHeaderText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  suggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  suggestionMainText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  suggestionSubText: {
+    fontSize: 10.5,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  helpCommandCard: {
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  helpCommandCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  helpCommandCardTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  helpCommandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 3,
+  },
+  helpCommandCode: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2563EB',
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    marginRight: 8,
+  },
+  helpCommandDesc: {
+    flex: 1,
+    fontSize: 11,
+    color: '#64748B',
+    textAlign: 'right',
+  },
+  diagNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 10,
+  },
+  diagNoticeText: {
+    flex: 1,
+    fontSize: 11,
+    color: '#166534',
+    fontWeight: '500',
+  },
+  piiShieldBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 10,
+  },
+  piiShieldText: {
+    flex: 1,
+    fontSize: 11,
+    color: '#065F46',
+    fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 18,
   },
   modalContent: {
+    width: '100%',
+    maxWidth: 400,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 22,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 10,
+    borderRadius: 20,
+    padding: 18,
   },
   modalHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
-  },
-  modalSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  dropdownOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.2)',
-  },
-  dropdownPopupContainer: {
-    position: 'absolute',
-    right: 16,
-    width: 240,
-    backgroundColor: 'rgba(255, 255, 255, 0.98)',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 10,
-  },
-  dropdownMenuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10.5,
-    paddingHorizontal: 14,
-    marginHorizontal: 4,
-    marginVertical: 1.5,
-    borderRadius: 14,
-  },
-  dropdownMenuIcon: {
-    marginRight: 14,
-  },
-  dropdownMenuText: {
-    fontSize: 14.5,
-    color: '#1E293B',
-    fontWeight: '400',
-    letterSpacing: -0.1,
-  },
-  dropdownDivider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginHorizontal: 12,
-    marginVertical: 4,
+    marginBottom: 12,
   },
   modalOptionIconBox: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: 12,
-    justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    justifyContent: 'center',
+  },
+  modalTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  modalSubtitle: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 1,
   },
   diagConsentInfoBox: {
     backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 14,
-    padding: 14,
     marginBottom: 12,
   },
   diagConsentText: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 18,
-    fontWeight: '500',
-  },
-  diagConsentBullet: {
     fontSize: 12,
-    color: '#475569',
+    color: '#334155',
     lineHeight: 17,
   },
+  diagConsentBullet: {
+    fontSize: 11.5,
+    color: '#475569',
+    fontWeight: '500',
+  },
   diagStatusBanner: {
+    borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 10,
-    marginBottom: 14,
+    marginBottom: 12,
     alignItems: 'center',
   },
   diagStatusBannerActive: {
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
+    backgroundColor: '#DCFCE7',
   },
   diagStatusBannerInactive: {
     backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   diagStatusBannerText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   diagStatusBannerTextActive: {
     color: '#15803D',
@@ -1418,25 +1391,25 @@ const styles = StyleSheet.create({
   },
   modalPrimaryBtn: {
     backgroundColor: '#2563EB',
-    borderRadius: 14,
-    paddingVertical: 14,
+    borderRadius: 12,
+    paddingVertical: 11,
     alignItems: 'center',
     marginBottom: 8,
   },
   modalPrimaryBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
   },
   modalCancelBtn: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: 12,
+    paddingVertical: 10,
     alignItems: 'center',
+    backgroundColor: '#F1F5F9',
   },
   modalCancelBtnText: {
-    color: '#64748B',
-    fontSize: 14,
+    color: '#475569',
+    fontSize: 12.5,
     fontWeight: '600',
   },
 });

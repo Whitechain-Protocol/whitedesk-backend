@@ -99,12 +99,16 @@ function AppContent() {
       }
     });
 
-    // Bildirim bandındaki "Reddet" butonuna basıldığında çağrıyı reddeder
+    // Bildirim bandındaki "Reddet" veya uzaktan "cancel_call (hangup)" olayı
     const unsubAction = NotificationService.onIncomingCallAction((actionEvent: any) => {
       console.warn('[APP] Incoming call action event:', actionEvent);
-      if (actionEvent?.action === 'reject' || actionEvent?.action === 'hangup') {
+      if (actionEvent?.action === 'reject') {
         void voiceCallService.rejectCallRequest();
         void remoteDesktopService.rejectOffer();
+      } else if (actionEvent?.action === 'hangup') {
+        // Yalnızca henüz cevaplanmamış (çalmakta olan) çağrı/teklifi sustur; bağlanan oturumu ASLA düşürme!
+        voiceCallService.dismissUnansweredIncomingCall(actionEvent?.ticketId);
+        remoteDesktopService.dismissIncomingOffer(actionEvent?.ticketId);
       }
     });
 

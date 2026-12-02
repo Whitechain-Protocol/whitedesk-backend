@@ -1045,6 +1045,7 @@ export default function HelpDeskScreen() {
         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F4F7FA', zIndex: 60 }]}>
           <TicketComposeView
             safeTop={safeTop}
+            insetsBottom={insets.bottom}
             keyboardHeight={keyboardHeight}
             composeScrollRef={composeScrollRef}
             composeSubject={composeSubject}
@@ -1079,6 +1080,11 @@ export default function HelpDeskScreen() {
             isCreatingDiscussion={isCreatingDiscussion}
             attachDiagnostics={attachDiagnostics}
             setAttachDiagnostics={setAttachDiagnostics}
+            tenantLogoUri={tenantLogoUri}
+            pendingApprovalsCount={pendingApprovals.length}
+            onOpenApprovals={() => setApprovalsModalVisible(true)}
+            onOpenScanner={() => (navigation as any).navigate('WhiteDeskScanner')}
+            onOpenMainMenu={() => setAdminMenuVisible(true)}
           />
         </View>
       )}
@@ -1177,6 +1183,8 @@ export default function HelpDeskScreen() {
             setIsInspectMode={ticketState.setIsInspectMode}
             onTriggerWhisperAt={ticketState.handleTriggerWhisperAt}
             onTakeOverTicket={ticketState.handleTakeOverTicket}
+            tenantLogoUri={tenantLogoUri}
+            orgsList={orgsList}
           />
         </View>
       )}
