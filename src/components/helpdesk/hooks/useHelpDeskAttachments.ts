@@ -8,6 +8,32 @@ import { AttachedFile } from '../types';
 import { getFileMimeType, isImageFile } from '../utils/fileMimeUtils';
 import { i18nService } from '../../../services/i18nService';
 
+const MAX_LRU_URI_CACHE = 24;
+const _attUriLruCache = new Map<string, string>();
+
+function setLruUri(key: string, uri: string) {
+  if (_attUriLruCache.has(key)) {
+    _attUriLruCache.delete(key);
+  } else if (_attUriLruCache.size >= MAX_LRU_URI_CACHE) {
+    const oldestKey = _attUriLruCache.keys().next().value;
+    if (oldestKey !== undefined) _attUriLruCache.delete(oldestKey);
+  }
+  _attUriLruCache.set(key, uri);
+}
+
+function detectMimeFromMagicBase64(base64: string, fileName?: string | null, fallback?: string | null): string {
+  const extMime = getFileMimeType(fileName, fallback);
+  if (extMime && extMime !== 'application/octet-stream') return extMime;
+  const head = (base64 || '').slice(0, 24);
+  if (head.startsWith('JVBERi0')) return 'application/pdf';
+  if (head.startsWith('/9j/')) return 'image/jpeg';
+  if (head.startsWith('iVBORw0KGgo')) return 'image/png';
+  if (head.startsWith('R0lGOD')) return 'image/gif';
+  if (head.startsWith('UklGR')) return 'image/webp';
+  if (head.startsWith('UEsDB')) return 'application/zip';
+  return fallback || 'application/octet-stream';
+}
+
 export function useHelpDeskAttachments() {
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
   const [attachMenuVisible, setAttachMenuVisible] = useState(false);
@@ -106,16 +132,19 @@ export function useHelpDeskAttachments() {
         multiple: true,
       });
       if (!res.canceled && res.assets && res.assets.length > 0) {
-        const newDocs: AttachedFile[] = [];
-        for (const doc of res.assets) {
-          const base64Data = await ReactNativeBlobUtil.fs.readFile(doc.uri, 'base64');
-          newDocs.push({
-            data: base64Data,
-            name: doc.name || i18nService.t('helpdesk.attachment_file_default'),
-            type: 'document',
-            mimeType: doc.mimeType || 'application/octet-stream',
-          });
-        }
+        const newDocs = await Promise.all(
+          res.assets.map(async (doc) => {
+            const base64Data = await ReactNativeBlobUtil.fs.readFile(doc.uri, 'base64');
+            const docName = doc.name || i18nService.t('helpdesk.attachment_file_default');
+            const resolvedMime = detectMimeFromMagicBase64(base64Data, docName, doc.mimeType);
+            return {
+              data: base64Data,
+              name: docName,
+              type: isImageFile(docName, resolvedMime, base64Data) ? 'image' : 'document',
+              mimeType: resolvedMime,
+            } as AttachedFile;
+          })
+        );
         setAttachedFiles(prev => [...prev, ...newDocs]);
       }
     } catch (err) {
@@ -125,6 +154,17 @@ export function useHelpDeskAttachments() {
 
   const ensureBinaryFile = useCallback(async (dataOrUri: string, targetName: string): Promise<string> => {
     const cleanTargetName = targetName.replace(/[^a-zA-Z0-9._-]/g, '_') || `file_${Date.now()}`;
+    const cacheKey = `${cleanTargetName}:${dataOrUri.length}:${dataOrUri.slice(0, 48)}`;
+    const cachedUri = _attUriLruCache.get(cacheKey);
+    if (cachedUri) {
+      try {
+        if (await ReactNativeBlobUtil.fs.exists(cachedUri)) {
+          setLruUri(cacheKey, cachedUri);
+          return cachedUri;
+        }
+      } catch {}
+      _attUriLruCache.delete(cacheKey);
+    }
     const outPath = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${cleanTargetName}`;
 
     try {
@@ -148,6 +188,7 @@ export function useHelpDeskAttachments() {
           if (isBase64Text) {
             const cleanBase64 = trimmed.replace(/^data:[^;]+;base64,/, '').trim();
             await ReactNativeBlobUtil.fs.writeFile(outPath, cleanBase64, 'base64');
+            setLruUri(cacheKey, outPath);
             return outPath;
           }
         } catch {
@@ -159,9 +200,11 @@ export function useHelpDeskAttachments() {
           try {
             await ReactNativeBlobUtil.fs.cp(rawPath, outPath);
           } catch {
+            setLruUri(cacheKey, rawPath);
             return rawPath;
           }
         }
+        setLruUri(cacheKey, outPath);
         return outPath;
       }
 
@@ -172,6 +215,7 @@ export function useHelpDeskAttachments() {
       // Direct Base64 string
       const cleanBase64 = dataOrUri.replace(/^data:[^;]+;base64,/, '').trim();
       await ReactNativeBlobUtil.fs.writeFile(outPath, cleanBase64, 'base64');
+      setLruUri(cacheKey, outPath);
       return outPath;
     } catch (err) {
       console.warn('[useHelpDeskAttachments] ensureBinaryFile error:', err);

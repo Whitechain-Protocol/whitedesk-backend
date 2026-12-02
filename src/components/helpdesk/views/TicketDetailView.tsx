@@ -239,6 +239,78 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
   );
   const [expandedAttachmentMsgIds, setExpandedAttachmentMsgIds] = React.useState<Record<string, boolean>>({});
 
+  // Darboğaz 2 Çözümü: Mesaj eklerini yalnızca ticketMessages değiştiğinde bir kez ayrıştır (klavyede her harfte 0 JSON.parse!)
+  const parsedAttachmentsByMsgId = React.useMemo(() => {
+    const map = new Map<string, AttachedFile[]>();
+    for (const msg of ticketMessages || []) {
+      let msgAttachments: AttachedFile[] = [];
+      if (msg.attachments && Array.isArray(msg.attachments) && msg.attachments.length > 0) {
+        msgAttachments = msg.attachments.map((a: any, aIdx: number) => {
+          const effectiveName = a.name || getLabel('helpdesk.attachment_numbered', { index: aIdx + 1 });
+          const effectiveMime = a.mimeType || getFileMimeType(effectiveName);
+          const isImg = isImageFile(effectiveName, effectiveMime, a.data);
+          return {
+            name: effectiveName,
+            data: a.data || '',
+            type: (isImg ? 'image' : (a.type || 'document')) as any,
+            mimeType: effectiveMime,
+          };
+        });
+      } else if (msg.attachment_data) {
+        if (msg.attachment_type === 'multi' || msg.attachment_data.startsWith('[') || msg.attachment_data.startsWith('{"')) {
+          try {
+            const parsed = JSON.parse(msg.attachment_data);
+            if (Array.isArray(parsed)) {
+              msgAttachments = parsed.map((a: any, aIdx: number) => {
+                const effectiveName = a.name || getLabel('helpdesk.attachment_numbered', { index: aIdx + 1 });
+                const effectiveMime = a.mimeType || getFileMimeType(effectiveName);
+                const isImg = isImageFile(effectiveName, effectiveMime, a.data);
+                return {
+                  name: effectiveName,
+                  data: a.data || '',
+                  type: (isImg ? 'image' : (a.type || 'document')) as any,
+                  mimeType: effectiveMime,
+                };
+              });
+            } else if (parsed && typeof parsed === 'object') {
+              const effectiveName = parsed.name || msg.attachment_name || getLabel('helpdesk.attachment_file_default');
+              const effectiveMime = parsed.mimeType || getFileMimeType(effectiveName);
+              const isImg = isImageFile(effectiveName, effectiveMime, parsed.data);
+              msgAttachments = [{
+                name: effectiveName,
+                data: parsed.data || msg.attachment_data,
+                type: (isImg ? 'image' : (parsed.type || 'document')) as any,
+                mimeType: effectiveMime,
+              }];
+            }
+          } catch {
+            const effectiveName = msg.attachment_name || t('helpdesk.attachment_file_default');
+            const effectiveMime = getFileMimeType(effectiveName);
+            const isImg = isImageFile(effectiveName, effectiveMime, msg.attachment_data);
+            msgAttachments = [{
+              name: effectiveName,
+              data: msg.attachment_data,
+              type: (isImg ? 'image' : (msg.attachment_type === 'image' ? 'image' : 'document')) as any,
+              mimeType: effectiveMime,
+            }];
+          }
+        } else {
+          const effectiveName = msg.attachment_name || (msg.attachment_type === 'image' ? t('helpdesk.attachment_photo_default') : t('helpdesk.attachment_file_default'));
+          const effectiveMime = getFileMimeType(effectiveName);
+          const isImg = isImageFile(effectiveName, effectiveMime, msg.attachment_data);
+          msgAttachments = [{
+            name: effectiveName,
+            data: msg.attachment_data,
+            type: (isImg ? 'image' : 'document') as any,
+            mimeType: effectiveMime,
+          }];
+        }
+      }
+      map.set(msg.id, msgAttachments);
+    }
+    return map;
+  }, [ticketMessages, getLabel, t]);
+
   const renderAttachmentIcon = (category: FileCategory) => {
     switch (category) {
       case 'diagnostic':
@@ -629,70 +701,8 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                 senderLabel = isGeneric ? getLabel('helpdesk.admin_role_short') : rawAlias;
               }
 
-              // Çoklu ek çözümleme (Single base64, msg.attachments veya JSON Array)
-              let msgAttachments: AttachedFile[] = [];
-              if (msg.attachments && Array.isArray(msg.attachments) && msg.attachments.length > 0) {
-                msgAttachments = msg.attachments.map((a: any, aIdx: number) => {
-                  const effectiveName = a.name || getLabel('helpdesk.attachment_numbered', { index: aIdx + 1 });
-                  const effectiveMime = a.mimeType || getFileMimeType(effectiveName);
-                  const isImg = isImageFile(effectiveName, effectiveMime, a.data);
-                  return {
-                    name: effectiveName,
-                    data: a.data || '',
-                    type: (isImg ? 'image' : (a.type || 'document')) as any,
-                    mimeType: effectiveMime,
-                  };
-                });
-              } else if (msg.attachment_data) {
-                if (msg.attachment_type === 'multi' || msg.attachment_data.startsWith('[') || msg.attachment_data.startsWith('{"')) {
-                  try {
-                    const parsed = JSON.parse(msg.attachment_data);
-                    if (Array.isArray(parsed)) {
-                      msgAttachments = parsed.map((a: any, aIdx: number) => {
-                        const effectiveName = a.name || getLabel('helpdesk.attachment_numbered', { index: aIdx + 1 });
-                        const effectiveMime = a.mimeType || getFileMimeType(effectiveName);
-                        const isImg = isImageFile(effectiveName, effectiveMime, a.data);
-                        return {
-                          name: effectiveName,
-                          data: a.data || '',
-                          type: (isImg ? 'image' : (a.type || 'document')) as any,
-                          mimeType: effectiveMime,
-                        };
-                      });
-                    } else if (parsed && typeof parsed === 'object') {
-                      const effectiveName = parsed.name || msg.attachment_name || getLabel('helpdesk.attachment_file_default');
-                      const effectiveMime = parsed.mimeType || getFileMimeType(effectiveName);
-                      const isImg = isImageFile(effectiveName, effectiveMime, parsed.data);
-                      msgAttachments = [{
-                        name: effectiveName,
-                        data: parsed.data || msg.attachment_data,
-                        type: (isImg ? 'image' : (parsed.type || 'document')) as any,
-                        mimeType: effectiveMime,
-                      }];
-                    }
-                  } catch {
-                    const effectiveName = msg.attachment_name || t('helpdesk.attachment_file_default');
-                    const effectiveMime = getFileMimeType(effectiveName);
-                    const isImg = isImageFile(effectiveName, effectiveMime, msg.attachment_data);
-                    msgAttachments = [{
-                      name: effectiveName,
-                      data: msg.attachment_data,
-                      type: (isImg ? 'image' : (msg.attachment_type === 'image' ? 'image' : 'document')) as any,
-                      mimeType: effectiveMime,
-                    }];
-                  }
-                } else {
-                  const effectiveName = msg.attachment_name || (msg.attachment_type === 'image' ? t('helpdesk.attachment_photo_default') : t('helpdesk.attachment_file_default'));
-                  const effectiveMime = getFileMimeType(effectiveName);
-                  const isImg = isImageFile(effectiveName, effectiveMime, msg.attachment_data);
-                  msgAttachments = [{
-                    name: effectiveName,
-                    data: msg.attachment_data,
-                    type: (isImg ? 'image' : 'document') as any,
-                    mimeType: effectiveMime,
-                  }];
-                }
-              }
+              // Ön-ayrıştırılmış (useMemo) ek listesi — klavyede yazarken 0 JSON.parse!
+              const msgAttachments: AttachedFile[] = parsedAttachmentsByMsgId.get(msg.id) || [];
 
               const bubbleBgColor = isEditingThis
                 ? '#DCEBFC'

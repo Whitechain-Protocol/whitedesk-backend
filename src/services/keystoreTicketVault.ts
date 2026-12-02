@@ -2,8 +2,13 @@
 import CryptoJS from 'crypto-js';
 import * as Crypto from 'expo-crypto';
 import ReactNativeBlobUtil from 'react-native-blob-util';
+import { gcm } from '@noble/ciphers/aes.js';
+import { managedNonce, utf8ToBytes, bytesToUtf8, bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { SafeSecureStore } from './storageService';
 import type { HelpDeskTicket, HelpDeskMessage } from './helpDeskService';
+
+const VAULT_V2_PREFIX = 'WDV2_GCM:';
 
 // Polyfill CryptoJS.lib.WordArray.random for Hermes using expo-crypto SecureRandom
 try {
@@ -36,7 +41,24 @@ const TICKETS_VAULT_FILE = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk
 class KeystoreTicketVault {
   private masterKey: string | null = null;
   private inMemoryTicketsCache: HelpDeskTicket[] | null = null;
+  private inMemoryMessagesCache: Map<string, HelpDeskMessage[]> = new Map();
   private isSanitizing: boolean = false;
+
+  /**
+   * 0.00ms synchronous warm RAM snapshot for instant UI rendering.
+   */
+  getWarmTicketsSync(): HelpDeskTicket[] | null {
+    return this.inMemoryTicketsCache ? [...this.inMemoryTicketsCache] : null;
+  }
+
+  /**
+   * 0.00ms synchronous warm RAM snapshot of a ticket's messages.
+   */
+  getWarmMessagesSync(ticketId: string): HelpDeskMessage[] | null {
+    const cleanId = String(ticketId).trim();
+    const cached = this.inMemoryMessagesCache.get(cleanId);
+    return cached ? [...cached] : null;
+  }
 
   /**
    * Lazily loads or creates the 256-bit hardware-locked AES master key from SafeSecureStore.
@@ -79,6 +101,28 @@ class KeystoreTicketVault {
     });
   }
 
+  private encryptVaultJson(plainJson: string, masterKey: string): string {
+    const keyBytes = sha256(utf8ToBytes(masterKey));
+    const cipher = managedNonce(gcm)(keyBytes);
+    const encrypted = cipher.encrypt(utf8ToBytes(plainJson));
+    return VAULT_V2_PREFIX + bytesToHex(encrypted);
+  }
+
+  private decryptVaultJson(rawCipher: string, masterKey: string): { json: string | null; wasLegacy: boolean } {
+    const trimmed = (rawCipher || '').trim();
+    if (!trimmed) return { json: null, wasLegacy: false };
+    if (trimmed.startsWith(VAULT_V2_PREFIX)) {
+      const keyBytes = sha256(utf8ToBytes(masterKey));
+      const cipher = managedNonce(gcm)(keyBytes);
+      const decrypted = cipher.decrypt(hexToBytes(trimmed.slice(VAULT_V2_PREFIX.length)));
+      return { json: bytesToUtf8(decrypted), wasLegacy: false };
+    }
+    // Lossless legacy CryptoJS fallback (auto-migrated to AES-256-GCM on read)
+    const decryptedBytes = CryptoJS.AES.decrypt(trimmed, masterKey);
+    const decryptedJson = decryptedBytes.toString(CryptoJS.enc.Utf8);
+    return { json: decryptedJson || null, wasLegacy: true };
+  }
+
   /**
    * 0ms Instant Local Read: Decrypts ticket headers from local encrypted Keystore vault.
    */
@@ -90,25 +134,18 @@ class KeystoreTicketVault {
     try {
       const exists = await ReactNativeBlobUtil.fs.exists(TICKETS_VAULT_FILE);
       if (exists) {
-        // Check file size to avoid locking thread if legacy bloated file exists
-        const stat = await ReactNativeBlobUtil.fs.stat(TICKETS_VAULT_FILE);
-        if (Number(stat.size) > 500 * 1024) {
-          console.warn(`[KeystoreTicketVault] Detected bloated vault (${stat.size} bytes). Resetting and sanitizing.`);
-          await ReactNativeBlobUtil.fs.unlink(TICKETS_VAULT_FILE);
-          this.inMemoryTicketsCache = [];
-          return [];
-        }
-
         const ciphertext = await ReactNativeBlobUtil.fs.readFile(TICKETS_VAULT_FILE, 'utf8');
         if (ciphertext && ciphertext.trim()) {
           const key = await this.getMasterKey();
-          const decryptedBytes = CryptoJS.AES.decrypt(ciphertext.trim(), key);
-          const decryptedJson = decryptedBytes.toString(CryptoJS.enc.Utf8);
+          const { json: decryptedJson, wasLegacy } = this.decryptVaultJson(ciphertext, key);
           if (decryptedJson) {
             const parsed = JSON.parse(decryptedJson);
             if (Array.isArray(parsed)) {
               const sanitized = this.sanitizeTicketHeaders(parsed);
               this.inMemoryTicketsCache = sanitized;
+              if (wasLegacy) {
+                void this.saveTickets(sanitized);
+              }
               return [...sanitized];
             }
           }
@@ -146,7 +183,7 @@ class KeystoreTicketVault {
     try {
       const key = await this.getMasterKey();
       const json = JSON.stringify(sanitized);
-      const ciphertext = CryptoJS.AES.encrypt(json, key).toString();
+      const ciphertext = this.encryptVaultJson(json, key);
       await ReactNativeBlobUtil.fs.writeFile(TICKETS_VAULT_FILE, ciphertext, 'utf8');
     } catch (err) {
       console.warn('[KeystoreTicketVault] Error writing encrypted tickets vault:', err);
@@ -191,41 +228,53 @@ class KeystoreTicketVault {
     const filtered = list.filter(t => t.id !== ticketId);
     await this.saveTickets(filtered);
 
-    // Delete message vault file
-    const msgFile = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_msgs_${ticketId}.enc`;
+    // Evict warm RAM cache & delete message vault file + orphan attachment files
+    const cleanId = String(ticketId).trim();
+    this.inMemoryMessagesCache.delete(cleanId);
+    const msgFile = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_msgs_${cleanId}.enc`;
     try {
       if (await ReactNativeBlobUtil.fs.exists(msgFile)) {
         await ReactNativeBlobUtil.fs.unlink(msgFile);
       }
+      const docDir = ReactNativeBlobUtil.fs.dirs.DocumentDir;
+      const entries = await ReactNativeBlobUtil.fs.ls(docDir);
+      const attPrefix = `att_${cleanId}_`;
+      for (const name of entries) {
+        if (name.startsWith(attPrefix)) {
+          try { await ReactNativeBlobUtil.fs.unlink(`${docDir}/${name}`); } catch {}
+        }
+      }
     } catch {}
-    await SafeSecureStore.deleteItemAsync(`whitedesk_local_msgs_${ticketId}`);
+    await SafeSecureStore.deleteItemAsync(`whitedesk_local_msgs_${cleanId}`);
   }
 
   /**
-   * Retrieves messages for a ticket from local Keystore.
+   * Retrieves messages for a ticket from warm RAM cache (0.00ms) or local Keystore.
    */
   async getMessages(ticketId: string): Promise<HelpDeskMessage[]> {
     const cleanId = String(ticketId).trim();
+    const warm = this.inMemoryMessagesCache.get(cleanId);
+    if (warm) {
+      return [...warm];
+    }
+
     const msgFile = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_msgs_${cleanId}.enc`;
 
     try {
       if (await ReactNativeBlobUtil.fs.exists(msgFile)) {
-        // Check size to prevent freezing thread on legacy bloated message files
-        const stat = await ReactNativeBlobUtil.fs.stat(msgFile);
-        if (Number(stat.size) > 500 * 1024) {
-          console.warn(`[KeystoreTicketVault] Message file for ${cleanId} is bloated (${stat.size} bytes). Resetting.`);
-          await ReactNativeBlobUtil.fs.unlink(msgFile);
-          return [];
-        }
-
         const ciphertext = await ReactNativeBlobUtil.fs.readFile(msgFile, 'utf8');
         if (ciphertext && ciphertext.trim()) {
           const key = await this.getMasterKey();
-          const decryptedBytes = CryptoJS.AES.decrypt(ciphertext.trim(), key);
-          const decryptedJson = decryptedBytes.toString(CryptoJS.enc.Utf8);
+          const { json: decryptedJson, wasLegacy } = this.decryptVaultJson(ciphertext, key);
           if (decryptedJson) {
             const parsed = JSON.parse(decryptedJson);
-            if (Array.isArray(parsed)) return parsed;
+            if (Array.isArray(parsed)) {
+              this.inMemoryMessagesCache.set(cleanId, parsed);
+              if (wasLegacy) {
+                void this.saveMessages(cleanId, parsed);
+              }
+              return [...parsed];
+            }
           }
         }
       }
@@ -299,10 +348,13 @@ class KeystoreTicketVault {
       sanitizedMessages.push(msgCopy);
     }
 
+    // Update warm RAM cache immediately (0.00ms visibility for UI)
+    this.inMemoryMessagesCache.set(cleanId, [...sanitizedMessages]);
+
     try {
       const key = await this.getMasterKey();
       const json = JSON.stringify(sanitizedMessages);
-      const ciphertext = CryptoJS.AES.encrypt(json, key).toString();
+      const ciphertext = this.encryptVaultJson(json, key);
       await ReactNativeBlobUtil.fs.writeFile(msgFile, ciphertext, 'utf8');
     } catch (err) {
       console.warn(`[KeystoreTicketVault] Failed to write encrypted messages file for ${cleanId}:`, err);
