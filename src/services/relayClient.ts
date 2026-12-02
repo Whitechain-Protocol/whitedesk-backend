@@ -3,24 +3,8 @@
  * Zero Personal Data: All messages transient in D1/R2 until Keystore ACK vaporization.
  */
 
-const DEFAULT_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://api.whitedesk.one';
 const RELAY_BASE_URL =
   process.env.EXPO_PUBLIC_DO_RELAY_URL || 'https://api.whitedesk.one';
-
-export interface MailboxMessageItem {
-  id: string;
-  thread_id: string;
-  from_id: string;
-  to_id: string;
-  sender_name: string;
-  subject: string;
-  category: string;
-  body: string;
-  image_data?: string | null;
-  device_info?: string | null;
-  is_read: boolean;
-  created_at: number;
-}
 
 export interface RelayInboxMessage {
   id: string;
@@ -34,111 +18,6 @@ export interface RelayInboxMessage {
 }
 
 export const relayClient = {
-  /**
-   * Sovereign Mailbox: Fetches inbox messages for the given whiteId (or all for admin).
-   */
-  async fetchMailbox(
-    whiteId: string,
-    adminKey?: string,
-    backendUrl: string = DEFAULT_BACKEND_URL
-  ): Promise<{ success: boolean; isAdmin: boolean; messages: MailboxMessageItem[] }> {
-    try {
-      const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const query = adminKey 
-        ? `adminKey=${encodeURIComponent(adminKey)}` 
-        : `whiteId=${encodeURIComponent(whiteId)}`;
-      const res = await fetch(`${sanitizedUrl}/api/mailbox?${query}`, {
-        headers: { 'Accept': 'application/json' }
-      });
-      if (!res.ok) return { success: false, isAdmin: false, messages: [] };
-      const data = await res.json();
-      return { success: true, isAdmin: !!data.isAdmin, messages: data.messages || [] };
-    } catch (err) {
-      console.warn('relayClient: fetchMailbox error:', err);
-      return { success: false, isAdmin: false, messages: [] };
-    }
-  },
-
-  /**
-   * Sovereign Mailbox: Sends a new message or reply.
-   */
-  async sendMailboxMessage(
-    payload: {
-      fromId: string;
-      toId?: string;
-      senderName?: string;
-      subject: string;
-      category?: string;
-      body: string;
-      imageData?: string | null;
-      deviceInfo?: any;
-      threadId?: string;
-      adminKey?: string;
-    },
-    backendUrl: string = DEFAULT_BACKEND_URL
-  ): Promise<{ success: boolean; id?: string; threadId?: string; error?: string }> {
-    try {
-      const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const res = await fetch(`${sanitizedUrl}/api/mailbox?action=send`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        const errText = await res.text();
-        return { success: false, error: errText };
-      }
-      const data = await res.json();
-      return { success: true, id: data.id, threadId: data.threadId };
-    } catch (err: any) {
-      console.warn('relayClient: sendMailboxMessage error:', err);
-      return { success: false, error: err.message };
-    }
-  },
-
-  /**
-   * Sovereign Mailbox: Verifies admin secret key.
-   */
-  async verifyAdminSecret(
-    key: string,
-    backendUrl: string = DEFAULT_BACKEND_URL
-  ): Promise<boolean> {
-    try {
-      const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const res = await fetch(`${sanitizedUrl}/api/mailbox?action=auth`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key })
-      });
-      if (!res.ok) return false;
-      const data = await res.json();
-      return !!data.valid;
-    } catch (err) {
-      console.warn('relayClient: verifyAdminSecret error:', err);
-      return false;
-    }
-  },
-
-  /**
-   * Sovereign Mailbox: Marks message as read.
-   */
-  async markMailboxRead(
-    messageId: string,
-    backendUrl: string = DEFAULT_BACKEND_URL
-  ): Promise<boolean> {
-    try {
-      const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const res = await fetch(`${sanitizedUrl}/api/mailbox?action=read`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messageId })
-      });
-      return res.ok;
-    } catch {
-      return false;
-    }
-  },
-
   /**
    * Sovereign Relay (Cloudflare D1 + R2 + Vaporization)
    */

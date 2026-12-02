@@ -964,22 +964,13 @@ export const helpDeskLicenseService = {
               detectedType = 'user';
               targetTenantBlind = String(entSearch[0].enterprise_blind_id);
             } else {
-              // 3. Check tickets for user identity
-              const ticketSearch = await executeSql(
-                `SELECT tenant_blind_id FROM whitedesk_tickets WHERE client_white_id = ${escapeSqlString(cleanInput)} OR client_white_id = ${escapeSqlString(input)} LIMIT 1;`
-              );
-              if (ticketSearch.length > 0 && ticketSearch[0].tenant_blind_id) {
-                detectedType = 'user';
-                targetTenantBlind = String(ticketSearch[0].tenant_blind_id);
-              } else {
-                return {
-                  success: false,
-                  role: 'user',
-                  enterpriseName: '',
-                  enterpriseBlindId: '',
-                  message: i18nService.t('license_service.identity_code_not_found'),
-                };
-              }
+              return {
+                success: false,
+                role: 'user',
+                enterpriseName: '',
+                enterpriseBlindId: '',
+                message: i18nService.t('license_service.identity_code_not_found'),
+              };
             }
           }
         }

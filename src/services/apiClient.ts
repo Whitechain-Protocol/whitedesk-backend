@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { CryptoService } from './cryptoService';
 import { pushClient } from './pushClient';
-import { relayClient, MailboxMessageItem, RelayInboxMessage } from './relayClient';
+import { relayClient, RelayInboxMessage } from './relayClient';
 import { i18nService } from './i18nService';
 
 /**
@@ -340,13 +340,8 @@ export const apiClient = {
   },
 
   /**
-   * Sovereign Mailbox & Cloudflare Relay (Delegated to relayClient)
-   */
-  fetchMailbox: relayClient.fetchMailbox,
-  sendMailboxMessage: relayClient.sendMailboxMessage,
-  verifyAdminSecret: relayClient.verifyAdminSecret,
-  markMailboxRead: relayClient.markMailboxRead,
-  sendRelayMessage: relayClient.sendRelayMessage,
+   * Sovereign Cloudflare Relay (Delegated to relayClient)
+   */  sendRelayMessage: relayClient.sendRelayMessage,
   fetchRelayInbox: relayClient.fetchRelayInbox,
   confirmRelayAck: relayClient.confirmRelayAck,
   uploadRelayAttachmentBase64: relayClient.uploadRelayAttachmentBase64,
@@ -359,6 +354,6 @@ export const apiClient = {
 };
 
 export { pushClient } from './pushClient';
-export { relayClient, MailboxMessageItem, RelayInboxMessage } from './relayClient';
+export { relayClient, RelayInboxMessage } from './relayClient';
 
 
