@@ -221,15 +221,15 @@ const TicketCardComponent: React.FC<TicketCardProps> = ({
                 </Text>
               </View>
 
-              {/* Sağ: Tonal Shade Bulut + Ek (Ataş) + Tonal Shade Yaprak/Sayaç Rayı */}
+              {/* Sağ Ray: Ek (Ataş) en solda + Tonal Shade Bulut + Tonal Shade Yaprak/Sayaç */}
               <View style={styles.rightIconRail}>
-                <View style={styles.cloudChip}>
-                  <Cloud size={11} color="#2563EB" strokeWidth={2.2} />
-                </View>
-
                 {hasAnyAttachment && (
                   <Paperclip size={12} color="#64748B" strokeWidth={2.2} />
                 )}
+
+                <View style={styles.cloudChip}>
+                  <Cloud size={11} color="#2563EB" strokeWidth={2.2} />
+                </View>
 
                 {selfDestructInfo.inDestruction ? (
                   <View style={styles.leafChip}>
