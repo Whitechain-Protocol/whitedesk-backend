@@ -43,6 +43,10 @@
      - Telefon kaybolduğunda, sıfırlandığında veya yeni bir cihaza geçildiğinde, saklanan bu Profil QR kodu (veya `wd_prof_...` metni) yeni cihazda **ilk giriş ekranından ya da uygulama içi barkod okuyucu / bilet kutusundan** okutulduğunda (`handleProfilePasskeyClaim` & `claimUnifiedHash`), sistem yeni cihazda rastgele yeni bir `blind_id` üretmez; `whitedesk_recovery_hashes.used_by_blind_id` içinde kayıtlı **orijinal `blind_id` kimliğini**, `whitedesk_admins` tablosundaki **rumuzunu (`alias`), rolünü, departmanını (`org_id`) ve kurumsal oturumunu** yeni cihaza birebir geri yükler (`OWN_WHITE_ID` olarak mühürler).
      - Bu sayede yönetici yeni cihazında **aynı `blind_id`** ile oturum açmış olur; kendisine atanmış açık biletlerin yeni yanıtları, sesli aramalar, 1-e-1 bas-konuş ve telsiz çağrıları kesintisiz olarak aynı kimliğe düşmeye devam eder.
 
+9. **60 Dil Tamlık ve Uyumluluk Kuralı (Otomatik Denetim Kilidi):**
+   - Arayüz metni, bildirim veya sistem ifadesi içeren her değişiklikte `src/locales/*.json` altındaki **60 dil dosyasının tamamı** güncellenmek zorundadır.
+   - Her `git commit` öncesi `.git/hooks/pre-commit` ve her Android derlemesi öncesi `npm run build:android`, **`npm run i18n:check`** (`scripts/check-i18n-parity.js`) betiğini otomatik çalıştırır; eksik anahtar, boş değer veya `{param}` yer tutucu uyuşmazlığı varsa işlem otomatik durdurulur.
+
 ---
 
 ## 🗂️ Hiyerarşik Mimari ve Plan Dokümantasyon Ağacı (`c:\whitedesk\project_plans\`)
