@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Downloaden",
     "image": "Afbeelding",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Ja"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licentie & Abonnement",
       "subtitle": "Actieve autorisatie & plan",
       "loading_status": "Licentiestatus opvragen...",
-      "trial_14_days_default": "Proefperiode van 14 dagen",
+      "trial_14_days_default": "Proefperiode van 7 dagen",
       "status_free_trial": "Gratis proefperiode",
       "status_top_tier": "Topniveau-plan",
       "status_active_plan": "Actief plan",
@@ -842,7 +843,7 @@
       "word_placeholder": "Woord..."
     },
     "genesis_success": {
-      "trial_badge": "Gratis proefperiode van 14 dagen",
+      "trial_badge": "Gratis proefperiode van 7 dagen",
       "trial_body": "Voor de proefperiode zijn lokaal op uw apparaat 1 beheerderstoegangssleutel en 10 gebruikerstoegangssleutels gegenereerd.",
       "bundle_admin_key_item": "• 1 beheerderstoegangssleutel: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 gebruikerstoegangssleutels: Voorbereid en opgeslagen",
@@ -940,8 +941,8 @@
       "protocol_label": "Protocol",
       "protocol_value": "Cloudflare D1 HTTPS • Geen persoonsgegevens • E2EE",
       "license_title": "Licentie & quota",
-      "license_subtitle": "Proefperiode van 14 dagen, plaatsen en plannen",
-      "trial_14_days_pill": "14 dagen proef",
+      "license_subtitle": "Proefperiode van 7 dagen, plaatsen en plannen",
+      "trial_14_days_pill": "7 dagen proef",
       "operator_seat_label": "Beheerdersplaats",
       "customer_quota_label": "Klantenquotum",
       "extra_licenses_header": "Aanvullende licenties",
@@ -1092,7 +1093,7 @@
         "subtitle": "Voorkeuren voor spraakoproepen, live radio en het downloaden van ontvangstbewijzen",
         "voice_label": "Spraakoproepen inschakelen",
         "voice_desc": "Inkomende verzoeken voor spraakoproepen accepteren",
-        "ptt_label": "Live radio (Push-to-Talk) ingeschakeld",
+        "ptt_label": "Push-to-Talk binnen ticket",
         "ptt_desc": "Gebruik snelle push-to-talk-spraakcommunicatie binnen tickets",
         "receipt_label": "Ontvangstbewijs automatisch downloaden",
         "receipt_desc": "Sla het cryptografische integriteitsbewijs voor gesloten tickets op het apparaat op",
@@ -1100,7 +1101,9 @@
         "rd_label": "Extern bureaublad ingeschakeld",
         "rd_desc": "Sta toe dat de supportspecialist met uw goedkeuring een verbinding met een extern bureaublad tot stand brengt",
         "pii_label": "Automatische maskering van gevoelige gegevens op het apparaat",
-        "pii_desc": "Betaalkaarten, nationale ID-nummers, IBAN's en geheime sleutels worden automatisch gemaskeerd voordat ze uw apparaat verlaten (AVG/GDPR-conform)."
+        "pii_desc": "Betaalkaarten, nationale ID-nummers, IBAN's en geheime sleutels worden automatisch gemaskeerd voordat ze uw apparaat verlaten.",
+        "radio_label": "Radio-uitzending",
+        "radio_desc": "Luister naar bedrijfsoproepen en neem deel aan radio-uitzendingen"
       },
       "actions": {
         "save": "Instellingen opslaan",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Nationale ID's en paspoorten",
         "mask_iban": "Bankrekeningnummers (IBAN / SWIFT)",
         "mask_secrets": "Toegangssleutels en geheimen"
+      },
+      "common": {
+        "user_control_title": "Gebruikersbeheer",
+        "user_control_desc": "Sta gebruikers toe deze functie in hun voorkeuren in of uit te schakelen.",
+        "user_initiate_short": "Gebruiker mag starten",
+        "live_license_title": "WhiteDesk Live-licentie vereist",
+        "live_license_confirm_desc": "Voor deze functie is een WhiteDesk Live-licentie vereist. Wilt u het gedeelte Licenties bekijken?",
+        "live_license_operator_desc": "Voor deze functie is een WhiteDesk Live-licentie vereist. Neem contact op met uw organisatiebeheerder."
       }
     },
     "cert_export_dialog_title": "Openbare sleutel van organisatie {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Ongeldige of onbekende profielherstelsleutel.",
     "invalid_qr_code": "Ongeldige WhiteDesk-QR-code. Er is geen ondersteunde autorisatie- of deelnamesleutel gevonden.",
     "invalid_user_hash": "Ongeldige of onbekende gebruikershash.",
-    "operator_hash_trial_expired": "De proefperiode van 14 dagen voor deze Admin-hash is verlopen.",
+    "operator_hash_trial_expired": "De proefperiode van 7 dagen voor deze Admin-hash is verlopen.",
     "operator_join_success": "U bent toegetreden tot het supportteam van '{tenantName}'. Uw Admin-identiteit ({alias}) is geactiveerd.",
     "org_key_not_found": "Organisatiesleutel niet gevonden. Voer een geldige org_pub-sleutel in die door uw beheerder is verstrekt.",
     "profile_passkey_restored": "Uw identiteit {roleLabel} bij '{tenantName}' is succesvol geladen en geactiveerd.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Globale beheerder (WhiteCosmos)",
     "role_user_with_org": "Gebruiker ({orgId})",
     "user_connected_to_desk": "Succesvol verbonden met de zakelijke servicedesk van '{tenantName}'. U kunt direct tickets aanmaken.",
-    "user_hash_expired": "De geldigheidsduur van 14 dagen voor deze gebruikershash is verlopen.",
+    "user_hash_expired": "De geldigheidsduur van 7 dagen voor deze gebruikershash is verlopen.",
     "user_join_request_sent": "Uw verzoek om deel te nemen aan de helpdesk van '{enterpriseName}' is naar de beheerders verzonden. U kunt tickets indienen zodra dit is goedgekeurd."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Deze eenmalige toegangssleutel is al gebruikt en is niet langer geldig.",
     "access_key_quota_exhausted": "Het gebruiksquotum voor deze toegangssleutel is bereikt.",
-    "access_key_trial_expired": "De proefperiode van 14 dagen voor deze toegangssleutel is verlopen.",
+    "access_key_trial_expired": "De proefperiode van 7 dagen voor deze toegangssleutel is verlopen.",
     "admin_verified_success": "U bent toegetreden tot het supportteam van '{tenantName}'. Uw beheerdersidentiteit ({alias}) is nu actief.",
     "feature_10_blind_access": "10 blinde toegangstokens",
     "feature_1_admin_recovery": "1 hersteltoken voor beheerder",
     "feature_sovereign_whitechain": "Soevereine WhiteChain-infrastructuur",
-    "feature_trial_14_days": "Evaluatieperiode van 14 dagen",
+    "feature_trial_14_days": "Evaluatieperiode van 7 dagen",
     "founder_verified_success": "Uw TheWhite Founder (**)-identiteit is succesvol geverifieerd. Volledige oprichtersrechten zijn actief.",
     "global_admin_hash_failed": "Kan verificatiehash voor Globale Beheerder niet genereren.",
     "global_admin_verified_success": "Uw rechten als Globale Beheerder (WhiteCosmos) voor '{tenantName}' zijn nu actief. U wordt doorgestuurd naar de beheerconsole.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Er is een fout opgetreden bij het upgraden van de licentie: {error}",
     "plan_core_package": "CORE-plan",
     "plan_live_package": "LIVE-plan",
-    "plan_trial_14_days": "Proefperiode van 14 dagen",
+    "plan_trial_14_days": "Proefperiode van 7 dagen",
     "provide_valid_access_key": "Geef een geldige toegangssleutel op.",
     "provide_valid_company_name": "Geef een geldige ondernemings- / bedrijfsnaam op.",
     "provide_valid_license_hash": "Voer een geldige licentieverificatiecode in.",
     "tenant_create_error": "Er is een fout opgetreden bij het aanmaken van de zakelijke servicedesk: {error}",
-    "tenant_created_success": "Uw zakelijke servicedesk '{tenantName}' en de proefsleutels voor 14 dagen zijn succesvol aangemaakt.",
+    "tenant_created_success": "Uw zakelijke servicedesk '{tenantName}' en de proefsleutels voor 7 dagen zijn succesvol aangemaakt.",
     "user_verified_success": "U bent als gebruiker verbonden met de zakelijke servicedesk van '{tenantName}'."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Werkruimte:",
     "export_field_created_at": "Aangemaakt op:",
     "export_field_tenant_id": "Ondernemings-ID:",
-    "export_trial_header": "TOEGANGSSLEUTELS VOOR 14 DAGEN GRATIS PROEFPERIODE",
+    "export_trial_header": "TOEGANGSSLEUTELS VOOR 7 DAGEN GRATIS PROEFPERIODE",
     "export_admin_key_section": "[1 BEHEERDERSTOEGANGSSLEUTEL]",
     "export_user_keys_section": "[10 GEBRUIKERSTOEGANGSSLEUTELS]",
     "export_security_notice_title": "BELANGRIJKE BEVEILIGINGSMELDING:",

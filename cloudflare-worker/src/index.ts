@@ -364,9 +364,17 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
       )
     `).run();
 
-    // Auto-clean whitedesk_tenant_licenses and redundant columns on whitedesk_enterprises
+    // Auto-clean decommissioned tables and redundant columns on whitedesk_enterprises
     try { await db.prepare(`DROP VIEW IF EXISTS whitedesk_tenant_licenses`).run(); } catch {}
     try { await db.prepare(`DROP TABLE IF EXISTS whitedesk_tenant_licenses`).run(); } catch {}
+    try { await db.prepare(`DROP TABLE IF EXISTS whitedesk_config`).run(); } catch {}
+    try { await db.prepare(`DROP TABLE IF EXISTS whitedesk_system_config`).run(); } catch {}
+    try { await db.prepare(`DROP TABLE IF EXISTS whitedesk_user_preferences`).run(); } catch {}
+    try { await db.prepare(`DROP TABLE IF EXISTS whitedesk_user_devices`).run(); } catch {}
+    try { await db.prepare(`DROP TABLE IF EXISTS whitedesk_desktop_sessions`).run(); } catch {}
+    try { await db.prepare(`DROP TABLE IF EXISTS tenant_configs`).run(); } catch {}
+    try { await db.prepare(`DROP TABLE IF EXISTS whitedesk_genesis_vault`).run(); } catch {}
+    try { await db.prepare(`DROP TABLE IF EXISTS transient_rtc_signals`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises DROP COLUMN grace_period_days`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises DROP COLUMN warning_intervals`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises DROP COLUMN grace_ends_at`).run(); } catch {}
@@ -821,41 +829,23 @@ export default {
         const action = body?.action;
         const now = Date.now();
 
-        // 4.1 Cihaz Token Kaydı (action: 'register' or /api/register-push) — %100 Blind ID
+        // 4.1 Cihaz Bildirim Kaydı (action: 'register' or /api/register-push) — Sıfır Tablo / FCM Topic Mimarisi
         if (action === 'register' || url.pathname === '/api/register-push') {
           const whiteId = body?.whiteId;
-          const pushToken = body?.pushToken;
-          const platform = body?.platform || 'android';
-
-          if (!whiteId || !pushToken) {
-            return new Response(JSON.stringify({ error: 'whiteId and pushToken required' }), {
+          if (!whiteId) {
+            return new Response(JSON.stringify({ error: 'whiteId required' }), {
               status: 400,
               headers: { 'Content-Type': 'application/json', ...corsHeaders },
             });
           }
 
           const blindId = await computeBlindId(String(whiteId));
-          await env.DB.prepare('DELETE FROM whitedesk_user_devices WHERE push_token = ? AND white_id != ?')
-            .bind(pushToken, blindId)
-            .run();
-
-          await env.DB.prepare(`
-            INSERT INTO whitedesk_user_devices (white_id, blind_id, fcm_token, push_token, platform, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT (white_id) DO UPDATE SET
-              blind_id = EXCLUDED.blind_id,
-              fcm_token = EXCLUDED.fcm_token,
-              push_token = EXCLUDED.push_token,
-              platform = EXCLUDED.platform,
-              updated_at = EXCLUDED.updated_at
-          `).bind(blindId, blindId, pushToken, pushToken, platform, now).run();
-
-          return new Response(JSON.stringify({ success: true, message: 'Blind device token registered', blindId }), {
+          return new Response(JSON.stringify({ success: true, mode: 'fcm_topic', blindId }), {
             headers: { 'Content-Type': 'application/json', ...corsHeaders },
           });
         }
 
-        // 4.2 1-e-1 Sesli Çağrı / Bas-Konuş Push Bildirimi (action: 'send_call' / 'send_call_push')
+        // 4.2 1-e-1 Sesli Çağrı / Bas-Konuş / Uzak Masaüstü Push Bildirimi (FCM Topic: blind_id)
         if (action === 'send_call' || action === 'send_call_push') {
           const { targetWhiteId, ticketId, callerWhiteId, callerAlias, callType = 'audio', type: bodyType, tenantId } = body;
           const cleanTarget = (targetWhiteId || '').toLowerCase().trim();
@@ -863,50 +853,35 @@ export default {
           const callerBlind = await computeBlindId(cleanCaller);
           const targetBlind = await computeBlindId(cleanTarget);
 
-          const { results: callerRows } = await env.DB.prepare(`
-            SELECT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-            WHERE LOWER(white_id) IN (?, ?) OR LOWER(blind_id) IN (?, ?)
-          `).bind(cleanCaller, callerBlind, cleanCaller, callerBlind).all<any>();
-          const callerTokens = new Set((callerRows || []).map((r: any) => r.push_token).filter(Boolean));
+          const targetTopicSet = new Set<string>();
+          if (
+            targetBlind &&
+            targetBlind !== callerBlind &&
+            targetBlind !== 'unassigned' &&
+            targetBlind !== 'default' &&
+            !targetBlind.startsWith('ent_')
+          ) {
+            targetTopicSet.add(`topic:${targetBlind}`);
+          }
 
-          const { results: targetRowsRaw } = await env.DB.prepare(`
-            SELECT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-            WHERE LOWER(white_id) IN (?, ?) OR LOWER(blind_id) IN (?, ?)
-          `).bind(cleanTarget, targetBlind, cleanTarget, targetBlind).all<any>();
-
-          let targetTokens = (targetRowsRaw || []).map((r: any) => r.push_token).filter((t: string) => t && !callerTokens.has(t));
-
-          // Aktif Saha/Operatör Fallback (D1 whitedesk_admins + whitedesk_user_devices)
-          if (targetTokens.length === 0) {
+          // Havuzda / atanmamış hedefte aktif operatörlere yönlendir
+          if (targetTopicSet.size === 0) {
             try {
+              const cleanTenant = (tenantId || '').toLowerCase().trim();
               const { results: onlineAdmins } = await env.DB.prepare(`
-                SELECT COALESCE(d.push_token, d.fcm_token) as push_token, d.white_id, d.blind_id
-                FROM whitedesk_user_devices d
-                JOIN whitedesk_admins a ON (LOWER(d.white_id) = LOWER(a.white_id) OR LOWER(d.blind_id) = LOWER(a.white_id) OR LOWER(d.blind_id) = LOWER(a.blind_id) OR LOWER(d.white_id) = LOWER(a.blind_id))
-                WHERE a.is_active = 1
-                  AND LOWER(d.white_id) NOT IN (?, ?) AND LOWER(COALESCE(d.blind_id, '')) NOT IN (?, ?)
-                ORDER BY d.updated_at DESC
-                LIMIT 2
-              `).bind(cleanCaller, callerBlind, cleanCaller, callerBlind).all<any>();
+                SELECT COALESCE(blind_id, white_id) as bid, enterprise_blind_id
+                FROM whitedesk_admins
+                WHERE is_active = 1
+              `).all<any>();
 
               for (const adm of onlineAdmins || []) {
-                if (adm.push_token && !callerTokens.has(adm.push_token) && !targetTokens.includes(adm.push_token)) {
-                  targetTokens.push(adm.push_token);
+                const admEnt = String(adm.enterprise_blind_id || '').toLowerCase().trim();
+                if (cleanTenant && cleanTenant !== 'default' && admEnt && admEnt !== cleanTenant && admEnt !== 'default') {
+                  continue;
                 }
-              }
-
-              if (targetTokens.length === 0) {
-                const { results: recentDevices } = await env.DB.prepare(`
-                  SELECT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-                  WHERE COALESCE(push_token, fcm_token) IS NOT NULL
-                    AND LOWER(white_id) NOT IN (?, ?) AND LOWER(COALESCE(blind_id, '')) NOT IN (?, ?)
-                  ORDER BY updated_at DESC
-                  LIMIT 2
-                `).bind(cleanCaller, callerBlind, cleanCaller, callerBlind).all<any>();
-                for (const dev of recentDevices || []) {
-                  if (dev.push_token && !callerTokens.has(dev.push_token) && !targetTokens.includes(dev.push_token)) {
-                    targetTokens.push(dev.push_token);
-                  }
+                const admBlind = await computeBlindId(String(adm.bid || ''));
+                if (admBlind && admBlind !== callerBlind) {
+                  targetTopicSet.add(`topic:${admBlind}`);
                 }
               }
             } catch (adminErr) {
@@ -914,8 +889,9 @@ export default {
             }
           }
 
-          if (targetTokens.length === 0) {
-            return new Response(JSON.stringify({ success: true, sentCount: 0, message: 'No registered target token' }), {
+          const targetTopics = Array.from(targetTopicSet);
+          if (targetTopics.length === 0) {
+            return new Response(JSON.stringify({ success: true, sentCount: 0, message: 'No target topic' }), {
               headers: { 'Content-Type': 'application/json', ...corsHeaders },
             });
           }
@@ -937,7 +913,7 @@ export default {
                 ? workerI18n('push_notifications.ptt_body', { alias })
                 : workerI18n('push_notifications.voice_call_body', { alias }));
 
-          const result = await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, targetTokens, {
+          const result = await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, targetTopics, {
             title: pushTitle,
             body: pushBody,
             priority: 'high',
@@ -965,14 +941,8 @@ export default {
           const targetBlind = await computeBlindId(cleanTarget);
           const callerBlind = await computeBlindId((callerWhiteId || '').toLowerCase().trim());
 
-          const { results: targetRows } = await env.DB.prepare(`
-            SELECT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-            WHERE LOWER(white_id) IN (?, ?) OR LOWER(blind_id) IN (?, ?)
-          `).bind(cleanTarget, targetBlind, cleanTarget, targetBlind).all<any>();
-          const targetTokens = (targetRows || []).map((r: any) => r.push_token).filter(Boolean);
-
-          if (targetTokens.length > 0) {
-            await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, targetTokens, {
+          if (targetBlind && targetBlind !== callerBlind && !targetBlind.startsWith('ent_')) {
+            await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, [`topic:${targetBlind}`], {
               priority: 'high',
               ttl: '30s',
               data: {
@@ -989,8 +959,6 @@ export default {
         }
 
         // 4.4 Kurumsal Saha / Birim Grubu Telsiz Yayını (action: 'broadcast_org')
-        // KURAL: whitedesk_user_bindings tablosuna bakılmaz; bilet kartlarındaki blind_id'ler ve aktif yöneticiler esas alınır!
-        // KURAL 3 (SEÇİCİ DAVET ZİLİ): Havuzda zaten bağlı olan cihazlarda (activePeers) davet zili çalmaz; yalnızca bağlı olmayanlarda çalar!
         if (action === 'broadcast_org') {
           const { callerWhiteId, callerAlias, orgName, orgId, ticketId, tenantId, targetMembers } = body;
           const cleanCaller = (callerWhiteId || '').toLowerCase().trim();
@@ -1003,7 +971,6 @@ export default {
           const cleanOrg = isSpecificOrg ? String(orgId).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_') : 'all';
           const pttRoomName = `wd_ptt_t_${canonicalTenant}_org_${cleanOrg}`;
 
-          // Aktif havuzda (activePeers) zaten bağlı olan cihazları tespit et ve davet zilinden muaf tut
           const connectedPeerIds = new Set<string>();
           try {
             const roomRow = await env.DB.prepare('SELECT offer_sdp, updated_at FROM ephemeral_signals WHERE room_name = ?').bind(pttRoomName).first<any>();
@@ -1015,7 +982,6 @@ export default {
                 const pid = String(p?.whiteId || '').toLowerCase().trim();
                 const pts = Number(p?.ts || roomRow.updated_at || 0);
                 if (pid && nowTs - pts < 600_000) {
-                  connectedPeerIds.add(pid);
                   connectedPeerIds.add(await computeBlindId(pid));
                 }
               }
@@ -1023,31 +989,18 @@ export default {
           } catch {}
 
           const excludedIds = new Set<string>([cleanCaller, callerBlind, ...Array.from(connectedPeerIds)].filter(Boolean));
-          let excludedTokens = new Set<string>();
-          if (excludedIds.size > 0) {
-            const exList = Array.from(excludedIds);
-            const exPlaceholders = exList.map(() => '?').join(',');
-            const { results: exRows } = await env.DB.prepare(`
-              SELECT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-              WHERE LOWER(white_id) IN (${exPlaceholders}) OR LOWER(blind_id) IN (${exPlaceholders})
-            `).bind(...exList, ...exList).all<any>();
-            excludedTokens = new Set((exRows || []).map((r: any) => r.push_token).filter(Boolean));
-          }
-
           const targetIdSet = new Set<string>();
 
-          // 1. İstemciden (bilet kartlarındaki blind_id'lerden) gelen hedefleri doğrudan ekle
           if (Array.isArray(targetMembers) && targetMembers.length > 0) {
             for (const m of targetMembers) {
               const rawM = String(m || '').toLowerCase().trim();
               if (rawM) {
-                targetIdSet.add(rawM);
-                targetIdSet.add(await computeBlindId(rawM));
+                const bid = await computeBlindId(rawM);
+                if (bid) targetIdSet.add(bid);
               }
             }
           }
 
-          // 2. Kurumdaki aktif yöneticileri ekle
           const { results: tenantAdminsRaw } = await env.DB.prepare(`
             SELECT white_id, blind_id, org_id FROM whitedesk_admins
             WHERE is_active = 1 AND (LOWER(enterprise_blind_id) = ? OR LOWER(enterprise_blind_id) = ? OR ? = '' OR ? = 'default')
@@ -1059,55 +1012,28 @@ export default {
           }
 
           for (const a of tenantAdmins) {
-            if (a.white_id) {
-              const w = String(a.white_id).toLowerCase().trim();
-              targetIdSet.add(w);
-              targetIdSet.add(await computeBlindId(w));
-            }
-            if (a.blind_id) {
-              targetIdSet.add(String(a.blind_id).toLowerCase().trim());
+            const rawAdminId = String(a.blind_id || a.white_id || '').toLowerCase().trim();
+            if (rawAdminId) {
+              const bid = await computeBlindId(rawAdminId);
+              if (bid) targetIdSet.add(bid);
             }
           }
 
-          // Arayanı ve havuzda zaten bağlı olanları davet zili listesinden çıkar
           for (const exId of excludedIds) {
             targetIdSet.delete(exId);
           }
 
-          const targetIds = Array.from(targetIdSet).filter(Boolean);
-          let tokensToSend: string[] = [];
-
-          if (targetIds.length > 0) {
-            const placeholders = targetIds.map(() => '?').join(',');
-            const { results: devices } = await env.DB.prepare(`
-              SELECT DISTINCT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-              WHERE (LOWER(white_id) IN (${placeholders}) OR LOWER(blind_id) IN (${placeholders}))
-            `).bind(...targetIds, ...targetIds).all<any>();
-
-            tokensToSend = (devices || [])
-              .map((d: any) => d.push_token)
-              .filter((t: string) => t && !excludedTokens.has(t));
-          }
-
-          // Eğer hedef listedeki blind_id'ler henüz eşleşmediyse VE havuzda başka bağlı cihaz yoksa, arayan ve bağlı olanlar hariç kayıtlı aktif cihazlara gönder
+          const topicsToSend = Array.from(targetIdSet)
+            .filter((id) => id && id.startsWith('blind_'))
+            .map((id) => `topic:${id}`);
           const otherConnectedCount = Array.from(connectedPeerIds).filter((id) => id !== cleanCaller && id !== callerBlind).length;
-          if (tokensToSend.length === 0 && otherConnectedCount === 0) {
-            const { results: fallbackDevices } = await env.DB.prepare(`
-              SELECT DISTINCT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-              WHERE COALESCE(push_token, fcm_token) IS NOT NULL
-                AND LOWER(white_id) NOT IN (?, ?) AND LOWER(COALESCE(blind_id, '')) NOT IN (?, ?)
-            `).bind(cleanCaller, callerBlind, cleanCaller, callerBlind).all<any>();
-            tokensToSend = (fallbackDevices || [])
-              .map((d: any) => d.push_token)
-              .filter((t: string) => t && !excludedTokens.has(t));
-          }
 
-          if (tokensToSend.length === 0) {
+          if (topicsToSend.length === 0) {
             return new Response(JSON.stringify({
               success: true,
               sentCount: 0,
               activePeerCount: otherConnectedCount,
-              reason: otherConnectedCount > 0 ? 'All target devices already connected in pool' : 'No registered target devices',
+              reason: otherConnectedCount > 0 ? 'All target devices already connected in pool' : 'No target members',
             }), {
               headers: { 'Content-Type': 'application/json', ...corsHeaders },
             });
@@ -1116,7 +1042,7 @@ export default {
           const groupName = orgName || workerI18n('push_notifications.default_corp_radio');
           const alias = callerAlias || workerI18n('push_notifications.default_field_officer');
 
-          const result = await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, tokensToSend, {
+          const result = await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, topicsToSend, {
             title: workerI18n('push_notifications.org_radio_title', { groupName }),
             body: workerI18n('push_notifications.org_radio_body', { alias }),
             priority: 'high',
@@ -1137,7 +1063,7 @@ export default {
           return new Response(JSON.stringify({
             success: result.success,
             sentCount: result.sentCount,
-            total: tokensToSend.length,
+            total: topicsToSend.length,
             activePeerCount: otherConnectedCount,
           }), {
             headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -1145,7 +1071,6 @@ export default {
         }
 
         // 4.4b Telsiz Yayını Bildirim Susturma (action: 'cancel_broadcast_org')
-        // Arayan yayını kapattığında veya görüşme başladığında açmamış üyelere giden zili susturur
         if (action === 'cancel_broadcast_org') {
           const { callerWhiteId, orgId, ticketId, tenantId, targetMembers } = body;
           const cleanCaller = (callerWhiteId || '').toLowerCase().trim();
@@ -1169,7 +1094,6 @@ export default {
                 const pid = String(p?.whiteId || '').toLowerCase().trim();
                 const pts = Number(p?.ts || roomRow.updated_at || 0);
                 if (pid && nowTs - pts < 600_000) {
-                  connectedPeerIds.add(pid);
                   connectedPeerIds.add(await computeBlindId(pid));
                 }
               }
@@ -1177,24 +1101,14 @@ export default {
           } catch {}
 
           const excludedIds = new Set<string>([cleanCaller, callerBlind, ...Array.from(connectedPeerIds)].filter(Boolean));
-          let excludedTokens = new Set<string>();
-          if (excludedIds.size > 0) {
-            const exList = Array.from(excludedIds);
-            const exPlaceholders = exList.map(() => '?').join(',');
-            const { results: exRows } = await env.DB.prepare(`
-              SELECT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-              WHERE LOWER(white_id) IN (${exPlaceholders}) OR LOWER(blind_id) IN (${exPlaceholders})
-            `).bind(...exList, ...exList).all<any>();
-            excludedTokens = new Set((exRows || []).map((r: any) => r.push_token).filter(Boolean));
-          }
-
           const targetIdSet = new Set<string>();
+
           if (Array.isArray(targetMembers) && targetMembers.length > 0) {
             for (const m of targetMembers) {
               const rawM = String(m || '').toLowerCase().trim();
               if (rawM) {
-                targetIdSet.add(rawM);
-                targetIdSet.add(await computeBlindId(rawM));
+                const bid = await computeBlindId(rawM);
+                if (bid) targetIdSet.add(bid);
               }
             }
           }
@@ -1210,13 +1124,10 @@ export default {
           }
 
           for (const a of tenantAdmins) {
-            if (a.white_id) {
-              const w = String(a.white_id).toLowerCase().trim();
-              targetIdSet.add(w);
-              targetIdSet.add(await computeBlindId(w));
-            }
-            if (a.blind_id) {
-              targetIdSet.add(String(a.blind_id).toLowerCase().trim());
+            const rawAdminId = String(a.blind_id || a.white_id || '').toLowerCase().trim();
+            if (rawAdminId) {
+              const bid = await computeBlindId(rawAdminId);
+              if (bid) targetIdSet.add(bid);
             }
           }
 
@@ -1224,21 +1135,12 @@ export default {
             targetIdSet.delete(exId);
           }
 
-          const targetIds = Array.from(targetIdSet).filter(Boolean);
-          let tokensToCancel: string[] = [];
-          if (targetIds.length > 0) {
-            const placeholders = targetIds.map(() => '?').join(',');
-            const { results: devices } = await env.DB.prepare(`
-              SELECT DISTINCT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-              WHERE (LOWER(white_id) IN (${placeholders}) OR LOWER(blind_id) IN (${placeholders}))
-            `).bind(...targetIds, ...targetIds).all<any>();
-            tokensToCancel = (devices || [])
-              .map((d: any) => d.push_token)
-              .filter((t: string) => t && !excludedTokens.has(t));
-          }
+          const topicsToCancel = Array.from(targetIdSet)
+            .filter((id) => id && id.startsWith('blind_'))
+            .map((id) => `topic:${id}`);
 
-          if (tokensToCancel.length > 0) {
-            await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, tokensToCancel, {
+          if (topicsToCancel.length > 0) {
+            await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, topicsToCancel, {
               priority: 'high',
               ttl: '30s',
               data: {
@@ -1250,12 +1152,12 @@ export default {
             });
           }
 
-          return new Response(JSON.stringify({ success: true, cancelledCount: tokensToCancel.length }), {
+          return new Response(JSON.stringify({ success: true, cancelledCount: topicsToCancel.length }), {
             headers: { 'Content-Type': 'application/json', ...corsHeaders },
           });
         }
 
-        // 4.5 Genel Bildirim Gönderimi Fallback (Yeni Bilet & Bilet Yanıtı Push)
+        // 4.5 Genel Bildirim Gönderimi (Yeni Bilet & Bilet Yanıtı Push — FCM Topic: blind_id)
         const {
           targetWhiteId,
           targetBlindId,
@@ -1270,72 +1172,44 @@ export default {
           ticketId,
           event_type,
         } = body;
-        const targetSet = new Set<string>();
-        if (targetWhiteId) {
-          const t = String(targetWhiteId).toLowerCase().trim();
-          targetSet.add(t);
-          targetSet.add(await computeBlindId(t));
-        }
-        if (targetBlindId) {
-          const b = String(targetBlindId).toLowerCase().trim();
-          targetSet.add(b);
-          targetSet.add(await computeBlindId(b));
-        }
+        const rawTargetSet = new Set<string>();
+        if (targetWhiteId) rawTargetSet.add(String(targetWhiteId).toLowerCase().trim());
+        if (targetBlindId) rawTargetSet.add(String(targetBlindId).toLowerCase().trim());
+
         const cleanSender = senderWhiteId ? String(senderWhiteId).toLowerCase().trim() : '';
         const senderBlind = cleanSender ? await computeBlindId(cleanSender) : '';
 
-        // Gönderenin kendi cihaz tokenlarını hariç tut
-        let senderTokens = new Set<string>();
-        if (cleanSender) {
-          const { results: sRows } = await env.DB.prepare(`
-            SELECT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-            WHERE LOWER(white_id) IN (?, ?) OR LOWER(blind_id) IN (?, ?)
-          `).bind(cleanSender, senderBlind, cleanSender, senderBlind).all<any>();
-          senderTokens = new Set((sRows || []).map((r: any) => r.push_token).filter(Boolean));
-        }
-
-        // Eğer hedef bir kurum havuzuysa (ent_... veya blind_thewhite_root), o kurumdaki aktif yöneticileri de hedefe ekle
-        for (const tid of Array.from(targetSet)) {
-          if (tid.startsWith('ent_') || tid === 'blind_thewhite_root' || tid === 'default') {
+        const finalBlindTargets = new Set<string>();
+        for (const tid of Array.from(rawTargetSet)) {
+          if (!tid) continue;
+          if (tid.startsWith('ent_') || tid === 'blind_thewhite_root' || tid === 'default' || tid === 'unassigned') {
             const { results: entAdmins } = await env.DB.prepare(`
               SELECT white_id, blind_id FROM whitedesk_admins
-              WHERE is_active = 1 AND (LOWER(enterprise_blind_id) = ? OR role = 'founder')
-            `).bind(tid).all<any>();
+              WHERE is_active = 1 AND (LOWER(enterprise_blind_id) = ? OR ? = 'unassigned' OR role = 'founder')
+            `).bind(tid, tid).all<any>();
             for (const adm of entAdmins || []) {
-              if (adm.white_id) targetSet.add(String(adm.white_id).toLowerCase().trim());
-              if (adm.blind_id) targetSet.add(String(adm.blind_id).toLowerCase().trim());
+              const rawAdm = String(adm.blind_id || adm.white_id || '').toLowerCase().trim();
+              if (rawAdm) {
+                const bid = await computeBlindId(rawAdm);
+                if (bid) finalBlindTargets.add(bid);
+              }
             }
+          } else {
+            const bid = await computeBlindId(tid);
+            if (bid) finalBlindTargets.add(bid);
           }
         }
 
-        if (cleanSender) targetSet.delete(cleanSender);
-        if (senderBlind) targetSet.delete(senderBlind);
+        if (senderBlind) finalBlindTargets.delete(senderBlind);
 
-        const targetIds = Array.from(targetSet).filter(Boolean);
-        let tokens: string[] = [];
-        if (targetIds.length > 0) {
-          const placeholders = targetIds.map(() => '?').join(',');
-          const { results: rows } = await env.DB.prepare(`
-            SELECT DISTINCT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-            WHERE LOWER(white_id) IN (${placeholders}) OR LOWER(blind_id) IN (${placeholders})
-          `).bind(...targetIds, ...targetIds).all<any>();
-          tokens = (rows || []).map((r: any) => r.push_token).filter((t: string) => t && !senderTokens.has(t));
-        }
-
-        if (tokens.length === 0 && cleanSender) {
-          const { results: fallbackRows } = await env.DB.prepare(`
-            SELECT DISTINCT COALESCE(push_token, fcm_token) as push_token FROM whitedesk_user_devices
-            WHERE COALESCE(push_token, fcm_token) IS NOT NULL
-              AND LOWER(white_id) NOT IN (?, ?) AND LOWER(COALESCE(blind_id, '')) NOT IN (?, ?)
-            ORDER BY updated_at DESC LIMIT 2
-          `).bind(cleanSender, senderBlind, cleanSender, senderBlind).all<any>();
-          tokens = (fallbackRows || []).map((r: any) => r.push_token).filter((t: string) => t && !senderTokens.has(t));
-        }
+        const topics = Array.from(finalBlindTargets)
+          .filter((id) => id && id.startsWith('blind_'))
+          .map((id) => `topic:${id}`);
 
         const resolvedTitle = title || title_tr || workerI18n('push_notifications.default_support_title');
         const resolvedBody = rawBody || bodyText || body_tr || messageText || message || workerI18n('push_notifications.new_support_message_body');
 
-        const res = await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, tokens, {
+        const res = await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, topics, {
           title: resolvedTitle,
           body: resolvedBody,
           priority: 'high',
@@ -2301,11 +2175,8 @@ export default {
         // 2. Süresi dolan geçici mesaj ve tartışma satırlarını D1'den buharlaştır
         await env.DB.prepare('DELETE FROM transient_messages WHERE expires_at < ?').bind(now).run();
 
-        // 3. 2 dakikadan eski WebRTC ve RTC sinyal satırlarını buharlaştır
+        // 3. 2 dakikadan eski WebRTC sinyal satırlarını buharlaştır
         await env.DB.prepare('DELETE FROM ephemeral_signals WHERE updated_at < ?').bind(now - 120_000).run();
-        try {
-          await env.DB.prepare('DELETE FROM transient_rtc_signals WHERE expires_at < ?').bind(now).run();
-        } catch {}
       } catch {}
     }
   },

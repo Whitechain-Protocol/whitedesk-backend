@@ -12,18 +12,22 @@ import {
   Sliders,
   Phone,
   Mic,
+  Radio,
   Monitor,
   FileCheck2,
   ShieldCheck,
   X,
   CheckCircle2,
 } from 'lucide-react-native';
-import { UserAdvancedPreferences, RemoteDesktopScope } from '../types';
+import { AdvancedFeaturesConfig, UserAdvancedPreferences } from '../types';
+import { resolveUserPreferenceLocks, UserToggleState } from '../../../services/helpdesk/featurePolicyResolver';
 
 interface UserPreferencesModalProps {
   visible: boolean;
   onClose: () => void;
   preferences: UserAdvancedPreferences;
+  advancedConfig?: AdvancedFeaturesConfig;
+  hasLiveLicense?: boolean;
   onSave: (newPrefs: UserAdvancedPreferences) => Promise<void>;
   language: string;
   getLabel: (key: string, tr?: string, en?: string) => string;
@@ -33,6 +37,8 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
   visible,
   onClose,
   preferences: initialPrefs,
+  advancedConfig,
+  hasLiveLicense = true,
   onSave,
   getLabel,
 }) => {
@@ -44,8 +50,11 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
     setPrefs(initialPrefs);
   }, [initialPrefs, visible]);
 
-  const handleToggle = (key: keyof UserAdvancedPreferences, val: boolean) => {
-    setPrefs(prev => ({ ...prev, [key]: val }));
+  const locks = resolveUserPreferenceLocks(advancedConfig, prefs, hasLiveLicense);
+
+  const handleToggle = (key: keyof UserAdvancedPreferences, val: boolean, lockState: UserToggleState) => {
+    if (lockState.locked) return;
+    setPrefs((prev) => ({ ...prev, [key]: val }));
   };
 
   const handleSave = async () => {
@@ -56,8 +65,27 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
     setTimeout(() => {
       setSavedToast(false);
       onClose();
-    }, 1200);
+    }, 1000);
   };
+
+  const renderSwitch = (
+    key: keyof UserAdvancedPreferences,
+    lockState: UserToggleState,
+    activeTrack = '#93C5FD',
+    activeThumb = '#3B82F6'
+  ) => (
+    <Switch
+      value={lockState.value}
+      disabled={lockState.locked}
+      onValueChange={(v) => handleToggle(key, v, lockState)}
+      trackColor={
+        lockState.locked
+          ? { false: '#E2E8F0', true: '#CBD5E1' }
+          : { false: '#CBD5E1', true: activeTrack }
+      }
+      thumbColor={lockState.locked ? '#94A3B8' : lockState.value ? activeThumb : '#FFFFFF'}
+    />
+  );
 
   return (
     <Modal
@@ -100,10 +128,10 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
             </View>
           )}
 
-          {/* Option 1: Sesli Arama */}
-          <View style={styles.itemRow}>
+          {/* 1. Sesli Görüşme */}
+          <View style={[styles.itemRow, locks.voiceCall.locked && styles.itemRowLocked]}>
             <View style={styles.itemIcon}>
-              <Phone size={16} color="#3B82F6" strokeWidth={2.2} />
+              <Phone size={16} color={locks.voiceCall.locked ? '#94A3B8' : '#3B82F6'} strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.itemTitle}>
@@ -113,18 +141,13 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
                 {getLabel('settings.advanced_features.user_preferences.voice_desc')}
               </Text>
             </View>
-            <Switch
-              value={prefs.voiceCallEnabled}
-              onValueChange={v => handleToggle('voiceCallEnabled', v)}
-              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-              thumbColor={prefs.voiceCallEnabled ? '#3B82F6' : '#FFFFFF'}
-            />
+            {renderSwitch('voiceCallEnabled', locks.voiceCall)}
           </View>
 
-          {/* Option 2: Canlı Telsiz (PTT) */}
-          <View style={styles.itemRow}>
+          {/* 2. Bilet İçi Bas-Konuş */}
+          <View style={[styles.itemRow, locks.ticketPtt.locked && styles.itemRowLocked]}>
             <View style={styles.itemIcon}>
-              <Mic size={16} color="#3B82F6" strokeWidth={2.2} />
+              <Mic size={16} color={locks.ticketPtt.locked ? '#94A3B8' : '#3B82F6'} strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.itemTitle}>
@@ -134,18 +157,29 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
                 {getLabel('settings.advanced_features.user_preferences.ptt_desc')}
               </Text>
             </View>
-            <Switch
-              value={prefs.pushToTalkEnabled}
-              onValueChange={v => handleToggle('pushToTalkEnabled', v)}
-              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-              thumbColor={prefs.pushToTalkEnabled ? '#3B82F6' : '#FFFFFF'}
-            />
+            {renderSwitch('pushToTalkEnabled', locks.ticketPtt)}
           </View>
 
-          {/* Option 2.5: Uzak Masaüstü */}
-          <View style={styles.itemRow}>
+          {/* 3. Telsiz Yayını */}
+          <View style={[styles.itemRow, locks.radioBroadcast.locked && styles.itemRowLocked]}>
+            <View style={[styles.itemIcon, { backgroundColor: locks.radioBroadcast.locked ? '#F1F5F9' : '#F0FDF4' }]}>
+              <Radio size={16} color={locks.radioBroadcast.locked ? '#94A3B8' : '#16A34A'} strokeWidth={2.2} />
+            </View>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.itemTitle}>
+                {getLabel('settings.advanced_features.user_preferences.radio_label')}
+              </Text>
+              <Text style={styles.itemDesc}>
+                {getLabel('settings.advanced_features.user_preferences.radio_desc')}
+              </Text>
+            </View>
+            {renderSwitch('radioBroadcastEnabled', locks.radioBroadcast, '#86EFAC', '#16A34A')}
+          </View>
+
+          {/* 4. Uzak Masaüstü */}
+          <View style={[styles.itemRow, locks.remoteDesktop.locked && styles.itemRowLocked]}>
             <View style={styles.itemIcon}>
-              <Monitor size={16} color="#3B82F6" strokeWidth={2.2} />
+              <Monitor size={16} color={locks.remoteDesktop.locked ? '#94A3B8' : '#3B82F6'} strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.itemTitle}>
@@ -155,18 +189,13 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
                 {getLabel('settings.advanced_features.user_preferences.rd_desc')}
               </Text>
             </View>
-            <Switch
-              value={prefs.remoteDesktopEnabled !== false}
-              onValueChange={v => handleToggle('remoteDesktopEnabled', v)}
-              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-              thumbColor={prefs.remoteDesktopEnabled !== false ? '#3B82F6' : '#FFFFFF'}
-            />
+            {renderSwitch('remoteDesktopEnabled', locks.remoteDesktop)}
           </View>
 
-          {/* Option 3: Makbuz Otomatik İndir */}
-          <View style={styles.itemRow}>
+          {/* 5. Makbuzu Otomatik İndir */}
+          <View style={[styles.itemRow, locks.autoDownloadReceipt.locked && styles.itemRowLocked]}>
             <View style={styles.itemIcon}>
-              <FileCheck2 size={16} color="#3B82F6" strokeWidth={2.2} />
+              <FileCheck2 size={16} color={locks.autoDownloadReceipt.locked ? '#94A3B8' : '#3B82F6'} strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.itemTitle}>
@@ -176,18 +205,13 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
                 {getLabel('settings.advanced_features.user_preferences.receipt_desc')}
               </Text>
             </View>
-            <Switch
-              value={prefs.autoDownloadReceipt}
-              onValueChange={v => handleToggle('autoDownloadReceipt', v)}
-              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-              thumbColor={prefs.autoDownloadReceipt ? '#3B82F6' : '#FFFFFF'}
-            />
+            {renderSwitch('autoDownloadReceipt', locks.autoDownloadReceipt)}
           </View>
 
-          {/* Option 4: Cihazda Otomatik Hassas Veri Maskeleme (KVKK/GDPR) */}
-          <View style={[styles.itemRow, { borderBottomWidth: 0 }]}>
+          {/* 6. Hassas Veri Maskeleme */}
+          <View style={[styles.itemRow, { borderBottomWidth: 0 }, locks.piiRedaction.locked && styles.itemRowLocked]}>
             <View style={styles.itemIcon}>
-              <ShieldCheck size={16} color="#3B82F6" strokeWidth={2.2} />
+              <ShieldCheck size={16} color={locks.piiRedaction.locked ? '#94A3B8' : '#3B82F6'} strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.itemTitle}>
@@ -197,12 +221,7 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({
                 {getLabel('settings.advanced_features.user_preferences.pii_desc')}
               </Text>
             </View>
-            <Switch
-              value={prefs.piiRedactionEnabled !== false}
-              onValueChange={v => handleToggle('piiRedactionEnabled', v)}
-              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-              thumbColor={prefs.piiRedactionEnabled !== false ? '#3B82F6' : '#FFFFFF'}
-            />
+            {renderSwitch('piiRedactionEnabled', locks.piiRedaction)}
           </View>
 
           {/* Buttons */}
@@ -261,7 +280,7 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   iconBox: {
     width: 36,
@@ -299,9 +318,12 @@ const styles = StyleSheet.create({
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
+  },
+  itemRowLocked: {
+    opacity: 0.52,
   },
   itemIcon: {
     width: 32,
@@ -321,55 +343,10 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 1,
   },
-  scopeContainer: {
-    marginTop: 10,
-    marginLeft: 42,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    padding: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  scopeHeaderLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#475569',
-    marginBottom: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-  },
-  scopePillsRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  scopePill: {
-    flex: 1,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scopePillActive: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#2563EB',
-  },
-  scopePillText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  scopePillTextActive: {
-    color: '#2563EB',
-    fontWeight: '700',
-  },
   actionRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 16,
+    marginTop: 14,
   },
   cancelBtn: {
     flex: 1,

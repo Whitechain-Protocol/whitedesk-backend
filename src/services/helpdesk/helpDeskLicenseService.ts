@@ -1,3 +1,4 @@
+import { DeviceEventEmitter } from 'react-native';
 import { SafeSecureStore } from '../storageService';
 import { keystoreConfigVault } from '../keystoreConfigVault';
 import { CryptoVaultService } from '../crypto-vault.service';
@@ -5,6 +6,7 @@ import { WhiteDeskCrypto } from '../../whitedesk-sdk';
 import { i18nService } from '../i18nService';
 import { executeSql, escapeSqlString, generateCosmoAlias, invalidateHelpDeskRoleCache } from './db';
 import { STORAGE_KEYS, TenantEntry, TenantLicenseData } from './types';
+import { mergeAdvancedFeaturesConfig } from './featurePolicyResolver';
 import {
   AdvancedFeaturesConfig,
   DEFAULT_ADVANCED_FEATURES_CONFIG,
@@ -104,7 +106,7 @@ export function computeDynamicLicenseState(lic: TenantLicenseData): TenantLicens
   const graceEndsAt = lic.graceEndsAt
     || (baseEndAt ? baseEndAt + gracePeriodDays * 24 * 60 * 60 * 1000 : undefined);
 
-  let trialDaysRemaining = lic.trialDaysRemaining ?? 14;
+  let trialDaysRemaining = lic.trialDaysRemaining ?? 7;
   const trialRefEnd = lic.trialEndAt || (isTrialPlan ? lic.subscriptionEndAt : undefined);
   if (trialRefEnd) {
     if (trialRefEnd > now) {
@@ -245,7 +247,7 @@ export const helpDeskLicenseService = {
       const globalAdminHash = 'ga_cosmos_' + randHex(16);
       const adminHash = 'adm_oper_' + randHex(16);
       const userHash = 'usr_div_' + randHex(16);
-      const trialExpiresAt = now + 14 * 24 * 60 * 60 * 1000;
+      const trialExpiresAt = now + 7 * 24 * 60 * 60 * 1000;
       const trialGraceDays = 3;
       const trialWarningIntervals = 12;
       const trialGraceEndsAt = trialExpiresAt + trialGraceDays * 24 * 60 * 60 * 1000;
@@ -295,7 +297,7 @@ export const helpDeskLicenseService = {
           i18nService.t('license_service.feature_10_blind_access'),
           i18nService.t('license_service.feature_sovereign_whitechain'),
         ],
-        trialDaysRemaining: 14,
+        trialDaysRemaining: 7,
         trialStartAt: now,
         trialEndAt: trialExpiresAt,
         subscriptionStartAt: now,
@@ -440,57 +442,116 @@ export const helpDeskLicenseService = {
   },
 
   /**
-   * Retrieves enterprise Advanced Features configuration (from Neon Postgres whitedesk_enterprises)
+   * Retrieves enterprise Advanced Features configuration (from Cloudflare D1 whitedesk_enterprises with local fallback)
    */
-  async getAdvancedFeaturesConfig(enterpriseBlindId?: string): Promise<AdvancedFeaturesConfig> {
-    const tenantId = enterpriseBlindId || (await this.getActiveEnterpriseBlindId()) || 'default';
+  async getAdvancedFeaturesConfig(
+    enterpriseBlindId?: string,
+    forceRemote: boolean = true
+  ): Promise<AdvancedFeaturesConfig> {
+    const rawTenantId = enterpriseBlindId || (await this.getActiveEnterpriseBlindId()) || 'default';
+    const cleanTenantId = await this.resolveEnterpriseBlindIdForLicense(rawTenantId);
+    const cacheKey = `advanced_config_${cleanTenantId}`;
+
     try {
-      // 1. Try local cache first for zero-latency UI
-      const cached = await SafeSecureStore.getItemAsync(`advanced_config_${tenantId}`);
-      if (cached) {
-        return { ...DEFAULT_ADVANCED_FEATURES_CONFIG, ...JSON.parse(cached) };
+      if (!forceRemote) {
+        const cached =
+          (await SafeSecureStore.getItemAsync(cacheKey)) ||
+          (await SafeSecureStore.getItemAsync(`advanced_config_${rawTenantId}`));
+        if (cached) {
+          return mergeAdvancedFeaturesConfig(JSON.parse(cached));
+        }
       }
-      // 2. Fetch from Neon Postgres whitedesk_enterprises
-      if (tenantId && tenantId !== 'default') {
+
+      if (cleanTenantId && cleanTenantId !== 'default') {
         const rows = await executeSql(`
-          SELECT advanced_features_config 
-          FROM whitedesk_enterprises 
-          WHERE enterprise_blind_id = ${escapeSqlString(tenantId)} 
+          SELECT advanced_features_config
+          FROM whitedesk_enterprises
+          WHERE enterprise_blind_id = ${escapeSqlString(cleanTenantId)}
           LIMIT 1;
         `);
         if (rows && rows.length > 0 && rows[0].advanced_features_config) {
-          const remoteConfig = typeof rows[0].advanced_features_config === 'string'
-            ? JSON.parse(rows[0].advanced_features_config)
-            : rows[0].advanced_features_config;
-          const merged = { ...DEFAULT_ADVANCED_FEATURES_CONFIG, ...remoteConfig };
-          await SafeSecureStore.setItemAsync(`advanced_config_${tenantId}`, JSON.stringify(merged));
-          return merged;
+          const remoteConfig =
+            typeof rows[0].advanced_features_config === 'string'
+              ? JSON.parse(rows[0].advanced_features_config)
+              : rows[0].advanced_features_config;
+          if (remoteConfig && typeof remoteConfig === 'object' && Object.keys(remoteConfig).length > 0) {
+            const merged = mergeAdvancedFeaturesConfig(remoteConfig);
+            const serialized = JSON.stringify(merged);
+            await SafeSecureStore.setItemAsync(cacheKey, serialized);
+            if (rawTenantId && rawTenantId !== cleanTenantId) {
+              await SafeSecureStore.setItemAsync(`advanced_config_${rawTenantId}`, serialized);
+            }
+            return merged;
+          }
         }
+      }
+
+      const fallbackCached =
+        (await SafeSecureStore.getItemAsync(cacheKey)) ||
+        (await SafeSecureStore.getItemAsync(`advanced_config_${rawTenantId}`)) ||
+        (await SafeSecureStore.getItemAsync('advanced_config_default'));
+      if (fallbackCached) {
+        return mergeAdvancedFeaturesConfig(JSON.parse(fallbackCached));
       }
     } catch (e) {
       console.warn('[HelpDeskLicenseService] getAdvancedFeaturesConfig error:', e);
+      try {
+        const offlineCached =
+          (await SafeSecureStore.getItemAsync(cacheKey)) ||
+          (await SafeSecureStore.getItemAsync(`advanced_config_${rawTenantId}`));
+        if (offlineCached) {
+          return mergeAdvancedFeaturesConfig(JSON.parse(offlineCached));
+        }
+      } catch {}
     }
-    return DEFAULT_ADVANCED_FEATURES_CONFIG;
+    return mergeAdvancedFeaturesConfig(DEFAULT_ADVANCED_FEATURES_CONFIG);
   },
 
   /**
-   * Updates enterprise Advanced Features configuration (in Neon Postgres whitedesk_enterprises)
+   * Updates enterprise Advanced Features configuration in Cloudflare D1 whitedesk_enterprises
    */
   async updateAdvancedFeaturesConfig(
     enterpriseBlindId: string,
     config: AdvancedFeaturesConfig
   ): Promise<boolean> {
     try {
-      const configJson = JSON.stringify(config);
-      // 1. Write to Neon Postgres whitedesk_enterprises
-      await executeSql(`
-        UPDATE whitedesk_enterprises 
-        SET advanced_features_config = ${escapeSqlString(configJson)}::jsonb
-        WHERE enterprise_blind_id = ${escapeSqlString(enterpriseBlindId)};
-      `);
-      // 2. Cache in local SafeSecureStore
-      await SafeSecureStore.setItemAsync(`advanced_config_${enterpriseBlindId}`, configJson);
-      await SafeSecureStore.setItemAsync(`advanced_config_default`, configJson);
+      const cleanTenantId = await this.resolveEnterpriseBlindIdForLicense(enterpriseBlindId);
+      const normalized = mergeAdvancedFeaturesConfig(config);
+      const configJson = JSON.stringify(normalized);
+      const now = Date.now();
+      const defaultEntName =
+        cleanTenantId === 'blind_11fcac28453c3eaa3a06a5db6caf4ca1'
+          ? 'TheWhite Enterprises'
+          : 'Whitechain';
+      const isFounderTenant = cleanTenantId === 'blind_11fcac28453c3eaa3a06a5db6caf4ca1' ? 1 : 0;
+
+      if (cleanTenantId && cleanTenantId !== 'default') {
+        await executeSql(`
+          INSERT INTO whitedesk_enterprises (
+            enterprise_blind_id, name, org_pub, is_founder_tenant,
+            advanced_features_config, created_at
+          ) VALUES (
+            ${escapeSqlString(cleanTenantId)},
+            ${escapeSqlString(defaultEntName)},
+            '',
+            ${isFounderTenant},
+            ${escapeSqlString(configJson)}::jsonb,
+            ${now}
+          )
+          ON CONFLICT (enterprise_blind_id) DO UPDATE SET
+            advanced_features_config = EXCLUDED.advanced_features_config;
+        `);
+      }
+
+      await SafeSecureStore.setItemAsync(`advanced_config_${cleanTenantId}`, configJson);
+      if (enterpriseBlindId && enterpriseBlindId !== cleanTenantId) {
+        await SafeSecureStore.setItemAsync(`advanced_config_${enterpriseBlindId}`, configJson);
+      }
+      await SafeSecureStore.setItemAsync('advanced_config_default', configJson);
+      DeviceEventEmitter.emit('onAdvancedConfigUpdated', {
+        enterpriseBlindId: cleanTenantId,
+        config: normalized,
+      });
       return true;
     } catch (e) {
       console.warn('[HelpDeskLicenseService] updateAdvancedFeaturesConfig error:', e);
@@ -499,25 +560,31 @@ export const helpDeskLicenseService = {
   },
 
   /**
-   * Retrieves user's personal Advanced Features preferences
+   * Retrieves user's personal Advanced Features preferences (100% device-local Zero-Knowledge storage)
    */
-  async getUserAdvancedPreferences(whiteId?: string): Promise<UserAdvancedPreferences> {
+  async getUserAdvancedPreferences(
+    whiteId?: string,
+    _forceRemote: boolean = false
+  ): Promise<UserAdvancedPreferences> {
     try {
-      const rawId = whiteId || (await SafeSecureStore.getItemAsync(STORAGE_KEYS.OWN_WHITE_ID)) || 'default';
-      const currentBlindId = rawId !== 'default' ? WhiteDeskCrypto.generateBlindId(rawId) : 'default';
-      const raw = (await SafeSecureStore.getItemAsync(`user_advanced_prefs_${currentBlindId}`))
-               || (await SafeSecureStore.getItemAsync(`user_advanced_prefs_${rawId}`));
-      if (raw) {
-        return { ...DEFAULT_USER_ADVANCED_PREFERENCES, ...JSON.parse(raw) };
+      const ownStored = await SafeSecureStore.getItemAsync(STORAGE_KEYS.OWN_WHITE_ID);
+      const rawId = (whiteId || ownStored || 'default').trim();
+      const targetBlindId = rawId !== 'default' ? WhiteDeskCrypto.generateBlindId(rawId) : 'default';
+
+      const localRaw =
+        (await SafeSecureStore.getItemAsync(`user_advanced_prefs_${targetBlindId}`)) ||
+        (await SafeSecureStore.getItemAsync(`user_advanced_prefs_${rawId}`));
+      if (localRaw) {
+        return { ...DEFAULT_USER_ADVANCED_PREFERENCES, ...JSON.parse(localRaw) };
       }
     } catch (e) {
       console.warn('[HelpDeskLicenseService] getUserAdvancedPreferences error:', e);
     }
-    return DEFAULT_USER_ADVANCED_PREFERENCES;
+    return { ...DEFAULT_USER_ADVANCED_PREFERENCES };
   },
 
   /**
-   * Updates user's personal Advanced Features preferences
+   * Updates user's personal Advanced Features preferences strictly on the local device
    */
   async updateUserAdvancedPreferences(
     whiteId: string,
@@ -525,14 +592,16 @@ export const helpDeskLicenseService = {
   ): Promise<boolean> {
     try {
       const targetId = whiteId && whiteId !== 'default' ? WhiteDeskCrypto.generateBlindId(whiteId) : 'default';
-      const prefsJson = JSON.stringify(prefs);
+      const normalized: UserAdvancedPreferences = {
+        ...DEFAULT_USER_ADVANCED_PREFERENCES,
+        ...prefs,
+      };
+      const prefsJson = JSON.stringify(normalized);
       await SafeSecureStore.setItemAsync(`user_advanced_prefs_${targetId}`, prefsJson);
-      await executeSql(`
-        INSERT INTO whitedesk_user_preferences (white_id, prefs, updated_at)
-        VALUES (${escapeSqlString(targetId)}, ${escapeSqlString(prefsJson)}::jsonb, NOW())
-        ON CONFLICT (white_id) DO UPDATE 
-        SET prefs = EXCLUDED.prefs, updated_at = NOW();
-      `);
+      DeviceEventEmitter.emit('onUserPrefsUpdated', {
+        blindId: targetId,
+        prefs: normalized,
+      });
       return true;
     } catch (e) {
       console.warn('[HelpDeskLicenseService] updateUserAdvancedPreferences error:', e);
@@ -661,7 +730,7 @@ export const helpDeskLicenseService = {
         return res;
       };
       const hash = 'adm_oper_' + randHex(16);
-      const trialExpiresAt = now + 14 * 24 * 60 * 60 * 1000;
+      const trialExpiresAt = now + 7 * 24 * 60 * 60 * 1000;
       await executeSql(`
         INSERT INTO whitedesk_recovery_hashes (hash, type, tenant_blind_id, org_id, app_id, max_uses, uses_count, used, expires_at, created_at)
         VALUES (${escapeSqlString(hash)}, 'admin', ${escapeSqlString(enterpriseBlindId)}, ${escapeSqlString(orgId || 'default')}, ${escapeSqlString(appId || 'inwhite')}, ${maxUses}, 0, FALSE, ${trialExpiresAt}, ${now});
@@ -685,7 +754,7 @@ export const helpDeskLicenseService = {
         return res;
       };
       const hash = 'usr_div_' + randHex(16);
-      const trialExpiresAt = now + 14 * 24 * 60 * 60 * 1000;
+      const trialExpiresAt = now + 7 * 24 * 60 * 60 * 1000;
       await executeSql(`
         INSERT INTO whitedesk_recovery_hashes (hash, type, tenant_blind_id, org_id, app_id, max_uses, uses_count, used, expires_at, created_at)
         VALUES (${escapeSqlString(hash)}, 'user', ${escapeSqlString(enterpriseBlindId)}, ${escapeSqlString(orgId || 'default')}, ${escapeSqlString(appId || 'inwhite')}, ${maxUses}, 0, FALSE, ${trialExpiresAt}, ${now});
@@ -749,7 +818,7 @@ export const helpDeskLicenseService = {
   }): Promise<void> {
     try {
       const now = Date.now();
-      const expiresAt = now + (14 * 24 * 60 * 60 * 1000);
+      const expiresAt = now + (7 * 24 * 60 * 60 * 1000);
       const inserts: string[] = [];
 
       const adminVault = CryptoVaultService.deriveVaultFromAccessKey(params.adminRecoveryKey);
@@ -1245,10 +1314,10 @@ export const helpDeskLicenseService = {
       `;
       let rows = await executeSql(q);
 
-      // If enterprise has no subscription dates set yet, auto-initialize 14-day trial
+      // If enterprise has no subscription dates set yet, auto-initialize 7-day trial
       if (rows && rows.length > 0 && !rows[0].subscription_end_at && (rows[0].resolved_plan_id === 'trial' || !rows[0].resolved_plan_id)) {
         const now = Date.now();
-        const trialEnd = now + 14 * 24 * 60 * 60 * 1000;
+        const trialEnd = now + 7 * 24 * 60 * 60 * 1000;
         await executeSql(`
           UPDATE whitedesk_enterprises SET
             plan_id = 'trial',
@@ -1375,7 +1444,7 @@ export const helpDeskLicenseService = {
         i18nService.t('license_service.feature_10_blind_access'),
         i18nService.t('license_service.feature_sovereign_whitechain'),
       ],
-      trialDaysRemaining: 14,
+      trialDaysRemaining: 7,
       gracePeriodDays: 3,
       warningIntervals: 12,
       hasRemoteDesktop: true,
@@ -1620,10 +1689,44 @@ export const helpDeskLicenseService = {
         await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.LAST_GRACE_WARN_TS);
       } catch {}
 
+      // When upgrading to LIVE, automatically activate all voice, PTT, radio, and remote desktop toggles (including user permissions)
+      if (isLive) {
+        try {
+          const existingCfg = await this.getAdvancedFeaturesConfig(cleanId, true);
+          const unlockedLiveCfg: AdvancedFeaturesConfig = {
+            ...existingCfg,
+            voiceCall: {
+              ...existingCfg.voiceCall,
+              enabled: true,
+              policy: 'mutual_consent',
+              allowUserInitiate: true,
+              allowUserToggle: true,
+            },
+            pushToTalk: {
+              ...existingCfg.pushToTalk,
+              enabled: true,
+              radioEnabled: true,
+              allowUserPtt: true,
+              allowUserPttToggle: true,
+              allowGroupBroadcast: true,
+              allowUserRadioToggle: true,
+            },
+            remoteDesktop: {
+              ...(existingCfg.remoteDesktop || {}),
+              enabled: true,
+              allowFullScreen: true,
+              allowUserToggle: true,
+            },
+          };
+          await this.updateAdvancedFeaturesConfig(cleanId, unlockedLiveCfg);
+        } catch {}
+      }
+
       const remoteUpdated = await this.fetchAndCacheTenantLicenseFromD1(cleanId);
       const finalLicense = (remoteUpdated && remoteUpdated.planId === targetPlanId)
         ? remoteUpdated
         : optimisticLicense;
+      DeviceEventEmitter.emit('onTenantLicenseUpdated', finalLicense);
 
       return {
         success: true,

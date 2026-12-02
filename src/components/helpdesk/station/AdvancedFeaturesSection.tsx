@@ -32,6 +32,8 @@ interface AdvancedFeaturesSectionProps {
   language: string;
   getLabel?: (key: string, tr?: string, en?: string) => string;
   availableOrgs?: Array<{ org_id: string; name: string }>;
+  hasLiveLicense?: boolean;
+  onRequireLiveLicense?: () => void;
 }
 
 export const AdvancedFeaturesSection: React.FC<AdvancedFeaturesSectionProps> = ({
@@ -40,6 +42,8 @@ export const AdvancedFeaturesSection: React.FC<AdvancedFeaturesSectionProps> = (
   saving,
   language = 'tr',
   availableOrgs = [],
+  hasLiveLicense = true,
+  onRequireLiveLicense,
 }) => {
   const { t } = useTranslation();
   const [config, setConfig] = useState<AdvancedFeaturesConfig>(initialConfig);
@@ -94,6 +98,8 @@ export const AdvancedFeaturesSection: React.FC<AdvancedFeaturesSectionProps> = (
         config={config}
         onChange={setConfig}
         language={language}
+        hasLiveLicense={hasLiveLicense}
+        onRequireLiveLicense={onRequireLiveLicense}
       />
 
       {/* 1.2 BİLET İÇİ BAS-KONUŞ (PTT) */}
@@ -101,6 +107,8 @@ export const AdvancedFeaturesSection: React.FC<AdvancedFeaturesSectionProps> = (
         config={config}
         onChange={setConfig}
         language={language}
+        hasLiveLicense={hasLiveLicense}
+        onRequireLiveLicense={onRequireLiveLicense}
       />
 
       {/* 1.3 KURUMSAL TELSİZ YAYINI & SAHA KANALLARI */}
@@ -109,6 +117,8 @@ export const AdvancedFeaturesSection: React.FC<AdvancedFeaturesSectionProps> = (
         onChange={setConfig}
         orgList={orgList}
         language={language}
+        hasLiveLicense={hasLiveLicense}
+        onRequireLiveLicense={onRequireLiveLicense}
       />
 
       {/* 1.4 BİLET İÇİ UZAK MASAÜSTÜ VE LAZER İŞARETÇİ */}
@@ -116,6 +126,8 @@ export const AdvancedFeaturesSection: React.FC<AdvancedFeaturesSectionProps> = (
         config={config}
         onChange={setConfig}
         language={language}
+        hasLiveLicense={hasLiveLicense}
+        onRequireLiveLicense={onRequireLiveLicense}
       />
 
       {/* ───────────────────────────────────────────────────────────── */}

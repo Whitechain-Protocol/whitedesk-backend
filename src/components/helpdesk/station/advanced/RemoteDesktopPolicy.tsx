@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, Text, Switch } from 'react-native';
+import { StyleSheet, View, Text, Switch, TouchableOpacity } from 'react-native';
 import { Monitor } from 'lucide-react-native';
 import { AdvancedFeaturesConfig } from '../../types';
 import { useTranslation } from '../../../../services/i18nService';
@@ -8,17 +8,26 @@ interface RemoteDesktopPolicyProps {
   config: AdvancedFeaturesConfig;
   onChange: (updater: (prev: AdvancedFeaturesConfig) => AdvancedFeaturesConfig) => void;
   language?: string;
+  hasLiveLicense?: boolean;
+  onRequireLiveLicense?: () => void;
 }
 
 export const RemoteDesktopPolicy: React.FC<RemoteDesktopPolicyProps> = ({
   config,
   onChange,
+  hasLiveLicense = true,
+  onRequireLiveLicense,
 }) => {
   const { t } = useTranslation();
-  const rdEnabled = config.remoteDesktop?.enabled !== false;
+  const rdEnabled = hasLiveLicense && (config.remoteDesktop?.enabled !== false);
+  const allowUserControl = config.remoteDesktop?.allowUserToggle ?? true;
 
   const handleToggleRd = (val: boolean) => {
-    onChange(prev => ({
+    if (!hasLiveLicense) {
+      onRequireLiveLicense?.();
+      return;
+    }
+    onChange((prev) => ({
       ...prev,
       remoteDesktop: {
         ...(prev.remoteDesktop || {}),
@@ -28,11 +37,27 @@ export const RemoteDesktopPolicy: React.FC<RemoteDesktopPolicyProps> = ({
     }));
   };
 
+  const handleToggleUserControl = (val: boolean) => {
+    onChange((prev) => ({
+      ...prev,
+      remoteDesktop: {
+        ...(prev.remoteDesktop || { enabled: true }),
+        allowUserToggle: val,
+        allowFullScreen: true,
+      },
+    }));
+  };
+
   return (
-    <View style={styles.cardItem}>
-      <View style={styles.cardHeaderRow}>
+    <View style={[styles.cardItem, !hasLiveLicense && styles.cardPassive]}>
+      <TouchableOpacity
+        style={styles.cardHeaderRow}
+        activeOpacity={hasLiveLicense ? 1 : 0.75}
+        disabled={hasLiveLicense}
+        onPress={() => onRequireLiveLicense?.()}
+      >
         <View style={styles.iconBox}>
-          <Monitor size={18} color="#3B82F6" strokeWidth={2.2} />
+          <Monitor size={18} color={hasLiveLicense ? '#3B82F6' : '#94A3B8'} strokeWidth={2.2} />
         </View>
         <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={styles.cardTitle}>
@@ -42,13 +67,38 @@ export const RemoteDesktopPolicy: React.FC<RemoteDesktopPolicyProps> = ({
             {t('settings.advanced_features.remote_desktop.description')}
           </Text>
         </View>
-        <Switch
-          value={rdEnabled}
-          onValueChange={handleToggleRd}
-          trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-          thumbColor={rdEnabled ? '#3B82F6' : '#FFFFFF'}
-        />
-      </View>
+        <View pointerEvents={hasLiveLicense ? 'auto' : 'none'}>
+          <Switch
+            value={rdEnabled}
+            onValueChange={handleToggleRd}
+            trackColor={
+              hasLiveLicense
+                ? { false: '#CBD5E1', true: '#93C5FD' }
+                : { false: '#E2E8F0', true: '#CBD5E1' }
+            }
+            thumbColor={!hasLiveLicense ? '#94A3B8' : rdEnabled ? '#3B82F6' : '#FFFFFF'}
+          />
+        </View>
+      </TouchableOpacity>
+
+      {rdEnabled && (
+        <View style={styles.subRow}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.subRowTitle}>
+              {t('settings.advanced_features.common.user_control_title')}
+            </Text>
+            <Text style={styles.subRowDesc}>
+              {t('settings.advanced_features.common.user_control_desc')}
+            </Text>
+          </View>
+          <Switch
+            value={allowUserControl}
+            onValueChange={handleToggleUserControl}
+            trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+            thumbColor={allowUserControl ? '#3B82F6' : '#FFFFFF'}
+          />
+        </View>
+      )}
     </View>
   );
 };
@@ -66,6 +116,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.03,
     shadowRadius: 3,
     elevation: 1,
+  },
+  cardPassive: {
+    opacity: 0.65,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -89,5 +142,23 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 2,
     lineHeight: 16,
+  },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 8,
+  },
+  subRowTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  subRowDesc: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+    lineHeight: 15,
   },
 });

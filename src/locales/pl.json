@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Pobierz",
     "image": "Obraz",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Tak"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licencja i subskrypcja",
       "subtitle": "Aktywna autoryzacja i plan",
       "loading_status": "Sprawdzanie statusu licencji...",
-      "trial_14_days_default": "14-dniowy okres próbny",
+      "trial_14_days_default": "7-dniowy okres próbny",
       "status_free_trial": "Bezpłatny okres próbny",
       "status_top_tier": "Plan najwyższego poziomu",
       "status_active_plan": "Aktywny plan",
@@ -842,7 +843,7 @@
       "word_placeholder": "Słowo..."
     },
     "genesis_success": {
-      "trial_badge": "14-dniowy bezpłatny okres próbny",
+      "trial_badge": "7-dniowy bezpłatny okres próbny",
       "trial_body": "Na potrzeby okresu próbnego wygenerowano lokalnie na Twoim urządzeniu 1 Klucz Dostępu Administratora oraz 10 Kluczy Dostępu Użytkownika.",
       "bundle_admin_key_item": "• 1 Klucz Dostępu Administratora: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Kluczy Dostępu Użytkownika: Przygotowano i zapisano",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokół",
       "protocol_value": "Cloudflare D1 HTTPS • Zero Danych Osobowych • E2EE",
       "license_title": "Licencja i limity",
-      "license_subtitle": "14-dniowy okres próbny, stanowiska i plany",
-      "trial_14_days_pill": "14-dniowy okres próbny",
+      "license_subtitle": "7-dniowy okres próbny, stanowiska i plany",
+      "trial_14_days_pill": "7-dniowy okres próbny",
       "operator_seat_label": "Stanowisko administratora",
       "customer_quota_label": "Limit klientów",
       "extra_licenses_header": "Licencje dodatkowe",
@@ -1092,7 +1093,7 @@
         "subtitle": "Preferencje połączeń głosowych, radia na żywo i pobierania potwierdzeń",
         "voice_label": "Włącz połączenia głosowe",
         "voice_desc": "Przyjmuj powiadomienia o przychodzących połączeniach głosowych",
-        "ptt_label": "Radio na żywo (Naciśnij i mów) włączone",
+        "ptt_label": "Naciśnij i mów w zgłoszeniu",
         "ptt_desc": "Korzystaj z szybkiej komunikacji głosowej Naciśnij i mów w zgłoszeniach",
         "receipt_label": "Automatyczne pobieranie potwierdzeń",
         "receipt_desc": "Zapisuj kryptograficzne potwierdzenie integralności na urządzeniu dla zamkniętych zgłoszeń",
@@ -1100,7 +1101,9 @@
         "rd_label": "Pulpit zdalny włączony",
         "rd_desc": "Zezwól specjaliście wsparcia na nawiązanie połączenia pulpitu zdalnego za Twoją zgodą",
         "pii_label": "Automatyczne maskowanie danych wrażliwych na urządzeniu",
-        "pii_desc": "Karty płatnicze, numery identyfikacyjne, numery IBAN i tajne klucze są automatycznie maskowane przed opuszczeniem urządzenia (Zgodne z RODO/KVKK)."
+        "pii_desc": "Karty płatnicze, numery identyfikacyjne, numery IBAN i tajne klucze są automatycznie maskowane przed opuszczeniem urządzenia.",
+        "radio_label": "Transmisja radiowa",
+        "radio_desc": "Słuchaj komunikatów radiowych firmy i dołączaj do transmisji"
       },
       "actions": {
         "save": "Zapisz ustawienia",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Dokumenty tożsamości i paszporty",
         "mask_iban": "Numery kont bankowych (IBAN / SWIFT)",
         "mask_secrets": "Klucze dostępu i sekrety"
+      },
+      "common": {
+        "user_control_title": "Kontrola użytkownika",
+        "user_control_desc": "Zezwól użytkownikowi na włączanie i wyłączanie tej funkcji w preferencjach.",
+        "user_initiate_short": "Użytkownik może rozpocząć",
+        "live_license_title": "Wymagana licencja WhiteDesk Live",
+        "live_license_confirm_desc": "Ta funkcja wymaga licencji WhiteDesk Live. Czy chcesz otworzyć sekcję Licencje?",
+        "live_license_operator_desc": "Ta funkcja wymaga licencji WhiteDesk Live. Skontaktuj się z administratorem organizacji."
       }
     },
     "cert_export_dialog_title": "Klucz publiczny organizacji {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Nieprawidłowy lub nierozpoznany klucz odzyskiwania profilu.",
     "invalid_qr_code": "Nieprawidłowy kod QR WhiteDesk. Nie znaleziono obsługiwanego klucza autoryzacji ani dołączenia.",
     "invalid_user_hash": "Nieprawidłowy lub nierozpoznany skrót użytkownika.",
-    "operator_hash_trial_expired": "14-dniowy okres próbny dla tego skrótu administratora wygasł.",
+    "operator_hash_trial_expired": "7-dniowy okres próbny dla tego skrótu administratora wygasł.",
     "operator_join_success": "Dołączono do zespołu wsparcia „{tenantName}”. Twoja tożsamość administratora ({alias}) została aktywowana.",
     "org_key_not_found": "Nie znaleziono klucza organizacji. Wprowadź prawidłowy klucz org_pub przekazany przez administratora.",
     "profile_passkey_restored": "Twoja tożsamość {roleLabel} w „{tenantName}” została pomyślnie wczytana i aktywowana.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Administrator globalny (WhiteCosmos)",
     "role_user_with_org": "Użytkownik ({orgId})",
     "user_connected_to_desk": "Pomyślnie połączono z korporacyjnym centrum wsparcia „{tenantName}”. Możesz od razu tworzyć zgłoszenia.",
-    "user_hash_expired": "14-dniowy okres ważności tego skrótu użytkownika wygasł.",
+    "user_hash_expired": "7-dniowy okres ważności tego skrótu użytkownika wygasł.",
     "user_join_request_sent": "Twoja prośba o dołączenie do centrum pomocy „{enterpriseName}” została wysłana do administratorów. Będziesz mógł przesyłać zgłoszenia po jej zatwierdzeniu."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Ten jednorazowy klucz dostępu został już użyty i nie jest już ważny.",
     "access_key_quota_exhausted": "Limit użycia tego klucza dostępu został wyczerpany.",
-    "access_key_trial_expired": "14-dniowy okres próbny dla tego klucza dostępu wygasł.",
+    "access_key_trial_expired": "7-dniowy okres próbny dla tego klucza dostępu wygasł.",
     "admin_verified_success": "Dołączono do zespołu operacyjnego wsparcia „{tenantName}”. Twoja tożsamość administratora ({alias}) jest teraz aktywna.",
     "feature_10_blind_access": "10 ślepych tokenów dostępu",
     "feature_1_admin_recovery": "1 token odzyskiwania administratora",
     "feature_sovereign_whitechain": "Suwerenna infrastruktura WhiteChain",
-    "feature_trial_14_days": "14-dniowy okres próbny",
+    "feature_trial_14_days": "7-dniowy okres próbny",
     "founder_verified_success": "Twoja tożsamość Założyciela TheWhite (**) została pomyślnie zweryfikowana. Pełne uprawnienia założycielskie są aktywne.",
     "global_admin_hash_failed": "Nie udało się wygenerować skrótu weryfikacyjnego Administratora globalnego.",
     "global_admin_verified_success": "Twoje uprawnienia Administratora globalnego (WhiteCosmos) dla „{tenantName}” są teraz aktywne. Przekierowywanie do konsoli zarządzania.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Wystąpił błąd podczas aktualizacji licencji: {error}",
     "plan_core_package": "Plan CORE",
     "plan_live_package": "Plan LIVE",
-    "plan_trial_14_days": "14-dniowy okres próbny",
+    "plan_trial_14_days": "7-dniowy okres próbny",
     "provide_valid_access_key": "Podaj prawidłowy klucz dostępu.",
     "provide_valid_company_name": "Podaj prawidłową nazwę przedsiębiorstwa / firmy.",
     "provide_valid_license_hash": "Wprowadź prawidłowy kod weryfikacyjny licencji.",
     "tenant_create_error": "Wystąpił błąd podczas tworzenia stanowiska korporacyjnego: {error}",
-    "tenant_created_success": "Twoje korporacyjne centrum wsparcia „{tenantName}” oraz 14-dniowe klucze próbne zostały pomyślnie utworzone.",
+    "tenant_created_success": "Twoje korporacyjne centrum wsparcia „{tenantName}” oraz 7-dniowe klucze próbne zostały pomyślnie utworzone.",
     "user_verified_success": "Połączono z korporacyjnym centrum wsparcia „{tenantName}” jako użytkownik."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Przestrzeń robocza:",
     "export_field_created_at": "Utworzono:",
     "export_field_tenant_id": "ID podmiotu:",
-    "export_trial_header": "KLUCZE DOSTĘPU 14-DNIOWEGO BEZPŁATNEGO OKRESU PRÓBNEGO",
+    "export_trial_header": "KLUCZE DOSTĘPU 7-DNIOWEGO BEZPŁATNEGO OKRESU PRÓBNEGO",
     "export_admin_key_section": "[1 KLUCZ DOSTĘPU ADMINISTRATORA]",
     "export_user_keys_section": "[10 KLUCZY DOSTĘPU UŻYTKOWNIKA]",
     "export_security_notice_title": "WAŻNA INFORMACJA DOTYCZĄCA BEZPIECZEŃSTWA:",

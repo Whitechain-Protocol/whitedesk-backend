@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Laadi alla",
     "image": "Pilt",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Jah"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Litsents ja tellimus",
       "subtitle": "Aktiivne volitus ja pakett",
       "loading_status": "Litsentsi oleku päring...",
-      "trial_14_days_default": "14-päevane prooviperiood",
+      "trial_14_days_default": "7-päevane prooviperiood",
       "status_free_trial": "Tasuta prooviperiood",
       "status_top_tier": "Kõrgeima taseme pakett",
       "status_active_plan": "Aktiivne pakett",
@@ -842,7 +843,7 @@
       "word_placeholder": "Sõna..."
     },
     "genesis_success": {
-      "trial_badge": "14-päevane tasuta prooviperiood",
+      "trial_badge": "7-päevane tasuta prooviperiood",
       "trial_body": "Prooviperioodiks on teie seadmes kohalikult genereeritud 1 administraatori pääsuvõti ja 10 kasutaja pääsuvõtit.",
       "bundle_admin_key_item": "• 1 administraatori pääsuvõti: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 kasutaja pääsuvõtit: ette valmistatud ja salvestatud",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokoll",
       "protocol_value": "Cloudflare D1 HTTPS • Null isikuandmeid • E2EE",
       "license_title": "Litsents ja kvoodid",
-      "license_subtitle": "14-päevane prooviperiood, töökohad ja paketid",
-      "trial_14_days_pill": "14-päevane prooviperiood",
+      "license_subtitle": "7-päevane prooviperiood, töökohad ja paketid",
+      "trial_14_days_pill": "7-päevane prooviperiood",
       "operator_seat_label": "Administraatori töökoht",
       "customer_quota_label": "Kliendikvoot",
       "extra_licenses_header": "Lisalitsentsid",
@@ -1092,7 +1093,7 @@
         "subtitle": "Häälkõnede, otseraadio ja kviitungite allalaadimise eelistused",
         "voice_label": "Luba häälkõned",
         "voice_desc": "Võta vastu sissetulevate häälkõnede ühendusteatisi",
-        "ptt_label": "Otseraadio (vajuta-ja-räägi) lubatud",
+        "ptt_label": "Piletisisene raadiosaatja",
         "ptt_desc": "Kasuta piletis kiiret vajuta-ja-räägi häälesuhtlust",
         "receipt_label": "Laadi kviitung automaatselt alla",
         "receipt_desc": "Salvesta suletud piletite krüptograafiline terviklikkuse kviitung seadmesse",
@@ -1100,7 +1101,9 @@
         "rd_label": "Kaugtöölaud lubatud",
         "rd_desc": "Luba tugispetsialistil teie heakskiidul luua kaugtöölaua ühendus",
         "pii_label": "Seadmesisene tundlike andmete automaatne peitmine",
-        "pii_desc": "Maksekaardid, isikukoodid, IBAN-id ja salajased võtmed maskeeritakse automaatselt enne teie seadmest lahkumist (kooskõlas GDPR/KVKK-ga)."
+        "pii_desc": "Maksekaardid, isikukoodid, IBAN-id ja salajased võtmed maskeeritakse automaatselt enne teie seadmest lahkumist.",
+        "radio_label": "Raadioülekanne",
+        "radio_desc": "Kuula ettevõtte raadioteateid ja liitu ülekannetega"
       },
       "actions": {
         "save": "Salvesta seaded",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Riiklikud isikutunnistused ja passid",
         "mask_iban": "Pangakonto numbrid (IBAN / SWIFT)",
         "mask_secrets": "Juurdepääsuvõtmed ja saladused"
+      },
+      "common": {
+        "user_control_title": "Kasutaja juhtimine",
+        "user_control_desc": "Luba kasutajal see funktsioon oma eelistustes sisse või välja lülitada.",
+        "user_initiate_short": "Luba kasutajal alustada",
+        "live_license_title": "Vajalik on WhiteDesk Live litsents",
+        "live_license_confirm_desc": "Selle funktsiooni jaoks on vaja WhiteDesk Live litsentsi. Kas soovite vaadata litsentside jaotist?",
+        "live_license_operator_desc": "Selle funktsiooni jaoks on vaja WhiteDesk Live litsentsi. Võtke ühendust oma organisatsiooni administraatoriga."
       }
     },
     "cert_export_dialog_title": "Organisatsiooni {orgName} avalik võti (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Vigane või tundmatu profiili taastevõti.",
     "invalid_qr_code": "Vigane WhiteDesk QR-kood. Toetatud volitus- ega liitumisvõtit ei leitud.",
     "invalid_user_hash": "Vigane või tundmatu kasutajaräsi.",
-    "operator_hash_trial_expired": "Selle administraatoriräsi 14-päevane prooviperiood on lõppenud.",
+    "operator_hash_trial_expired": "Selle administraatoriräsi 7-päevane prooviperiood on lõppenud.",
     "operator_join_success": "Olete liitunud '{tenantName}' tugimeeskonnaga. Teie administraatori identiteet ({alias}) on aktiveeritud.",
     "org_key_not_found": "Organisatsiooni võtit ei leitud. Palun sisestage oma administraatorilt saadud kehtiv org_pub võti.",
     "profile_passkey_restored": "Teie '{tenantName}' {roleLabel} identiteet on edukalt laaditud ja aktiveeritud.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Globaalne administraator (WhiteCosmos)",
     "role_user_with_org": "Kasutaja ({orgId})",
     "user_connected_to_desk": "Ühendus ettevõtte '{tenantName}' kasutajatoe lauaga on edukalt loodud. Saate kohe pileteid luua.",
-    "user_hash_expired": "Selle kasutajaräsi 14-päevane kehtivusaeg on lõppenud.",
+    "user_hash_expired": "Selle kasutajaräsi 7-päevane kehtivusaeg on lõppenud.",
     "user_join_request_sent": "Teie taotlus ettevõtte '{enterpriseName}' kasutajatoega liitumiseks on saadetud administraatoritele. Saate pileteid esitada pärast kinnitamist."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Seda ühekordset pääsuvõtit on juba kasutatud ja see ei kehti enam.",
     "access_key_quota_exhausted": "Selle pääsuvõtme kasutuskvoot on ammendunud.",
-    "access_key_trial_expired": "Selle pääsuvõtme 14-päevane prooviperiood on lõppenud.",
+    "access_key_trial_expired": "Selle pääsuvõtme 7-päevane prooviperiood on lõppenud.",
     "admin_verified_success": "Olete liitunud '{tenantName}' tugioperatsioonide meeskonnaga. Teie administraatori identiteet ({alias}) on nüüd aktiivne.",
     "feature_10_blind_access": "10 pimepääsuluba",
     "feature_1_admin_recovery": "1 administraatori taasteluba",
     "feature_sovereign_whitechain": "Suveräänne WhiteChaini taristu",
-    "feature_trial_14_days": "14-päevane hindamisperiood",
+    "feature_trial_14_days": "7-päevane hindamisperiood",
     "founder_verified_success": "Teie TheWhite Founder (**) identiteet on edukalt kinnitatud. Täielikud asutajaõigused on aktiivsed.",
     "global_admin_hash_failed": "Globaalse administraatori kinnitusräsi genereerimine ebaõnnestus.",
     "global_admin_verified_success": "Teie '{tenantName}' globaalse administraatori (WhiteCosmos) õigused on nüüd aktiivsed. Suunamine halduskonsooli.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Litsentsi uuendamisel ilmnes viga: {error}",
     "plan_core_package": "CORE pakett",
     "plan_live_package": "LIVE pakett",
-    "plan_trial_14_days": "14-päevane prooviperiood",
+    "plan_trial_14_days": "7-päevane prooviperiood",
     "provide_valid_access_key": "Palun sisestage kehtiv pääsuvõti.",
     "provide_valid_company_name": "Palun sisestage kehtiv ettevõtte / asutuse nimi.",
     "provide_valid_license_hash": "Palun sisestage kehtiv litsentsi kinnituskood.",
     "tenant_create_error": "Ettevõtte töölaua loomisel ilmnes viga: {error}",
-    "tenant_created_success": "Teie '{tenantName}' ettevõtte kasutajatugi ja 14-päevased proovivõtmed on edukalt loodud.",
+    "tenant_created_success": "Teie '{tenantName}' ettevõtte kasutajatugi ja 7-päevased proovivõtmed on edukalt loodud.",
     "user_verified_success": "Olete kasutajana ühendatud ettevõtte '{tenantName}' kasutajatoega."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Tööruum:",
     "export_field_created_at": "Loodud:",
     "export_field_tenant_id": "Ettevõtte ID:",
-    "export_trial_header": "14-PÄEVASE TASUTA PROOVIPERIOODI PÄÄSUVÕTMED",
+    "export_trial_header": "7-PÄEVASE TASUTA PROOVIPERIOODI PÄÄSUVÕTMED",
     "export_admin_key_section": "[1 ADMINISTRAATORI PÄÄSUVÕTI]",
     "export_user_keys_section": "[10 KASUTAJA PÄÄSUVÕTIT]",
     "export_security_notice_title": "OLULINE TURVATEADE:",

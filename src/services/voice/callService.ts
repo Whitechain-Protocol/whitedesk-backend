@@ -146,9 +146,11 @@ export class CallService {
           await onAnswerReceived(remoteAnswerSdp);
         } else if (signal.signalType === 'reject' && !roomName.startsWith('wd_ptt_t_')) {
           void apiClient.deleteFastSignal(roomName);
-          const failureReason = signal.targetMode === 'call_disabled_by_user'
-            ? 'call_disabled_by_user'
-            : 'rejected';
+          const failureReason =
+            signal.targetMode === 'call_disabled_by_user' ||
+            signal.targetMode === 'ptt_disabled_by_user'
+              ? signal.targetMode
+              : 'rejected';
           onRejected(failureReason);
         } else if (signal.signalType === 'hangup' && !roomName.startsWith('wd_ptt_t_')) {
           onHangup();

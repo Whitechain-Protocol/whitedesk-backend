@@ -179,6 +179,9 @@ export interface HelpDeskModalsContainerProps {
   advancedFeaturesConfig: AdvancedFeaturesConfig;
   onSaveAdvancedConfig: (config: AdvancedFeaturesConfig) => Promise<void>;
   savingAdvancedConfig: boolean;
+  hasLiveLicense?: boolean;
+  onRequireLiveLicense?: () => void;
+  onLicenseModalClosed?: () => void;
 
   // Management Console props
   selectedAdminId: string | null;
@@ -467,6 +470,9 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
     advancedFeaturesConfig,
     onSaveAdvancedConfig,
     savingAdvancedConfig,
+    hasLiveLicense = true,
+    onRequireLiveLicense,
+    onLicenseModalClosed,
 
     selectedAdminId,
     setSelectedAdminId,
@@ -777,7 +783,10 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
       {licenseModalVisible && (
         <LicenseModal
           visible={licenseModalVisible}
-          onClose={() => setLicenseModalVisible(false)}
+          onClose={() => {
+            setLicenseModalVisible(false);
+            onLicenseModalClosed?.();
+          }}
           enterpriseBlindId={activeEnterpriseBlindId || 'default'}
           tenantStats={tenantStats}
           language={language as any}
@@ -884,6 +893,8 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
           saving={savingAdvancedConfig}
           getLabel={getLabel}
           availableOrgs={orgsList}
+          hasLiveLicense={hasLiveLicense}
+          onRequireLiveLicense={onRequireLiveLicense}
         />
       )}
 
@@ -1081,6 +1092,8 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
           visible={userPrefsModalVisible}
           onClose={() => setUserPrefsModalVisible(false)}
           preferences={userAdvancedPrefs}
+          advancedConfig={advancedFeaturesConfig}
+          hasLiveLicense={hasLiveLicense}
           onSave={onSaveUserAdvancedPrefs}
           language={language}
           getLabel={getLabel}

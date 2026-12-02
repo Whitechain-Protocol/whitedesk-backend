@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Herunterladen",
     "image": "Bild",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Ja"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Lizenz & Abonnement",
       "subtitle": "Aktive Autorisierung & Plan",
       "loading_status": "Lizenzstatus wird abgefragt...",
-      "trial_14_days_default": "14-tägige Testphase",
+      "trial_14_days_default": "7-tägige Testphase",
       "status_free_trial": "Kostenlose Testphase",
       "status_top_tier": "Höchste Tarifstufe",
       "status_active_plan": "Aktiver Plan",
@@ -842,7 +843,7 @@
       "word_placeholder": "Wort..."
     },
     "genesis_success": {
-      "trial_badge": "14-tägige kostenlose Testphase",
+      "trial_badge": "7-tägige kostenlose Testphase",
       "trial_body": "1 Administrator-Zugriffsschlüssel und 10 Benutzer-Zugriffsschlüssel wurden für die Testphase lokal auf Ihrem Gerät generiert.",
       "bundle_admin_key_item": "• 1 Administrator-Zugriffsschlüssel: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Benutzer-Zugriffsschlüssel: Vorbereitet und gespeichert",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokoll",
       "protocol_value": "Cloudflare D1 HTTPS • Null personenbezogene Daten • E2EE",
       "license_title": "Lizenz & Kontingente",
-      "license_subtitle": "14-tägige Testphase, Arbeitsplätze und Pläne",
-      "trial_14_days_pill": "14-tägige Testphase",
+      "license_subtitle": "7-tägige Testphase, Arbeitsplätze und Pläne",
+      "trial_14_days_pill": "7-tägige Testphase",
       "operator_seat_label": "Admin-Arbeitsplatz",
       "customer_quota_label": "Kundenkontingent",
       "extra_licenses_header": "Zusatzlizenzen",
@@ -1092,7 +1093,7 @@
         "subtitle": "Einstellungen für Sprachanrufe, Live-Funk und Beleg-Downloads",
         "voice_label": "Sprachanrufe aktivieren",
         "voice_desc": "Eingehende Sprachanruf-Anfragen akzeptieren",
-        "ptt_label": "Live-Funk (Push-to-Talk) aktiviert",
+        "ptt_label": "Ticket-Push-to-Talk",
         "ptt_desc": "Schnelle Push-to-Talk-Sprachkommunikation im Ticket nutzen",
         "receipt_label": "Beleg automatisch herunterladen",
         "receipt_desc": "Kryptografischen Integritätsbeleg für geschlossene Tickets auf dem Gerät speichern",
@@ -1100,7 +1101,9 @@
         "rd_label": "Remote-Desktop aktiviert",
         "rd_desc": "Dem Support-Mitarbeiter erlauben, mit Ihrer Zustimmung eine Remote-Desktop-Verbindung herzustellen",
         "pii_label": "Automatische Schwärzung sensibler Daten auf dem Gerät",
-        "pii_desc": "Zahlungskarten, Ausweisnummern, IBANs und geheime Schlüssel werden automatisch maskiert, bevor sie Ihr Gerät verlassen (DSGVO/KVKK-konform)."
+        "pii_desc": "Zahlungskarten, Ausweisnummern, IBANs und geheime Schlüssel werden automatisch maskiert, bevor sie Ihr Gerät verlassen.",
+        "radio_label": "Funkdurchsage",
+        "radio_desc": "Unternehmensdurchsagen anhören und an Funkübertragungen teilnehmen"
       },
       "actions": {
         "save": "Einstellungen speichern",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Nationale Ausweise & Reisepässe",
         "mask_iban": "Bankkontonummern (IBAN / SWIFT)",
         "mask_secrets": "Zugriffsschlüssel & Geheimnisse"
+      },
+      "common": {
+        "user_control_title": "Benutzerkontrolle",
+        "user_control_desc": "Benutzer können diese Funktion in ihren Einstellungen ein- oder ausschalten.",
+        "user_initiate_short": "Benutzer darf starten",
+        "live_license_title": "WhiteDesk Live-Lizenz erforderlich",
+        "live_license_confirm_desc": "Für diese Funktion ist eine WhiteDesk Live-Lizenz erforderlich. Möchten Sie den Lizenzbereich öffnen?",
+        "live_license_operator_desc": "Für diese Funktion ist eine WhiteDesk Live-Lizenz erforderlich. Bitte wenden Sie sich an Ihren Administrator."
       }
     },
     "cert_export_dialog_title": "{orgName} Öffentlicher Organisationsschlüssel (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Ungültiger oder nicht erkannter Profil-Wiederherstellungsschlüssel.",
     "invalid_qr_code": "Ungültiger WhiteDesk-QR-Code. Es wurde kein unterstützter Autorisierungs- oder Beitrittsschlüssel gefunden.",
     "invalid_user_hash": "Ungültiger oder nicht erkannter Benutzer-Hash.",
-    "operator_hash_trial_expired": "Die 14-tägige Testphase für diesen Admin-Hash ist abgelaufen.",
+    "operator_hash_trial_expired": "Die 7-tägige Testphase für diesen Admin-Hash ist abgelaufen.",
     "operator_join_success": "Sie sind dem Support-Team von '{tenantName}' beigetreten. Ihre Admin-Identität ({alias}) wurde aktiviert.",
     "org_key_not_found": "Organisationsschlüssel nicht gefunden. Bitte geben Sie einen gültigen, von Ihrem Administrator bereitgestellten org_pub-Schlüssel ein.",
     "profile_passkey_restored": "Ihre {roleLabel}-Identität für '{tenantName}' wurde erfolgreich geladen und aktiviert.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Globaler Administrator (WhiteCosmos)",
     "role_user_with_org": "Benutzer ({orgId})",
     "user_connected_to_desk": "Erfolgreich mit dem Unternehmens-Support-Desk von '{tenantName}' verbunden. Sie können sofort Tickets erstellen.",
-    "user_hash_expired": "Die 14-tägige Gültigkeitsdauer für diesen Benutzer-Hash ist abgelaufen.",
+    "user_hash_expired": "Die 7-tägige Gültigkeitsdauer für diesen Benutzer-Hash ist abgelaufen.",
     "user_join_request_sent": "Ihre Beitrittsanfrage zum Helpdesk von '{enterpriseName}' wurde an die Administratoren gesendet. Nach der Genehmigung können Sie Tickets einreichen."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Dieser Einmal-Zugriffsschlüssel wurde bereits verwendet und ist nicht mehr gültig.",
     "access_key_quota_exhausted": "Das Nutzungskontingent für diesen Zugriffsschlüssel ist erschöpft.",
-    "access_key_trial_expired": "Die 14-tägige Testphase für diesen Zugriffsschlüssel ist abgelaufen.",
+    "access_key_trial_expired": "Die 7-tägige Testphase für diesen Zugriffsschlüssel ist abgelaufen.",
     "admin_verified_success": "Sie sind dem Support-Betriebsteam von '{tenantName}' beigetreten. Ihre Admin-Identität ({alias}) ist nun aktiv.",
     "feature_10_blind_access": "10 Blind-Zugriffstoken",
     "feature_1_admin_recovery": "1 Admin-Wiederherstellungstoken",
     "feature_sovereign_whitechain": "Souveräne WhiteChain-Infrastruktur",
-    "feature_trial_14_days": "14-tägiger Evaluierungszeitraum",
+    "feature_trial_14_days": "7-tägiger Evaluierungszeitraum",
     "founder_verified_success": "Ihre Identität als TheWhite Gründer (**) wurde erfolgreich verifiziert. Volle Gründerprivilegien sind aktiv.",
     "global_admin_hash_failed": "Prüfsumme für den Globalen Administrator konnte nicht generiert werden.",
     "global_admin_verified_success": "Ihre Global-Administrator-Rechte (WhiteCosmos) für '{tenantName}' sind nun aktiv. Weiterleitung zur Verwaltungskonsole.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Beim Upgrade der Lizenz ist ein Fehler aufgetreten: {error}",
     "plan_core_package": "CORE-Plan",
     "plan_live_package": "LIVE-Plan",
-    "plan_trial_14_days": "14-tägige Testphase",
+    "plan_trial_14_days": "7-tägige Testphase",
     "provide_valid_access_key": "Bitte geben Sie einen gültigen Zugriffsschlüssel ein.",
     "provide_valid_company_name": "Bitte geben Sie einen gültigen Unternehmens- / Firmennamen ein.",
     "provide_valid_license_hash": "Bitte geben Sie einen gültigen Lizenz-Verifizierungscode ein.",
     "tenant_create_error": "Beim Erstellen der Unternehmensstation ist ein Fehler aufgetreten: {error}",
-    "tenant_created_success": "Ihr Unternehmens-Support-Desk '{tenantName}' und die 14-Tage-Testschlüssel wurden erfolgreich erstellt.",
+    "tenant_created_success": "Ihr Unternehmens-Support-Desk '{tenantName}' und die 7-Tage-Testschlüssel wurden erfolgreich erstellt.",
     "user_verified_success": "Sie sind als Benutzer mit dem Unternehmens-Support-Desk von '{tenantName}' verbunden."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Arbeitsbereich:",
     "export_field_created_at": "Erstellt am:",
     "export_field_tenant_id": "Unternehmens-ID:",
-    "export_trial_header": "ZUGRIFFSSCHLÜSSEL FÜR 14-TÄGIGE KOSTENLOSE TESTPHASE",
+    "export_trial_header": "ZUGRIFFSSCHLÜSSEL FÜR 7-TÄGIGE KOSTENLOSE TESTPHASE",
     "export_admin_key_section": "[1 ADMIN-ZUGRIFFSSCHLÜSSEL]",
     "export_user_keys_section": "[10 BENUTZER-ZUGRIFFSSCHLÜSSEL]",
     "export_security_notice_title": "WICHTIGER SICHERHEITSHINWEIS:",

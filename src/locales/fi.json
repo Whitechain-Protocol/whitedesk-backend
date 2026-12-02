@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Lataa",
     "image": "Kuva",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Kyllä"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Lisenssi ja tilaus",
       "subtitle": "Aktiivinen valtuutus ja paketti",
       "loading_status": "Tarkistetaan lisenssin tilaa...",
-      "trial_14_days_default": "14 päivän kokeilu",
+      "trial_14_days_default": "7 päivän kokeilu",
       "status_free_trial": "Ilmainen kokeilu",
       "status_top_tier": "Huipputason paketti",
       "status_active_plan": "Aktiivinen paketti",
@@ -842,7 +843,7 @@
       "word_placeholder": "Sana..."
     },
     "genesis_success": {
-      "trial_badge": "14 päivän ilmainen kokeilu",
+      "trial_badge": "7 päivän ilmainen kokeilu",
       "trial_body": "Kokeilua varten laitteellesi on luotu paikallisesti 1 ylläpitäjän pääsyavain ja 10 käyttäjän pääsyavainta.",
       "bundle_admin_key_item": "• 1 ylläpitäjän pääsyavain: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 käyttäjän pääsyavainta: Valmisteltu ja tallennettu",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokolla",
       "protocol_value": "Cloudflare D1 HTTPS • Nolla henkilötietoa • E2EE",
       "license_title": "Lisenssi ja kiintiöt",
-      "license_subtitle": "14 päivän kokeilu, paikat ja paketit",
-      "trial_14_days_pill": "14 päivän kokeilu",
+      "license_subtitle": "7 päivän kokeilu, paikat ja paketit",
+      "trial_14_days_pill": "7 päivän kokeilu",
       "operator_seat_label": "Ylläpitäjäpaikka",
       "customer_quota_label": "Asiakaskiintiö",
       "extra_licenses_header": "Lisälisenssit",
@@ -1092,7 +1093,7 @@
         "subtitle": "Äänipuheluiden, suoran radion ja kuittien lataamisen asetukset",
         "voice_label": "Ota äänipuhelut käyttöön",
         "voice_desc": "Vastaanota saapuvien äänipuheluiden ilmoitukset",
-        "ptt_label": "Suora radio (Pikapuhe) käytössä",
+        "ptt_label": "Tukipyynnön sisäinen pikapuhe",
         "ptt_desc": "Käytä nopeaa tukipyynnön sisäistä pikapuheviestintää",
         "receipt_label": "Lataa kuitti automaattisesti",
         "receipt_desc": "Tallenna suljettujen tukipyyntöjen kryptografinen eheyskuitti laitteelle",
@@ -1100,7 +1101,9 @@
         "rd_label": "Etätyöpöytä käytössä",
         "rd_desc": "Salli tukiasiantuntijan muodostaa etätyöpöytäyhteys hyväksynnälläsi",
         "pii_label": "Arkaluonteisten tietojen automaattinen peittäminen laitteessa",
-        "pii_desc": "Maksukortit, henkilötunnukset, IBAN-numerot ja salaiset avaimet peitetään automaattisesti ennen kuin ne lähtevät laitteeltasi (GDPR-yhteensopiva)."
+        "pii_desc": "Maksukortit, henkilötunnukset, IBAN-numerot ja salaiset avaimet peitetään automaattisesti ennen kuin ne lähtevät laitteeltasi.",
+        "radio_label": "Radiolähetys",
+        "radio_desc": "Kuuntele organisaation radiokuulutuksia ja liity lähetyksiin"
       },
       "actions": {
         "save": "Tallenna asetukset",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Kansalliset tunnukset ja passit",
         "mask_iban": "Pankkitilinumerot (IBAN / SWIFT)",
         "mask_secrets": "Pääsyavaimet ja salaisuudet"
+      },
+      "common": {
+        "user_control_title": "Käyttäjän hallinta",
+        "user_control_desc": "Salli käyttäjän ottaa tämä ominaisuus käyttöön tai poistaa se käytöstä asetuksissaan.",
+        "user_initiate_short": "Salli käyttäjän aloittaa",
+        "live_license_title": "WhiteDesk Live -lisenssi vaaditaan",
+        "live_license_confirm_desc": "Tämä ominaisuus edellyttää WhiteDesk Live -lisenssiä. Haluatko avata Lisenssit-osion?",
+        "live_license_operator_desc": "Tämä ominaisuus edellyttää WhiteDesk Live -lisenssiä. Ota yhteyttä organisaatiosi ylläpitäjään."
       }
     },
     "cert_export_dialog_title": "{orgName} Organisaation julkinen avain (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Virheellinen tai tunnistamaton profiilin palautusavain.",
     "invalid_qr_code": "Virheellinen WhiteDesk QR-koodi. Tuettua valtuutus- tai liittymisavainta ei löytynyt.",
     "invalid_user_hash": "Virheellinen tai tunnistamaton käyttäjätiiviste.",
-    "operator_hash_trial_expired": "Tämän ylläpitäjätiivisteen 14 päivän kokeilujakso on päättynyt.",
+    "operator_hash_trial_expired": "Tämän ylläpitäjätiivisteen 7 päivän kokeilujakso on päättynyt.",
     "operator_join_success": "Olet liittynyt yrityksen '{tenantName}' tukitiimiin. Ylläpitäjäidentiteettisi ({alias}) on aktivoitu.",
     "org_key_not_found": "Organisaatioavainta ei löytynyt. Anna ylläpitäjäsi toimittama kelvollinen org_pub-avain.",
     "profile_passkey_restored": "Yrityksen '{tenantName}' {roleLabel}-identiteettisi on ladattu ja aktivoitu onnistuneesti.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Pääylläpitäjä (WhiteCosmos)",
     "role_user_with_org": "Käyttäjä ({orgId})",
     "user_connected_to_desk": "Yhdistetty onnistuneesti yrityksen '{tenantName}' tukipalveluun. Voit luoda tukipyyntöjä välittömästi.",
-    "user_hash_expired": "Tämän käyttäjätiivisteen 14 päivän voimassaoloaika on päättynyt.",
+    "user_hash_expired": "Tämän käyttäjätiivisteen 7 päivän voimassaoloaika on päättynyt.",
     "user_join_request_sent": "Pyyntösi liittyä yrityksen '{enterpriseName}' tukipalveluun on lähetetty ylläpitäjille. Voit lähettää tukipyyntöjä, kun pyyntösi on hyväksytty."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Tämä kertakäyttöinen pääsyavain on jo käytetty eikä se ole enää voimassa.",
     "access_key_quota_exhausted": "Tämän pääsyavaimen käyttökiintiö on täyttynyt.",
-    "access_key_trial_expired": "Tämän pääsyavaimen 14 päivän kokeilujakso on päättynyt.",
+    "access_key_trial_expired": "Tämän pääsyavaimen 7 päivän kokeilujakso on päättynyt.",
     "admin_verified_success": "Olet liittynyt yrityksen '{tenantName}' tukitoimintotiimiin. Ylläpitäjäidentiteettisi ({alias}) on nyt aktiivinen.",
     "feature_10_blind_access": "10 sokeaa pääsyvaltuutta",
     "feature_1_admin_recovery": "1 ylläpitäjän palautusvaltuus",
     "feature_sovereign_whitechain": "Suvereeni WhiteChain-infrastruktuuri",
-    "feature_trial_14_days": "14 päivän arviointijakso",
+    "feature_trial_14_days": "7 päivän arviointijakso",
     "founder_verified_success": "TheWhite-perustaja (**) -identiteettisi on vahvistettu onnistuneesti. Kaikki perustajan oikeudet ovat aktiivisia.",
     "global_admin_hash_failed": "Pääylläpitäjän vahvistustiivisteen luominen epäonnistui.",
     "global_admin_verified_success": "Yrityksen '{tenantName}' pääylläpitäjäoikeutesi (WhiteCosmos) ovat nyt aktiivisia. Ohjataan hallintakonsoliin.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Lisenssiä päivitettäessa tapahtui virhe: {error}",
     "plan_core_package": "CORE-paketti",
     "plan_live_package": "LIVE-paketti",
-    "plan_trial_14_days": "14 päivän kokeilu",
+    "plan_trial_14_days": "7 päivän kokeilu",
     "provide_valid_access_key": "Anna kelvollinen pääsyavain.",
     "provide_valid_company_name": "Anna kelvollinen yrityksen tai organisaation nimi.",
     "provide_valid_license_hash": "Anna kelvollinen lisenssin vahvistuskoodi.",
     "tenant_create_error": "Yrityksen tukipistettä luotaessa tapahtui virhe: {error}",
-    "tenant_created_success": "Yrityksen '{tenantName}' tukipalvelu ja 14 päivän kokeiluavaimet on luotu onnistuneesti.",
+    "tenant_created_success": "Yrityksen '{tenantName}' tukipalvelu ja 7 päivän kokeiluavaimet on luotu onnistuneesti.",
     "user_verified_success": "Olet liittynyt yrityksen '{tenantName}' tukipalveluun käyttäjänä."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Työtila:",
     "export_field_created_at": "Luontiaika:",
     "export_field_tenant_id": "Yritystunnus:",
-    "export_trial_header": "14 PÄIVÄN ILMAISEN KOKEILUN PÄÄSYAVAIMET",
+    "export_trial_header": "7 PÄIVÄN ILMAISEN KOKEILUN PÄÄSYAVAIMET",
     "export_admin_key_section": "[1 YLLÄPITÄJÄN PÄÄSYAVAIN]",
     "export_user_keys_section": "[10 KÄYTTÄJÄN PÄÄSYAVAINTA]",
     "export_security_notice_title": "TÄRKEÄ TIETOTURVAILMOITUS:",

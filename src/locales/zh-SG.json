@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "下载",
     "image": "图像",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "是"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "许可证与订阅",
       "subtitle": "当前授权与方案",
       "loading_status": "正在查询许可证状态...",
-      "trial_14_days_default": "14 天试用",
+      "trial_14_days_default": "7 天试用",
       "status_free_trial": "免费试用",
       "status_top_tier": "顶级方案",
       "status_active_plan": "生效方案",
@@ -842,7 +843,7 @@
       "word_placeholder": "输入单词..."
     },
     "genesis_success": {
-      "trial_badge": "14 天免费试用",
+      "trial_badge": "7 天免费试用",
       "trial_body": "已为您在设备本地生成 1 个管理员访问密钥和 10 个用户访问密钥以供试用。",
       "bundle_admin_key_item": "• 1 个管理员访问密钥：{keyPrefix}...",
       "bundle_user_keys_item": "• 10 个用户访问密钥：已准备就绪并保存",
@@ -940,8 +941,8 @@
       "protocol_label": "通信协议",
       "protocol_value": "Cloudflare D1 HTTPS • 零个人数据 • E2EE",
       "license_title": "许可证与配额",
-      "license_subtitle": "14 天试用、席位与套餐方案",
-      "trial_14_days_pill": "14 天试用",
+      "license_subtitle": "7 天试用、席位与套餐方案",
+      "trial_14_days_pill": "7 天试用",
       "operator_seat_label": "管理员席位",
       "customer_quota_label": "客户配额",
       "extra_licenses_header": "增购扩展许可证",
@@ -1092,7 +1093,7 @@
         "subtitle": "语音通话、实时对讲电台与回执下载偏好",
         "voice_label": "启用语音通话",
         "voice_desc": "接收来电语音通话握手通知",
-        "ptt_label": "启用实时无线电对讲 (PTT)",
+        "ptt_label": "工单内一键通对讲",
         "ptt_desc": "使用工单内快速一键通语音对讲通信",
         "receipt_label": "自动下载密码学回执",
         "receipt_desc": "将已关闭工单的密码学完整性回执自动保存至设备",
@@ -1100,7 +1101,9 @@
         "rd_label": "启用远程桌面",
         "rd_desc": "允许支持专员在获得您批准后建立远程桌面连接",
         "pii_label": "设备端敏感数据自动掩码脱敏",
-        "pii_desc": "银行卡号、身份证号、IBAN 账号与私钥会在离开您的设备前自动掩码处理（符合 GDPR/KVKK 规范）。"
+        "pii_desc": "银行卡号、身份证号、IBAN 账号与私钥会在离开您的设备前自动掩码处理。",
+        "radio_label": "企业无线电台广播",
+        "radio_desc": "收听企业对讲广播并加入频道通话"
       },
       "actions": {
         "save": "保存设置",
@@ -1125,6 +1128,14 @@
         "mask_identity": "国家身份证件与护照",
         "mask_iban": "银行账号 (IBAN / SWIFT)",
         "mask_secrets": "访问密钥与凭据"
+      },
+      "common": {
+        "user_control_title": "用户控制",
+        "user_control_desc": "允许用户在个人偏好设置中开启或关闭此功能。",
+        "user_initiate_short": "允许用户发起",
+        "live_license_title": "需要 WhiteDesk Live 许可证",
+        "live_license_confirm_desc": "此功能需要 WhiteDesk Live 许可证。是否查看许可证页面？",
+        "live_license_operator_desc": "此功能需要 WhiteDesk Live 许可证。请联系您的企业管理员。"
       }
     },
     "cert_export_dialog_title": "{orgName} 组织机构公钥 (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "无效或无法识别的个人资料恢复密钥。",
     "invalid_qr_code": "无效的 WhiteDesk 二维码，未找到受支持的授权或加入密钥。",
     "invalid_user_hash": "无效或无法识别的用户哈希。",
-    "operator_hash_trial_expired": "此管理员哈希的 14 天试用期已届满。",
+    "operator_hash_trial_expired": "此管理员哈希的 7 天试用期已届满。",
     "operator_join_success": "您已加入“{tenantName}”支持团队，您的管理员身份 ({alias}) 已激活。",
     "org_key_not_found": "未找到组织机构密钥，请输入由您的管理员提供的有效 org_pub 公钥。",
     "profile_passkey_restored": "您的“{tenantName}”{roleLabel}身份已成功加载并激活。",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "全局管理员 (WhiteCosmos)",
     "role_user_with_org": "用户 ({orgId})",
     "user_connected_to_desk": "已成功连接至“{tenantName}”企业支持服务台，您现在可以立即创建工单。",
-    "user_hash_expired": "此用户哈希的 14 天有效期已届满。",
+    "user_hash_expired": "此用户哈希的 7 天有效期已届满。",
     "user_join_request_sent": "您加入“{enterpriseName}”支持服务台的申请已发送给管理员，获批后即可提交工单。"
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "此一次性访问密钥已被使用，不再有效。",
     "access_key_quota_exhausted": "此访问密钥的使用配额已耗尽。",
-    "access_key_trial_expired": "此访问密钥的 14 天试用期已届满。",
+    "access_key_trial_expired": "此访问密钥的 7 天试用期已届满。",
     "admin_verified_success": "您已加入“{tenantName}”支持运维团队，您的管理员身份 ({alias}) 现已激活。",
     "feature_10_blind_access": "10 个盲访问令牌",
     "feature_1_admin_recovery": "1 个管理员恢复令牌",
     "feature_sovereign_whitechain": "自主主权 WhiteChain 基础设施",
-    "feature_trial_14_days": "14 天评估试用期",
+    "feature_trial_14_days": "7 天评估试用期",
     "founder_verified_success": "您的创始人 TheWhite (**) 身份已通过验证，全部创始人特权已激活。",
     "global_admin_hash_failed": "生成全局管理员验证摘要失败。",
     "global_admin_verified_success": "您的“{tenantName}”全局管理员 (WhiteCosmos) 权限现已激活，正在跳转至管理控制台。",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "升级许可证时发生错误：{error}",
     "plan_core_package": "CORE 核心方案",
     "plan_live_package": "LIVE 实时方案",
-    "plan_trial_14_days": "14 天免费试用",
+    "plan_trial_14_days": "7 天免费试用",
     "provide_valid_access_key": "请提供有效的访问密钥。",
     "provide_valid_company_name": "请提供有效的企业 / 公司名称。",
     "provide_valid_license_hash": "请输入有效的许可证验证码。",
     "tenant_create_error": "创建企业支持服务台时发生错误：{error}",
-    "tenant_created_success": "您的“{tenantName}”企业支持服务台与 14 天试用密钥已成功创建。",
+    "tenant_created_success": "您的“{tenantName}”企业支持服务台与 7 天试用密钥已成功创建。",
     "user_verified_success": "您已作为用户连接至“{tenantName}”企业支持服务台。"
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "工作区：",
     "export_field_created_at": "创建时间：",
     "export_field_tenant_id": "企业 ID：",
-    "export_trial_header": "14 天免费试用访问密钥",
+    "export_trial_header": "7 天免费试用访问密钥",
     "export_admin_key_section": "[1 个管理员访问密钥]",
     "export_user_keys_section": "[10 个用户访问密钥]",
     "export_security_notice_title": "重要安全提示：",

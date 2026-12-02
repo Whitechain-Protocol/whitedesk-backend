@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Lejupielādēt",
     "image": "Attēls",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Jā"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licence un abonements",
       "subtitle": "Aktīvā autorizācija un plāns",
       "loading_status": "Vaicā licences statusu...",
-      "trial_14_days_default": "14 dienu izmēģinājums",
+      "trial_14_days_default": "7 dienu izmēģinājums",
       "status_free_trial": "Bezmaksas izmēģinājums",
       "status_top_tier": "Augstākā līmeņa plāns",
       "status_active_plan": "Aktīvais plāns",
@@ -842,7 +843,7 @@
       "word_placeholder": "Vārds..."
     },
     "genesis_success": {
-      "trial_badge": "14 dienu bezmaksas izmēģinājums",
+      "trial_badge": "7 dienu bezmaksas izmēģinājums",
       "trial_body": "Izmēģinājumam jūsu ierīcē lokāli ir ģenerēta 1 Administratora piekļuves atslēga un 10 Lietotāju piekļuves atslēgas.",
       "bundle_admin_key_item": "• 1 Administratora piekļuves atslēga: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Lietotāju piekļuves atslēgas: Sagatavotas un saglabātas",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokols",
       "protocol_value": "Cloudflare D1 HTTPS • Nulle personas datu • E2EE",
       "license_title": "Licence un kvotas",
-      "license_subtitle": "14 dienu izmēģinājums, vietas un plāni",
-      "trial_14_days_pill": "14 dienu izmēģinājums",
+      "license_subtitle": "7 dienu izmēģinājums, vietas un plāni",
+      "trial_14_days_pill": "7 dienu izmēģinājums",
       "operator_seat_label": "Administratora vieta",
       "customer_quota_label": "Klientu kvota",
       "extra_licenses_header": "Papildu licences",
@@ -1092,7 +1093,7 @@
         "subtitle": "Balss zvanu, tiešraides rācijas un kvīšu lejupielādes preferences",
         "voice_label": "Iespējot balss zvanus",
         "voice_desc": "Pieņemt ienākošo balss zvanu rokaspasspiediena paziņojumus",
-        "ptt_label": "Tiešraides rācija (Push-to-Talk) iespējota",
+        "ptt_label": "Rācija pieteikumā",
         "ptt_desc": "Izmantot ātro rācijas balss saziņu pieteikumā",
         "receipt_label": "Automātiski lejupielādēt kvīti",
         "receipt_desc": "Saglabāt ierīcē kriptogrāfiskās integritātes kvīti aizvērtajiem pieteikumiem",
@@ -1100,7 +1101,9 @@
         "rd_label": "Attālā darbvirsma iespējota",
         "rd_desc": "Atļaut atbalsta speciālistam ar jūsu apstiprinājumu izveidot attālās darbvirsmas savienojumu",
         "pii_label": "Automātiska sensitīvo datu maskēšana ierīcē",
-        "pii_desc": "Maksājumu kartes, personas kodi, IBAN un slepenās atslēgas tiek automātiski maskētas pirms iziešanas no jūsu ierīces (atbilst VDAR/KVKK)."
+        "pii_desc": "Maksājumu kartes, personas kodi, IBAN un slepenās atslēgas tiek automātiski maskētas pirms iziešanas no jūsu ierīces.",
+        "radio_label": "Radio apraide",
+        "radio_desc": "Klausīties uzņēmuma radio paziņojumus un pievienoties pārraidēm"
       },
       "actions": {
         "save": "Saglabāt iestatījumus",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Personas apliecības un pases",
         "mask_iban": "Bankas kontu numuri (IBAN / SWIFT)",
         "mask_secrets": "Piekļuves atslēgas un noslēpumi"
+      },
+      "common": {
+        "user_control_title": "Lietotāja vadība",
+        "user_control_desc": "Ļaut lietotājam ieslēgt vai izslēgt šo funkciju savos iestatījumos.",
+        "user_initiate_short": "Ļaut lietotājam sākt",
+        "live_license_title": "Nepieciešama WhiteDesk Live licence",
+        "live_license_confirm_desc": "Šai funkcijai ir nepieciešama WhiteDesk Live licence. Vai vēlaties atvērt sadaļu Licences?",
+        "live_license_operator_desc": "Šai funkcijai ir nepieciešama WhiteDesk Live licence. Lūdzu, sazinieties ar organizācijas administratoru."
       }
     },
     "cert_export_dialog_title": "Organizācijas {orgName} publiskā atslēga (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Nederīga vai neatpazīta profila atkopšanas atslēga.",
     "invalid_qr_code": "Nederīgs WhiteDesk QR kods. Netika atrasta atbalstīta autorizācijas vai pievienošanās atslēga.",
     "invalid_user_hash": "Nederīgs vai neatpazīts lietotāja jaucējkods.",
-    "operator_hash_trial_expired": "Šī administratora koda 14 dienu izmēģinājuma periods ir beidzies.",
+    "operator_hash_trial_expired": "Šī administratora koda 7 dienu izmēģinājuma periods ir beidzies.",
     "operator_join_success": "Esat pievienojies '{tenantName}' atbalsta komandai. Jūsu administratora identitāte ({alias}) ir aktivizēta.",
     "org_key_not_found": "Organizācijas atslēga nav atrasta. Lūdzu, ievadiet derīgu administratora izsniegtu org_pub atslēgu.",
     "profile_passkey_restored": "Jūsu '{tenantName}' {roleLabel} identitāte ir veiksmīgi ielādēta un aktivizēta.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Globālais administrators (WhiteCosmos)",
     "role_user_with_org": "Lietotājs ({orgId})",
     "user_connected_to_desk": "Veiksmīgi pieslēgts '{tenantName}' uzņēmuma atbalsta dienestam. Varat nekavējoties izveidot pieteikumus.",
-    "user_hash_expired": "Šī lietotāja koda 14 dienu derīguma termiņš ir beidzies.",
+    "user_hash_expired": "Šī lietotāja koda 7 dienu derīguma termiņš ir beidzies.",
     "user_join_request_sent": "Jūsu pieprasījums pievienoties '{enterpriseName}' atbalsta dienestam ir nosūtīts administratoriem. Pēc apstiprināšanas varēsiet iesniegt pieteikumus."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Šī vienreizējā piekļuves atslēga jau ir izmantota un vairs nav derīga.",
     "access_key_quota_exhausted": "Šīs piekļuves atslēgas lietošanas kvota ir izsmelta.",
-    "access_key_trial_expired": "Šīs piekļuves atslēgas 14 dienu izmēģinājuma periods ir beidzies.",
+    "access_key_trial_expired": "Šīs piekļuves atslēgas 7 dienu izmēģinājuma periods ir beidzies.",
     "admin_verified_success": "Esat pievienojies '{tenantName}' atbalsta operāciju komandai. Jūsu administratora identitāte ({alias}) tagad ir aktīva.",
     "feature_10_blind_access": "10 Aklās piekļuves marķieri",
     "feature_1_admin_recovery": "1 Administratora atkopšanas marķieris",
     "feature_sovereign_whitechain": "Suverēnā WhiteChain infrastruktūra",
-    "feature_trial_14_days": "14 dienu novērtēšanas periods",
+    "feature_trial_14_days": "7 dienu novērtēšanas periods",
     "founder_verified_success": "Jūsu TheWhite Dibinātāja (**) identitāte ir veiksmīgi verificēta. Pilnas dibinātāja privilēģijas ir aktīvas.",
     "global_admin_hash_failed": "Neizdevās ģenerēt Globālā administratora verifikācijas kopsavilkumu.",
     "global_admin_verified_success": "Jūsu '{tenantName}' Globālā administratora (WhiteCosmos) privilēģijas tagad ir aktīvas. Novirza uz vadības konsoli.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Jauninot licenci, radās kļūda: {error}",
     "plan_core_package": "CORE plāns",
     "plan_live_package": "LIVE plāns",
-    "plan_trial_14_days": "14 dienu izmēģinājums",
+    "plan_trial_14_days": "7 dienu izmēģinājums",
     "provide_valid_access_key": "Lūdzu, norādiet derīgu piekļuves atslēgu.",
     "provide_valid_company_name": "Lūdzu, norādiet derīgu uzņēmuma / kompānijas nosaukumu.",
     "provide_valid_license_hash": "Lūdzu, ievadiet derīgu licences verifikācijas kodu.",
     "tenant_create_error": "Izveidojot uzņēmuma paneli, radās kļūda: {error}",
-    "tenant_created_success": "Jūsu '{tenantName}' uzņēmuma atbalsta panelis un 14 dienu izmēģinājuma atslēgas ir veiksmīgi izveidotas.",
+    "tenant_created_success": "Jūsu '{tenantName}' uzņēmuma atbalsta panelis un 7 dienu izmēģinājuma atslēgas ir veiksmīgi izveidotas.",
     "user_verified_success": "Esat pieslēdzies '{tenantName}' uzņēmuma atbalsta panelim kā lietotājs."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Darbvieta:",
     "export_field_created_at": "Izveidots:",
     "export_field_tenant_id": "Uzņēmuma ID:",
-    "export_trial_header": "14 DIENU BEZMAKSAS IZMĒĢINĀJUMA PIEKĻUVES ATSLĒGAS",
+    "export_trial_header": "7 DIENU BEZMAKSAS IZMĒĢINĀJUMA PIEKĻUVES ATSLĒGAS",
     "export_admin_key_section": "[1 ADMINISTRATORA PIEKĻUVES ATSLĒGA]",
     "export_user_keys_section": "[10 LIETOTĀJU PIEKĻUVES ATSLĒGAS]",
     "export_security_notice_title": "SVARĪGS DROŠĪBAS PAZIŅOJUMS:",

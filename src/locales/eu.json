@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Deskargatu",
     "image": "Irudia",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Bai"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Lizentzia eta harpidetza",
       "subtitle": "Baimen eta plan aktiboa",
       "loading_status": "Lizentziaren egoera kontsultatzen...",
-      "trial_14_days_default": "14 eguneko proba",
+      "trial_14_days_default": "7 eguneko proba",
       "status_free_trial": "Doako proba",
       "status_top_tier": "Goi-mailako plana",
       "status_active_plan": "Plan aktiboa",
@@ -842,7 +843,7 @@
       "word_placeholder": "Hitza..."
     },
     "genesis_success": {
-      "trial_badge": "14 eguneko doako proba",
+      "trial_badge": "7 eguneko doako proba",
       "trial_body": "Administratzailearen sarbide-gako 1 eta Erabiltzailearen 10 sarbide-gako sortu dira lokalki zure gailuan probarako.",
       "bundle_admin_key_item": "• Administratzailearen sarbide-gako 1: {keyPrefix}...",
       "bundle_user_keys_item": "• Erabiltzailearen 10 sarbide-gako: Prestatuta eta gordeta",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokoloa",
       "protocol_value": "Cloudflare D1 HTTPS • Zero datu pertsonal • E2EE",
       "license_title": "Lizentzia eta kuotak",
-      "license_subtitle": "14 eguneko proba, postuak eta planak",
-      "trial_14_days_pill": "14 eguneko proba",
+      "license_subtitle": "7 eguneko proba, postuak eta planak",
+      "trial_14_days_pill": "7 eguneko proba",
       "operator_seat_label": "Administratzaile-postua",
       "customer_quota_label": "Bezero-kuota",
       "extra_licenses_header": "Lizentzia gehigarriak",
@@ -1092,7 +1093,7 @@
         "subtitle": "Ahots-deien, zuzeneko irratiaren eta agiriak deskargatzeko hobespenak",
         "voice_label": "Gaitu ahots-deiak",
         "voice_desc": "Onartu sarrerako ahots-deien esku-emate jakinarazpenak",
-        "ptt_label": "Zuzeneko irratia (Sakatu hitz egiteko) gaituta",
+        "ptt_label": "Tiket barruko sakatu hitz egiteko",
         "ptt_desc": "Erabili tiket barruko sakatu hitz egiteko ahots-komunikazio azkarra",
         "receipt_label": "Deskargatu agiria automatikoki",
         "receipt_desc": "Gorde osotasun-agiri kriptografikoa gailuan itxitako tiketetarako",
@@ -1100,7 +1101,9 @@
         "rd_label": "Urruneko mahaigaina gaituta",
         "rd_desc": "Baimendu laguntza-espezialistari urruneko mahaigaineko konexio bat ezartzea zure onarpenarekin",
         "pii_label": "Datuen maskaratze automatikoa",
-        "pii_desc": "Ordainketa-txartelak, NANak, IBANak eta gako sekretuak automatikoki maskaratzen dira zure gailutik irten aurretik (DBEO/GDPR bateragarria)."
+        "pii_desc": "Ordainketa-txartelak, NANak, IBANak eta gako sekretuak automatikoki maskaratzen dira zure gailutik irten aurretik.",
+        "radio_label": "Irrati-emankizuna",
+        "radio_desc": "Entzun erakundeko irrati-oharrak eta batu emanaldietara"
       },
       "actions": {
         "save": "Gorde ezarpenak",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Nortasun-agiriak eta pasaporteak",
         "mask_iban": "Banku-kontu zenbakiak (IBAN / SWIFT)",
         "mask_secrets": "Sarbide-gakoak eta sekretuak"
+      },
+      "common": {
+        "user_control_title": "Erabiltzailearen kontrola",
+        "user_control_desc": "Baimendu erabiltzaileari eginbide hau bere hobespenetan aktibatzea edo desaktibatzea.",
+        "user_initiate_short": "Baimendu erabiltzaileari abiaraztea",
+        "live_license_title": "WhiteDesk Live lizentzia behar da",
+        "live_license_confirm_desc": "Eginbide honek WhiteDesk Live lizentzia behar du. Lizentzien atala ikusi nahi duzu?",
+        "live_license_operator_desc": "Eginbide honek WhiteDesk Live lizentzia behar du. Jarri harremanetan zure erakundeko administratzailearekin."
       }
     },
     "cert_export_dialog_title": "{orgName} Erakundearen Gako Publikoa (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Profila berreskuratzeko gako baliogabea edo ezezaguna.",
     "invalid_qr_code": "WhiteDesk QR kode baliogabea. Ez da onartzen den baimen- edo batze-gakorik aurkitu.",
     "invalid_user_hash": "Erabiltzaile-hash baliogabea edo ezezaguna.",
-    "operator_hash_trial_expired": "Administratzaile-hash honen 14 eguneko proba-aldia iraungi da.",
+    "operator_hash_trial_expired": "Administratzaile-hash honen 7 eguneko proba-aldia iraungi da.",
     "operator_join_success": "'{tenantName}' laguntza-taldearekin bat egin duzu. Zure Administratzaile-nortasuna ({alias}) aktibatu da.",
     "org_key_not_found": "Ez da erakunde-gakoa aurkitu. Sartu zure administratzaileak emandako baliozko org_pub gako bat.",
     "profile_passkey_restored": "Zure '{tenantName}' {roleLabel} nortasuna behar bezala kargatu eta aktibatu da.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Administratzaile orokorra (WhiteCosmos)",
     "role_user_with_org": "Erabiltzailea ({orgId})",
     "user_connected_to_desk": "Behar bezala konektatu zara '{tenantName}' enpresako laguntza-mahaira. Berehala sor ditzakezu tiketak.",
-    "user_hash_expired": "Erabiltzaile-hash honen 14 eguneko balio-epea iraungi da.",
+    "user_hash_expired": "Erabiltzaile-hash honen 7 eguneko balio-epea iraungi da.",
     "user_join_request_sent": "'{enterpriseName}' laguntza-mahaiarekin bat egiteko zure eskaera administratzaileei bidali zaie. Onartutakoan bidali ahal izango dituzu tiketak."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Erabilera bakarreko sarbide-gako hau dagoeneko erabili da eta ez da baliozkoa.",
     "access_key_quota_exhausted": "Sarbide-gako honen erabilera-kuota agortu da.",
-    "access_key_trial_expired": "Sarbide-gako honen 14 eguneko proba-aldia iraungi da.",
+    "access_key_trial_expired": "Sarbide-gako honen 7 eguneko proba-aldia iraungi da.",
     "admin_verified_success": "'{tenantName}' laguntza-eragiketen taldearekin bat egin duzu. Zure administratzaile-nortasuna ({alias}) aktibo dago orain.",
     "feature_10_blind_access": "Sarbide itsuko 10 token",
     "feature_1_admin_recovery": "Administratzailea berreskuratzeko token 1",
     "feature_sovereign_whitechain": "WhiteChain azpiegitura burujabea",
-    "feature_trial_14_days": "14 eguneko ebaluazio-aldia",
+    "feature_trial_14_days": "7 eguneko ebaluazio-aldia",
     "founder_verified_success": "Zure TheWhite Sortzailea (**) nortasuna behar bezala egiaztatu da. Sortzaile-pribilegio osoak aktibo daude.",
     "global_admin_hash_failed": "Huts egin du Administratzaile orokorraren egiaztapen-laburpena sortzean.",
     "global_admin_verified_success": "Zure '{tenantName}' Administratzaile orokorraren (WhiteCosmos) pribilegioak aktibo daude orain. Kudeaketa-kontsolara birbideratzen.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Errore bat gertatu da lizentzia berritzean: {error}",
     "plan_core_package": "CORE plana",
     "plan_live_package": "LIVE plana",
-    "plan_trial_14_days": "14 eguneko proba",
+    "plan_trial_14_days": "7 eguneko proba",
     "provide_valid_access_key": "Eman baliozko sarbide-gako bat.",
     "provide_valid_company_name": "Eman baliozko enpresa / konpainia izen bat.",
     "provide_valid_license_hash": "Sartu baliozko lizentzia-egiaztapen kode bat.",
     "tenant_create_error": "Errore bat gertatu da enpresa-mahaia sortzean: {error}",
-    "tenant_created_success": "Zure '{tenantName}' enpresako laguntza-mahaia eta 14 eguneko proba-gakoak behar bezala sortu dira.",
+    "tenant_created_success": "Zure '{tenantName}' enpresako laguntza-mahaia eta 7 eguneko proba-gakoak behar bezala sortu dira.",
     "user_verified_success": "'{tenantName}' enpresako laguntza-mahaira erabiltzaile gisa konektatu zara."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Lan-eremua:",
     "export_field_created_at": "Sortze-data:",
     "export_field_tenant_id": "Enpresaren ID-a:",
-    "export_trial_header": "14 EGUNEKO DOAKO PROBAKO SARBIDE-GAKOAK",
+    "export_trial_header": "7 EGUNEKO DOAKO PROBAKO SARBIDE-GAKOAK",
     "export_admin_key_section": "[ADMINISTRATZAILEAREN SARBIDE-GAKO 1]",
     "export_user_keys_section": "[ERABILTZAILEAREN 10 SARBIDE-GAKO]",
     "export_security_notice_title": "SEGURTASUN-OHAR GARRANTZITSUA:",

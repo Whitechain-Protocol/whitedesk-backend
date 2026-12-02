@@ -25,6 +25,8 @@ export interface AdvancedStationModalProps {
   saving: boolean;
   getLabel?: (key: string, tr?: string, en?: string) => string;
   availableOrgs: OrgEntry[];
+  hasLiveLicense?: boolean;
+  onRequireLiveLicense?: () => void;
 }
 
 export const AdvancedStationModal: React.FC<AdvancedStationModalProps> = ({
@@ -38,6 +40,8 @@ export const AdvancedStationModal: React.FC<AdvancedStationModalProps> = ({
   saving,
   getLabel,
   availableOrgs,
+  hasLiveLicense = true,
+  onRequireLiveLicense,
 }) => {
   const { t } = useTranslation();
   const displayEnterpriseName =
@@ -96,6 +100,8 @@ export const AdvancedStationModal: React.FC<AdvancedStationModalProps> = ({
               language={language}
               getLabel={getLabel}
               availableOrgs={availableOrgs}
+              hasLiveLicense={hasLiveLicense}
+              onRequireLiveLicense={onRequireLiveLicense}
             />
           </ScrollView>
         </View>

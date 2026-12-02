@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Endir",
     "image": "Şəkil",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Bəli"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Lisenziya və Abunəlik",
       "subtitle": "Aktiv Səlahiyyət və Plan",
       "loading_status": "Lisenziya statusu sorğulanır...",
-      "trial_14_days_default": "14 Günlük Sınaq",
+      "trial_14_days_default": "7 Günlük Sınaq",
       "status_free_trial": "Pulsuz Sınaq",
       "status_top_tier": "Ən Yüksək Paket",
       "status_active_plan": "Aktiv Plan",
@@ -842,7 +843,7 @@
       "word_placeholder": "Söz..."
     },
     "genesis_success": {
-      "trial_badge": "14 Günlük Pulsuz Sınaq",
+      "trial_badge": "7 Günlük Pulsuz Sınaq",
       "trial_body": "Sınaq müddəti üçün cihazınızda yerli olaraq 1 İnzibatçı Giriş Açarı və 10 İstifadəçi Giriş Açarı yaradılmışdır.",
       "bundle_admin_key_item": "• 1 İnzibatçı Giriş Açarı: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 İstifadəçi Giriş Açarı: Hazırlandı və yadda saxlanıldı",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokol",
       "protocol_value": "Cloudflare D1 HTTPS • Sıfır Şəxsi Məlumat • E2EE",
       "license_title": "Lisenziya və Kvotalar",
-      "license_subtitle": "14 günlük sınaq, yerlər və paketlər",
-      "trial_14_days_pill": "14 Günlük Sınaq",
+      "license_subtitle": "7 günlük sınaq, yerlər və paketlər",
+      "trial_14_days_pill": "7 Günlük Sınaq",
       "operator_seat_label": "İnzibatçı Yeri",
       "customer_quota_label": "Müştəri Kvotası",
       "extra_licenses_header": "Əlavə Lisenziyalar",
@@ -1092,7 +1093,7 @@
         "subtitle": "Səsli zəng, canlı rasiya və qəbz endirmə seçimləri",
         "voice_label": "Səsli Zəngləri Aktivləşdir",
         "voice_desc": "Daxil olan səsli zəng əl sıxışma bildirişlərini qəbul et",
-        "ptt_label": "Canlı Rasiya (Bas-Danış) Aktivdir",
+        "ptt_label": "Sorğu Daxili Bas-Danış",
         "ptt_desc": "Sorğu daxili sürətli səsli bas-danış xüsusiyyətindən istifadə et",
         "receipt_label": "Qəbzi Avtomatik Endir",
         "receipt_desc": "Bağlanan sorğular üçün kriptoqrafik bütövlük qəbzini cihazda yadda saxla",
@@ -1100,7 +1101,9 @@
         "rd_label": "Uzaq İş Masası Aktivdir",
         "rd_desc": "Təsdiqinizlə dəstək mütəxəssisinin uzaq iş masası bağlantısı qurmasına icazə ver",
         "pii_label": "Cihazda Avtomatik Həssas Məlumat Maskalama",
-        "pii_desc": "Ödəniş kartları, şəxsiyyət vəsiqəsi nömrələri, IBAN və məxfi açarlarınız cihazınızdan çıxmazdan əvvəl avtomatik maskalanır (GDPR/KVKK Uyğun)."
+        "pii_desc": "Ödəniş kartları, şəxsiyyət vəsiqəsi nömrələri, IBAN və məxfi açarlarınız cihazınızdan çıxmazdan əvvəl avtomatik maskalanır.",
+        "radio_label": "Rasiya Yayımı",
+        "radio_desc": "Korporativ ratsiya elanlarını dinləyin və yayımlara qoşulun"
       },
       "actions": {
         "save": "Tənzimləmələri Yadda Saxla",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Milli şəxsiyyət vəsiqələri və pasportlar",
         "mask_iban": "Bank hesab nömrələri (IBAN / SWIFT)",
         "mask_secrets": "Giriş açarları və sirlər"
+      },
+      "common": {
+        "user_control_title": "İstifadəçi nəzarəti",
+        "user_control_desc": "İstifadəçiyə öz seçimlərindən bu funksiyanı açıb-bağlamağa icazə verin.",
+        "user_initiate_short": "İstifadəçi başlada bilsin",
+        "live_license_title": "WhiteDesk Live Lisenziyası Tələb Olunur",
+        "live_license_confirm_desc": "Bu funksiya üçün WhiteDesk Live lisenziyası tələb olunur. Lisenziyalar bölməsinə baxmaq istəyirsiniz?",
+        "live_license_operator_desc": "Bu funksiya üçün WhiteDesk Live lisenziyası tələb olunur. Zəhmət olmasa təşkilat inzibatçınızla əlaqə saxlayın."
       }
     },
     "cert_export_dialog_title": "{orgName} Təşkilat Açıq Açarı (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Yanlış və ya tapılmayan Profil Bərpa Açarı.",
     "invalid_qr_code": "Yanlış WhiteDesk QR kodu. Dəstəklənən səlahiyyətləndirmə və ya qoşulma açarı tapılmadı.",
     "invalid_user_hash": "Yanlış və ya tapılmayan istifadəçi kodu.",
-    "operator_hash_trial_expired": "Bu inzibatçı kodunun 14 günlük sınaq istifadə müddəti başa çatıb.",
+    "operator_hash_trial_expired": "Bu inzibatçı kodunun 7 günlük sınaq istifadə müddəti başa çatıb.",
     "operator_join_success": "'{tenantName}' dəstək komandasına qoşuldunuz. İnzibatçı kimliyiniz ({alias}) aktivləşdirildi.",
     "org_key_not_found": "Təşkilat açarı tapılmadı. Zəhmət olmasa, inzibatçınızdan aldığınız keçərli org_pub açarını daxil edin.",
     "profile_passkey_restored": "'{tenantName}' {roleLabel} kimliyiniz uğurla yükləndi və aktivləşdirildi.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Qlobal İnzibatçı (WhiteCosmos)",
     "role_user_with_org": "İstifadəçi ({orgId})",
     "user_connected_to_desk": "'{tenantName}' korporativ dəstək masasına uğurla qoşuldunuz. Sorğularınızı dərhal yarada bilərsiniz.",
-    "user_hash_expired": "Bu istifadəçi kodunun 14 günlük istifadə müddəti başa çatıb.",
+    "user_hash_expired": "Bu istifadəçi kodunun 7 günlük istifadə müddəti başa çatıb.",
     "user_join_request_sent": "'{enterpriseName}' yardım masasına qoşulma sorğunuz inzibatçılara göndərildi. Təsdiqləndikdən sonra sorğularınızı göndərə bilərsiniz."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Bu birdəfəlik giriş açarı əvvəllər istifadə edilib və artıq keçərsizdir.",
     "access_key_quota_exhausted": "Bu giriş açarının istifadə kvotası tükənib.",
-    "access_key_trial_expired": "Bu giriş açarının 14 günlük istifadə müddəti başa çatıb.",
+    "access_key_trial_expired": "Bu giriş açarının 7 günlük istifadə müddəti başa çatıb.",
     "admin_verified_success": "'{tenantName}' dəstək əməliyyat komandasına daxil oldunuz. İnzibatçı kimliyiniz ({alias}) aktivləşdirildi.",
     "feature_10_blind_access": "10 Kor Giriş Tokeni",
     "feature_1_admin_recovery": "1 İnzibatçı Bərpa Tokeni",
     "feature_sovereign_whitechain": "Suveren WhiteChain İnfrastrukturu",
-    "feature_trial_14_days": "14 Günlük Qiymətləndirmə Müddəti",
+    "feature_trial_14_days": "7 Günlük Qiymətləndirmə Müddəti",
     "founder_verified_success": "TheWhite Təsisçi (**) kimliyiniz uğurla təsdiqləndi. Tam təsisçi səlahiyyətləri aktivdir.",
     "global_admin_hash_failed": "Qlobal İnzibatçı təsdiq xülasəsi yaradıla bilmədi.",
     "global_admin_verified_success": "'{tenantName}' Qlobal İnzibatçı (WhiteCosmos) səlahiyyətiniz aktivləşdirildi. İdarəetmə konsoluna yönləndirilirsiniz.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Lisenziya yüksəldilərkən xəta baş verdi: {error}",
     "plan_core_package": "CORE Planı",
     "plan_live_package": "LIVE Planı",
-    "plan_trial_14_days": "14 Günlük Sınaq",
+    "plan_trial_14_days": "7 Günlük Sınaq",
     "provide_valid_access_key": "Zəhmət olmasa, keçərli giriş açarı göstərin.",
     "provide_valid_company_name": "Zəhmət olmasa, keçərli müəssisə / şirkət adı göstərin.",
     "provide_valid_license_hash": "Zəhmət olmasa, keçərli lisenziya təsdiq kodu daxil edin.",
     "tenant_create_error": "Müəssisə masası yaradılarkən xəta baş verdi: {error}",
-    "tenant_created_success": "'{tenantName}' korporativ dəstək masası və 14 günlük sınaq açarlarınız uğurla yaradıldı.",
+    "tenant_created_success": "'{tenantName}' korporativ dəstək masası və 7 günlük sınaq açarlarınız uğurla yaradıldı.",
     "user_verified_success": "'{tenantName}' korporativ dəstək masasına istifadəçi olaraq qoşuldunuz."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "İş Sahəsi:",
     "export_field_created_at": "Yaradılma Tarixi:",
     "export_field_tenant_id": "Müəssisə Kimliyi:",
-    "export_trial_header": "14 GÜNLÜK PULSUZ SINAQ VERSİYASI GİRİŞ AÇARLARI",
+    "export_trial_header": "7 GÜNLÜK PULSUZ SINAQ VERSİYASI GİRİŞ AÇARLARI",
     "export_admin_key_section": "[1 ƏDƏD İNZİBATÇI GİRİŞ AÇARI]",
     "export_user_keys_section": "[10 ƏDƏD İSTİFADƏÇİ GİRİŞ AÇARI]",
     "export_security_notice_title": "VACİB TƏHLÜKƏSİZLİK MƏLUMATI:",

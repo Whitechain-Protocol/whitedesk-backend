@@ -1369,64 +1369,6 @@ export const helpDeskAuthService = {
 
     hash = hash.trim();
 
-    // 0. Masaüstü Versiyonu Eşleştirme (Bütün Lisans Türlerinde Aktif)
-    const isDesktopQr = 
-      hash.startsWith('desk_') ||
-      hash.startsWith('wdesk_') ||
-      hash.startsWith('desktop_') ||
-      hash.startsWith('wd_desk_') ||
-      raw.toLowerCase().includes('desktop_pair') ||
-      raw.toLowerCase().includes('desktop_auth') ||
-      raw.startsWith('whitedesk://desktop') ||
-      raw.startsWith('whitedesk://pair?desktop=');
-
-    if (isDesktopQr) {
-      let entBlindId = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ACTIVE_TENANT_BLIND_ID)
-        || await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID);
-      if (!entBlindId || entBlindId === 'none') {
-        entBlindId = 'default';
-      }
-
-      const activeLic = await helpDeskLicenseService.getTenantActiveLicense(entBlindId);
-
-      // Masaüstü oturumunu kaydet ve aktif et (bütün lisans türlerinde geçerli)
-      const sessionId = hash || `desk_sess_${Date.now().toString(36)}`;
-      const myBlindId = WhiteDeskCrypto.generateBlindId(ownWhiteId);
-      try {
-        await executeSql(`
-          CREATE TABLE IF NOT EXISTS whitedesk_desktop_sessions (
-            session_id TEXT PRIMARY KEY,
-            white_id TEXT,
-            enterprise_blind_id TEXT,
-            paired_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            is_active BOOLEAN DEFAULT TRUE,
-            billing_cycle TEXT
-          );
-        `);
-        await executeSql(`
-          INSERT INTO whitedesk_desktop_sessions (
-            session_id, white_id, enterprise_blind_id, paired_at, is_active, billing_cycle
-          ) VALUES (
-            ${escapeSqlString(sessionId)},
-            ${escapeSqlString(myBlindId)},
-            ${escapeSqlString(entBlindId)},
-            NOW(),
-            TRUE,
-            ${escapeSqlString(activeLic?.billingCycle || 'active')}
-          ) ON CONFLICT (session_id) DO UPDATE SET white_id = EXCLUDED.white_id, is_active = TRUE, paired_at = NOW();
-        `);
-      } catch (err) {
-        console.warn('[DesktopPair] session record err:', err);
-      }
-
-      return {
-        success: true,
-        type: 'desktop_pair',
-        message: i18nService.t('auth_service.desktop_paired_success'),
-        enterpriseName: entBlindId,
-      };
-    }
-
     if (hash.startsWith('wd_prof_')) {
       const res = await this.handleProfilePasskeyClaim(ownWhiteId, hash);
       return {

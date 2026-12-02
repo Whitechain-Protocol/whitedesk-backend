@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "下載",
     "image": "圖片",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "是"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "授權與訂閱",
       "subtitle": "生效中的授權與方案",
       "loading_status": "正在查詢授權狀態...",
-      "trial_14_days_default": "14 天試用",
+      "trial_14_days_default": "7 天試用",
       "status_free_trial": "免費試用",
       "status_top_tier": "最高等級方案",
       "status_active_plan": "生效中方案",
@@ -842,7 +843,7 @@
       "word_placeholder": "輸入字詞..."
     },
     "genesis_success": {
-      "trial_badge": "14 天免費試用",
+      "trial_badge": "7 天免費試用",
       "trial_body": "已在您的裝置本機上產生試用期專屬的 1 組管理員存取金鑰與 10 組使用者存取金鑰。",
       "bundle_admin_key_item": "• 1 組管理員存取金鑰：{keyPrefix}...",
       "bundle_user_keys_item": "• 10 組使用者存取金鑰：已準備就緒並儲存",
@@ -940,8 +941,8 @@
       "protocol_label": "通訊協定",
       "protocol_value": "Cloudflare D1 HTTPS • 零個人資料 • E2EE",
       "license_title": "授權與配額",
-      "license_subtitle": "14 天試用、席次與方案",
-      "trial_14_days_pill": "14 天試用",
+      "license_subtitle": "7 天試用、席次與方案",
+      "trial_14_days_pill": "7 天試用",
       "operator_seat_label": "管理員席次",
       "customer_quota_label": "客戶配額",
       "extra_licenses_header": "加購授權",
@@ -1092,7 +1093,7 @@
         "subtitle": "語音通話、即時無線電與收據下載偏好設定",
         "voice_label": "啟用語音通話",
         "voice_desc": "接受來電語音通話交握通知",
-        "ptt_label": "啟用即時無線電（按下通話）",
+        "ptt_label": "工單內按下通話",
         "ptt_desc": "使用工單內快速按下通話語音對講功能",
         "receipt_label": "自動下載收據",
         "receipt_desc": "針對已結案工單，將密碼學完整性收據儲存至裝置",
@@ -1100,7 +1101,9 @@
         "rd_label": "啟用遠端桌面",
         "rd_desc": "允許支援專員在獲得您核准後建立遠端桌面連線",
         "pii_label": "裝置端自動敏感資料遮罩",
-        "pii_desc": "付款卡號、身分證字號、IBAN 與私密金鑰會在離開您的裝置前自動遮罩（符合 GDPR/KVKK 規範）。"
+        "pii_desc": "付款卡號、身分證字號、IBAN 與私密金鑰會在離開您的裝置前自動遮罩。",
+        "radio_label": "無線電廣播",
+        "radio_desc": "收聽企業對講廣播並加入頻道通話"
       },
       "actions": {
         "save": "儲存設定",
@@ -1125,6 +1128,14 @@
         "mask_identity": "國家身分證件與護照",
         "mask_iban": "銀行帳號 (IBAN / SWIFT)",
         "mask_secrets": "存取金鑰與機密"
+      },
+      "common": {
+        "user_control_title": "使用者控制",
+        "user_control_desc": "允許使用者在個人偏好設定中開啟或關閉此功能。",
+        "user_initiate_short": "允許使用者發起",
+        "live_license_title": "需要 WhiteDesk Live 授權",
+        "live_license_confirm_desc": "此功能需要 WhiteDesk Live 授權。是否前往查看授權專區？",
+        "live_license_operator_desc": "此功能需要 WhiteDesk Live 授權。請聯絡您的機構管理員。"
       }
     },
     "cert_export_dialog_title": "{orgName} 組織公開金鑰 (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "無效或無法識別的個人檔案復原金鑰。",
     "invalid_qr_code": "無效的 WhiteDesk QR 碼，找不到支援的授權或加入金鑰。",
     "invalid_user_hash": "無效或無法識別的使用者雜湊碼。",
-    "operator_hash_trial_expired": "此管理員雜湊碼的 14 天試用期已過期。",
+    "operator_hash_trial_expired": "此管理員雜湊碼的 7 天試用期已過期。",
     "operator_join_success": "您已加入「{tenantName}」支援團隊，您的管理員身分 ({alias}) 已啟用。",
     "org_key_not_found": "找不到組織金鑰。請輸入由您的管理員提供的有效 org_pub 金鑰。",
     "profile_passkey_restored": "您的「{tenantName}」{roleLabel}身分識別已成功載入並啟用。",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "全域管理員 (WhiteCosmos)",
     "role_user_with_org": "使用者 ({orgId})",
     "user_connected_to_desk": "已成功連線至「{tenantName}」企業支援中心，您現在可以立即建立工單。",
-    "user_hash_expired": "此使用者雜湊碼的 14 天效期已過期。",
+    "user_hash_expired": "此使用者雜湊碼的 7 天效期已過期。",
     "user_join_request_sent": "您加入「{enterpriseName}」客服中心的申請已傳送給管理員，核准後即可提交工單。"
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "此單次存取金鑰已被使用過，現已失效。",
     "access_key_quota_exhausted": "此存取金鑰的使用配額已用盡。",
-    "access_key_trial_expired": "此存取金鑰的 14 天試用期已過期。",
+    "access_key_trial_expired": "此存取金鑰的 7 天試用期已過期。",
     "admin_verified_success": "您已加入「{tenantName}」支援營運團隊，您的管理員身分 ({alias}) 現已啟用。",
     "feature_10_blind_access": "10 枚盲化存取權杖",
     "feature_1_admin_recovery": "1 枚管理員復原權杖",
     "feature_sovereign_whitechain": "主權 WhiteChain 基礎設施",
-    "feature_trial_14_days": "14 天評估試用期",
+    "feature_trial_14_days": "7 天評估試用期",
     "founder_verified_success": "您的創辦人 TheWhite (**) 身分識別已成功驗證，完整創辦人權限現已啟用。",
     "global_admin_hash_failed": "無法產生全域管理員驗證摘要。",
     "global_admin_verified_success": "您的「{tenantName}」全域管理員 (WhiteCosmos) 權限現已啟用，正在導向管理主控台。",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "升級授權時發生錯誤：{error}",
     "plan_core_package": "CORE 方案",
     "plan_live_package": "LIVE 方案",
-    "plan_trial_14_days": "14 天試用",
+    "plan_trial_14_days": "7 天試用",
     "provide_valid_access_key": "請提供有效的存取金鑰。",
     "provide_valid_company_name": "請提供有效的企業 / 公司名稱。",
     "provide_valid_license_hash": "請輸入有效的授權驗證碼。",
     "tenant_create_error": "建立企業工作台時發生錯誤：{error}",
-    "tenant_created_success": "您的「{tenantName}」企業支援中心與 14 天試用金鑰已成功建立。",
+    "tenant_created_success": "您的「{tenantName}」企業支援中心與 7 天試用金鑰已成功建立。",
     "user_verified_success": "您已以使用者身分連線至「{tenantName}」企業支援中心。"
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "工作區：",
     "export_field_created_at": "建立時間：",
     "export_field_tenant_id": "企業 ID：",
-    "export_trial_header": "14 天免費試用存取金鑰",
+    "export_trial_header": "7 天免費試用存取金鑰",
     "export_admin_key_section": "[1 組管理員存取金鑰]",
     "export_user_keys_section": "[10 組使用者存取金鑰]",
     "export_security_notice_title": "重要安全聲明：",

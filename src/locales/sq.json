@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Shkarko",
     "image": "Imazh",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Po"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licenca dhe Abonimi",
       "subtitle": "Autorizimi & plani aktiv",
       "loading_status": "Po merret gjendja e licencës...",
-      "trial_14_days_default": "Provë 14-ditore",
+      "trial_14_days_default": "Provë 7-ditore",
       "status_free_trial": "Provë falas",
       "status_top_tier": "Plani i nivelit më të lartë",
       "status_active_plan": "Plani aktiv",
@@ -842,7 +843,7 @@
       "word_placeholder": "Fjala..."
     },
     "genesis_success": {
-      "trial_badge": "Provë falas 14-ditore",
+      "trial_badge": "Provë falas 7-ditore",
       "trial_body": "1 çelës qasjeje administratori dhe 10 çelësa qasjeje përdoruesi janë gjeneruar lokalisht në pajisjen tuaj për provën.",
       "bundle_admin_key_item": "• 1 Çelës qasjeje administratori: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Çelësa qasjeje përdoruesi: Të përgatitur dhe të ruajtur",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokolli",
       "protocol_value": "Cloudflare D1 HTTPS • Zero të dhëna personale • E2EE",
       "license_title": "Licenca & Kuotat",
-      "license_subtitle": "Provë 14-ditore, vende dhe plane",
-      "trial_14_days_pill": "Provë 14-ditore",
+      "license_subtitle": "Provë 7-ditore, vende dhe plane",
+      "trial_14_days_pill": "Provë 7-ditore",
       "operator_seat_label": "Vend administratori",
       "customer_quota_label": "Kuota e klientëve",
       "extra_licenses_header": "Licenca shtesë",
@@ -1092,7 +1093,7 @@
         "subtitle": "Preferencat e thirrjes zanore, radios së drejtpërdrejtë dhe shkarkimit të faturës",
         "voice_label": "Aktivizo thirrjet zanore",
         "voice_desc": "Prano njoftimet e mirëseardhjes për thirrjet zanore hyrëse",
-        "ptt_label": "Radioja e drejtpërdrejtë (Shtyp-për-të-folur) është e aktivizuar",
+        "ptt_label": "Shtyp-për-të-folur në biletë",
         "ptt_desc": "Përdorni komunikim të shpejtë me zë shtyp-për-të-folur brenda biletës",
         "receipt_label": "Shkarko automatikisht faturën",
         "receipt_desc": "Ruaj faturën kriptografike të integritetit në pajisje për biletat e mbyllura",
@@ -1100,7 +1101,9 @@
         "rd_label": "Desktopi në distancë është i aktivizuar",
         "rd_desc": "Lejoni specialistin e mbështetjes të krijojë një lidhje të desktopit në distancë me miratimin tuaj",
         "pii_label": "Redaktimi automatik në pajisje i të dhënave të ndjeshme",
-        "pii_desc": "Kartat e pagesave, numrat e ID-së kombëtare, IBAN-et dhe çelësat sekretë maskohen automatikisht përpara se të lënë pajisjen tuaj (Në përputhje me GDPR/KVKK)."
+        "pii_desc": "Kartat e pagesave, numrat e ID-së kombëtare, IBAN-et dhe çelësat sekretë maskohen automatikisht përpara se të lënë pajisjen tuaj.",
+        "radio_label": "Transmetim me radio",
+        "radio_desc": "Dëgjoni njoftimet me radio të kompanisë dhe bashkohuni në transmetime"
       },
       "actions": {
         "save": "Ruaj cilësimet",
@@ -1125,6 +1128,14 @@
         "mask_identity": "ID kombëtare dhe pasaporta",
         "mask_iban": "Numrat e llogarive bankare (IBAN / SWIFT)",
         "mask_secrets": "Çelësat e qasjes dhe sekretet"
+      },
+      "common": {
+        "user_control_title": "Kontrolli i përdoruesit",
+        "user_control_desc": "Lejo përdoruesin ta aktivizojë ose çaktivizojë këtë veçori në preferencat e tij.",
+        "user_initiate_short": "Lejo përdoruesin të nisë",
+        "live_license_title": "Kërkohet licenca WhiteDesk Live",
+        "live_license_confirm_desc": "Për këtë veçori kërkohet licenca WhiteDesk Live. Dëshironi të shihni seksionin e Licencave?",
+        "live_license_operator_desc": "Për këtë veçori kërkohet licenca WhiteDesk Live. Ju lutemi kontaktoni administratorin e organizatës."
       }
     },
     "cert_export_dialog_title": "Çelësi Publik i Organizatës {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Çelës rikthimi i profilit i pavlefshëm ose i panjohur.",
     "invalid_qr_code": "Kod QR i pavlefshëm i WhiteDesk. Nuk u gjet asnjë çelës autorizimi ose bashkimi i mbështetur.",
     "invalid_user_hash": "Hash përdoruesi i pavlefshëm ose i panjohur.",
-    "operator_hash_trial_expired": "Periudha e provës prej 14 ditësh për këtë hash administratori ka skaduar.",
+    "operator_hash_trial_expired": "Periudha e provës prej 7 ditësh për këtë hash administratori ka skaduar.",
     "operator_join_success": "Ju jeni bashkuar me ekipin e mbështetjes të '{tenantName}'. Identiteti juaj i administratorit ({alias}) është aktivizuar.",
     "org_key_not_found": "Çelësi i organizatës nuk u gjet. Ju lutemi jepni një çelës të vlefshëm org_pub të dhënë nga administratori juaj.",
     "profile_passkey_restored": "Identiteti juaj {roleLabel} i '{tenantName}' u ngarkua dhe u aktivizua me sukses.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Administrator global (WhiteCosmos)",
     "role_user_with_org": "Përdorues ({orgId})",
     "user_connected_to_desk": "U lidhët me sukses me tavolinën e mbështetjes së ndërmarrjes '{tenantName}'. Mund të krijoni bileta menjëherë.",
-    "user_hash_expired": "Periudha e vlefshmërisë prej 14 ditësh për këtë hash përdoruesi ka skaduar.",
+    "user_hash_expired": "Periudha e vlefshmërisë prej 7 ditësh për këtë hash përdoruesi ka skaduar.",
     "user_join_request_sent": "Kërkesa juaj për t'u bashkuar me tavolinën e ndihmës të '{enterpriseName}' u është dërguar administratorëve. Mund të dërgoni bileta sapo të miratohet."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Ky çelës qasjeje me një përdorim është përdorur tashmë dhe nuk është më i vlefshëm.",
     "access_key_quota_exhausted": "Kuota e përdorimit për këtë çelës qasjeje është konsumuar.",
-    "access_key_trial_expired": "Periudha e provës prej 14 ditësh për këtë çelës qasjeje ka skaduar.",
+    "access_key_trial_expired": "Periudha e provës prej 7 ditësh për këtë çelës qasjeje ka skaduar.",
     "admin_verified_success": "Ju jeni bashkuar me ekipin e operacioneve të mbështetjes të '{tenantName}'. Identiteti juaj i administratorit ({alias}) tani është aktiv.",
     "feature_10_blind_access": "10 Shenja të qasjes së verbër",
     "feature_1_admin_recovery": "1 Shenjë rikthimi administratori",
     "feature_sovereign_whitechain": "Infrastrukturë sovrane WhiteChain",
-    "feature_trial_14_days": "Periudhë vlerësimi 14-ditore",
+    "feature_trial_14_days": "Periudhë vlerësimi 7-ditore",
     "founder_verified_success": "Identiteti juaj TheWhite Founder (**) u verifikua me sukses. Privilegjet e plota të themeluesit janë aktive.",
     "global_admin_hash_failed": "Gjenerimi i përmbledhjes së verifikimit të Administratorit global dështoi.",
     "global_admin_verified_success": "Privilegjet tuaja të Administratorit global të '{tenantName}' (WhiteCosmos) tani janë aktive. Po ridrejtoheni në konsolën e menaxhimit.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Ndodhi një gabim gjatë përmirësimit të licencës: {error}",
     "plan_core_package": "Plani CORE",
     "plan_live_package": "Plani LIVE",
-    "plan_trial_14_days": "Provë 14-ditore",
+    "plan_trial_14_days": "Provë 7-ditore",
     "provide_valid_access_key": "Ju lutemi jepni një çelës të vlefshëm qasjeje.",
     "provide_valid_company_name": "Ju lutemi jepni një emër të vlefshëm ndërmarrjeje / kompanie.",
     "provide_valid_license_hash": "Ju lutemi jepni një kod të vlefshëm verifikimi të licencës.",
     "tenant_create_error": "Ndodhi një gabim gjatë krijimit të tavolinës së ndërmarrjes: {error}",
-    "tenant_created_success": "Tavolina juaj e mbështetjes së ndërmarrjes '{tenantName}' dhe çelësat e provës 14-ditore u krijuan me sukses.",
+    "tenant_created_success": "Tavolina juaj e mbështetjes së ndërmarrjes '{tenantName}' dhe çelësat e provës 7-ditore u krijuan me sukses.",
     "user_verified_success": "U lidhët me tavolinën e mbështetjes së ndërmarrjes '{tenantName}' si përdorues."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Hapësira e punës  :",
     "export_field_created_at": "Krijuar më        :",
     "export_field_tenant_id": "ID-ja e ndërmarrjes:",
-    "export_trial_header": "ÇELËSAT E QASJES PËR PROVËN FALAS 14-DITORE",
+    "export_trial_header": "ÇELËSAT E QASJES PËR PROVËN FALAS 7-DITORE",
     "export_admin_key_section": "[1 ÇELËS QASJEJE ADMINISTRATORI]",
     "export_user_keys_section": "[10 ÇELËSA QASJEJE PËRDORUESI]",
     "export_security_notice_title": "SHËNIM I RËNDËSISHËM SIGURIE:",

@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Stiahnuť",
     "image": "Obrázok",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Áno"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licencia a predplatné",
       "subtitle": "Aktívna autorizácia a plán",
       "loading_status": "Zisťuje sa stav licencie...",
-      "trial_14_days_default": "14-dňová skúšobná verzia",
+      "trial_14_days_default": "7-dňová skúšobná verzia",
       "status_free_trial": "Bezplatná skúšobná verzia",
       "status_top_tier": "Najvyšší plán",
       "status_active_plan": "Aktívny plán",
@@ -842,7 +843,7 @@
       "word_placeholder": "Slovo..."
     },
     "genesis_success": {
-      "trial_badge": "14-dňová bezplatná skúšobná verzia",
+      "trial_badge": "7-dňová bezplatná skúšobná verzia",
       "trial_body": "Pre skúšobnú verziu bol lokálne vo vašom zariadení vygenerovaný 1 prístupový kľúč správcu a 10 prístupových kľúčov používateľov.",
       "bundle_admin_key_item": "• 1 prístupový kľúč správcu: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 prístupových kľúčov používateľov: Pripravené a uložené",
@@ -940,8 +941,8 @@
       "protocol_label": "Sieťový protokol",
       "protocol_value": "Cloudflare D1 HTTPS • Nulové osobné údaje • E2EE",
       "license_title": "Licencia a kvóty",
-      "license_subtitle": "14-dňová skúšobná verzia, miesta a plány",
-      "trial_14_days_pill": "14-dňová skúšobná verzia",
+      "license_subtitle": "7-dňová skúšobná verzia, miesta a plány",
+      "trial_14_days_pill": "7-dňová skúšobná verzia",
       "operator_seat_label": "Miesto správcu",
       "customer_quota_label": "Zákaznícka kvóta",
       "extra_licenses_header": "Doplnkové licencie",
@@ -1092,7 +1093,7 @@
         "subtitle": "Predvoľby hlasových hovorov, živej vysielačky a sťahovania potvrdení",
         "voice_label": "Povoliť hlasové hovory",
         "voice_desc": "Prijímať upozornenia na nadviazanie prichádzajúcich hlasových hovorov",
-        "ptt_label": "Živá vysielačka (Push-to-Talk) zapnutá",
+        "ptt_label": "Vysielačka Push-to-Talk v tikete",
         "ptt_desc": "Používať rýchlu hlasovú komunikáciu Push-to-Talk v tikete",
         "receipt_label": "Automaticky sťahovať potvrdenie",
         "receipt_desc": "Ukladať potvrdenie kryptografickej integrity do zariadenia pre uzavreté tikety",
@@ -1100,7 +1101,9 @@
         "rd_label": "Vzdialená plocha zapnutá",
         "rd_desc": "Umožniť špecialistovi podpory nadviazať pripojenie vzdialenej plochy s vaším súhlasom",
         "pii_label": "Automatické maskovanie citlivých údajov v zariadení",
-        "pii_desc": "Platobné karty, čísla dokladov, kódy IBAN a tajné kľúče sa pred opustením zariadenia automaticky maskujú (v súlade s GDPR/KVKK)."
+        "pii_desc": "Platobné karty, čísla dokladov, kódy IBAN a tajné kľúče sa pred opustením zariadenia automaticky maskujú.",
+        "radio_label": "Rádiové vysielanie",
+        "radio_desc": "Počúvať firemné rádiové hlásenia a pripojiť sa k vysielaniu"
       },
       "actions": {
         "save": "Uložiť nastavenia",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Národné doklady a pasy",
         "mask_iban": "Čísla bankových účtov (IBAN / SWIFT)",
         "mask_secrets": "Prístupové kľúče a tajomstvá"
+      },
+      "common": {
+        "user_control_title": "Kontrola používateľa",
+        "user_control_desc": "Umožniť používateľovi zapnúť alebo vypnúť túto funkciu vo vlastných nastaveniach.",
+        "user_initiate_short": "Používateľ môže spustiť",
+        "live_license_title": "Vyžaduje sa licencia WhiteDesk Live",
+        "live_license_confirm_desc": "Pre túto funkciu sa vyžaduje licencia WhiteDesk Live. Chcete zobraziť sekciu Licencií?",
+        "live_license_operator_desc": "Pre túto funkciu sa vyžaduje licencia WhiteDesk Live. Kontaktujte správcu organizácie."
       }
     },
     "cert_export_dialog_title": "Verejný kľúč organizácie {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Neplatný alebo nerozpoznaný kľúč obnovy profilu.",
     "invalid_qr_code": "Neplatný kód QR WhiteDesk. Nenašiel sa žiadny podporovaný autorizačný ani prístupový kľúč.",
     "invalid_user_hash": "Neplatný alebo nerozpoznaný odtlačok používateľa.",
-    "operator_hash_trial_expired": "14-dňové skúšobné obdobie pre tento odtlačok správcu vypršalo.",
+    "operator_hash_trial_expired": "7-dňové skúšobné obdobie pre tento odtlačok správcu vypršalo.",
     "operator_join_success": "Pripojili ste sa k tímu podpory „{tenantName}“. Vaša identita správcu ({alias}) bola aktivovaná.",
     "org_key_not_found": "Kľúč organizácie sa nenašiel. Zadajte prosím platný kľúč org_pub poskytnutý vaším správcom.",
     "profile_passkey_restored": "Vaša identita {roleLabel} pre „{tenantName}“ bola úspešne načítaná a aktivovaná.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Globálny správca (WhiteCosmos)",
     "role_user_with_org": "Používateľ ({orgId})",
     "user_connected_to_desk": "Úspešne pripojené k podnikovému stredisku podpory „{tenantName}“. Môžete okamžite vytvárať tikety.",
-    "user_hash_expired": "14-dňová doba platnosti tohto odtlačku používateľa vypršala.",
+    "user_hash_expired": "7-dňová doba platnosti tohto odtlačku používateľa vypršala.",
     "user_join_request_sent": "Vaša žiadosť o pripojenie k stredisku podpory „{enterpriseName}“ bola odoslaná správcom. Tikety budete môcť odosielať po jej schválení."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Tento jednorazový prístupový kľúč už bol použitý a nie je ďalej platný.",
     "access_key_quota_exhausted": "Kvóta použitia pre tento prístupový kľúč bola vyčerpaná.",
-    "access_key_trial_expired": "14-dňové skúšobné obdobie pre tento prístupový kľúč vypršalo.",
+    "access_key_trial_expired": "7-dňové skúšobné obdobie pre tento prístupový kľúč vypršalo.",
     "admin_verified_success": "Pripojili ste sa k prevádzkovému tímu podpory „{tenantName}“. Vaša identita správcu ({alias}) je teraz aktívna.",
     "feature_10_blind_access": "10 tokenov slepého prístupu",
     "feature_1_admin_recovery": "1 obnovovací token správcu",
     "feature_sovereign_whitechain": "Suverénna infraštruktúra WhiteChain",
-    "feature_trial_14_days": "14-dňové skúšobné obdobie",
+    "feature_trial_14_days": "7-dňové skúšobné obdobie",
     "founder_verified_success": "Vaša identita Zakladateľa TheWhite (**) bola úspešne overená. Plné zakladateľské oprávnenia sú aktívne.",
     "global_admin_hash_failed": "Nepodarilo sa vygenerovať overovací odtlačok globálneho správcu.",
     "global_admin_verified_success": "Vaše oprávnenia globálneho správcu (WhiteCosmos) pre „{tenantName}“ sú teraz aktívne. Presmerováva sa do riadiacej konzoly.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Pri navyšovaní licencie sa vyskytla chyba: {error}",
     "plan_core_package": "Plán CORE",
     "plan_live_package": "Plán LIVE",
-    "plan_trial_14_days": "14-dňová skúšobná verzia",
+    "plan_trial_14_days": "7-dňová skúšobná verzia",
     "provide_valid_access_key": "Zadajte prosím platný prístupový kľúč.",
     "provide_valid_company_name": "Zadajte prosím platný názov podniku / spoločnosti.",
     "provide_valid_license_hash": "Zadajte prosím platný overovací kód licencie.",
     "tenant_create_error": "Pri vytváraní podnikového pracoviska sa vyskytla chyba: {error}",
-    "tenant_created_success": "Vaše podnikové stredisko podpory „{tenantName}“ a 14-dňové skúšobné kľúče boli úspešne vytvorené.",
+    "tenant_created_success": "Vaše podnikové stredisko podpory „{tenantName}“ a 7-dňové skúšobné kľúče boli úspešne vytvorené.",
     "user_verified_success": "Pripojili ste sa k podnikovému stredisku podpory „{tenantName}“ ako používateľ."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Pracovný priestor:",
     "export_field_created_at": "Dátum vytvorenia:",
     "export_field_tenant_id": "ID podniku:",
-    "export_trial_header": "PRÍSTUPOVÉ KĽÚČE 14-DŇOVEJ BEZPLATNEJ SKÚŠOBNEJ VERZIE",
+    "export_trial_header": "PRÍSTUPOVÉ KĽÚČE 7-DŇOVEJ BEZPLATNEJ SKÚŠOBNEJ VERZIE",
     "export_admin_key_section": "[1 PRÍSTUPOVÝ KĽÚČ SPRÁVCU]",
     "export_user_keys_section": "[10 PRÍSTUPOVÝCH KĽÚČOV POUŽÍVATEĽOV]",
     "export_security_notice_title": "DÔLEŽITÉ BEZPEČNOSTNÉ UPOZORNENIE:",

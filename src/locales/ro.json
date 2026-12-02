@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Descarcă",
     "image": "Imagine",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Da"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licență și abonament",
       "subtitle": "Autorizare activă și plan",
       "loading_status": "Se interoghează starea licenței...",
-      "trial_14_days_default": "Perioadă de probă de 14 zile",
+      "trial_14_days_default": "Perioadă de probă de 7 zile",
       "status_free_trial": "Perioadă de probă gratuită",
       "status_top_tier": "Plan de nivel superior",
       "status_active_plan": "Plan activ",
@@ -842,7 +843,7 @@
       "word_placeholder": "Cuvânt..."
     },
     "genesis_success": {
-      "trial_badge": "Perioadă de probă gratuită de 14 zile",
+      "trial_badge": "Perioadă de probă gratuită de 7 zile",
       "trial_body": "1 cheie de acces pentru administrator și 10 chei de acces pentru utilizatori au fost generate local pe dispozitivul dvs. pentru perioada de probă.",
       "bundle_admin_key_item": "• 1 Cheie de acces Administrator: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Chei de acces Utilizator: Pregătite și salvate",
@@ -940,8 +941,8 @@
       "protocol_label": "Protocol de rețea",
       "protocol_value": "Cloudflare D1 HTTPS • Zero date personale • E2EE",
       "license_title": "Licență și cote",
-      "license_subtitle": "Perioadă de probă de 14 zile, locuri și planuri",
-      "trial_14_days_pill": "Probă 14 zile",
+      "license_subtitle": "Perioadă de probă de 7 zile, locuri și planuri",
+      "trial_14_days_pill": "Probă 7 zile",
       "operator_seat_label": "Loc administrator",
       "customer_quota_label": "Cotă clienți",
       "extra_licenses_header": "Licențe suplimentare",
@@ -1092,7 +1093,7 @@
         "subtitle": "Preferințe pentru apeluri vocale, radio în direct și descărcarea chitanțelor",
         "voice_label": "Activează apelurile vocale",
         "voice_desc": "Acceptă notificările de inițiere a apelurilor vocale primite",
-        "ptt_label": "Radio în direct (Apasă și vorbește) activat",
+        "ptt_label": "Apasă și vorbește în tichet",
         "ptt_desc": "Utilizează comunicarea vocală rapidă Apasă și vorbește în tichet",
         "receipt_label": "Descărcare automată chitanță",
         "receipt_desc": "Salvează pe dispozitiv chitanța criptografică de integritate pentru tichetele închise",
@@ -1100,7 +1101,9 @@
         "rd_label": "Desktop la distanță activat",
         "rd_desc": "Permite specialistului de asistență să stabilească o conexiune desktop la distanță cu aprobarea dvs.",
         "pii_label": "Mascare automată pe dispozitiv a datelor sensibile",
-        "pii_desc": "Cardurile de plată, CNP-urile, codurile IBAN și cheile secrete sunt mascate automat înainte de a părăsi dispozitivul dvs. (Conform GDPR/KVKK)."
+        "pii_desc": "Cardurile de plată, CNP-urile, codurile IBAN și cheile secrete sunt mascate automat înainte de a părăsi dispozitivul dvs..",
+        "radio_label": "Transmisie radio",
+        "radio_desc": "Ascultă anunțurile radio corporative și participă la transmisiuni"
       },
       "actions": {
         "save": "Salvează setările",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Acte naționale și pașapoarte",
         "mask_iban": "Numere de cont bancar (IBAN / SWIFT)",
         "mask_secrets": "Chei de acces și secrete"
+      },
+      "common": {
+        "user_control_title": "Control utilizator",
+        "user_control_desc": "Permite utilizatorului să activeze sau să dezactiveze această funcție din preferințe.",
+        "user_initiate_short": "Utilizatorul poate iniția",
+        "live_license_title": "Licență WhiteDesk Live necesară",
+        "live_license_confirm_desc": "Această funcție necesită licența WhiteDesk Live. Doriți să vedeți secțiunea Licențe?",
+        "live_license_operator_desc": "Această funcție necesită licența WhiteDesk Live. Contactați administratorul organizației."
       }
     },
     "cert_export_dialog_title": "Cheie publică organizație {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Cheie de recuperare a profilului nevalidă sau nerecunoscută.",
     "invalid_qr_code": "Cod QR WhiteDesk nevalid. Nu a fost găsită nicio cheie de autorizare sau alăturare acceptată.",
     "invalid_user_hash": "Hash de utilizator nevalid sau nerecunoscut.",
-    "operator_hash_trial_expired": "Perioada de probă de 14 zile pentru acest hash de administrator a expirat.",
+    "operator_hash_trial_expired": "Perioada de probă de 7 zile pentru acest hash de administrator a expirat.",
     "operator_join_success": "V-ați alăturat echipei de asistență '{tenantName}'. Identitatea dvs. de Administrator ({alias}) a fost activată.",
     "org_key_not_found": "Cheia organizației nu a fost găsită. Vă rugăm să introduceți o cheie org_pub validă furnizată de administratorul dvs.",
     "profile_passkey_restored": "Identitatea dvs. {roleLabel} pentru '{tenantName}' a fost încărcată și activată cu succes.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Administrator Global (WhiteCosmos)",
     "role_user_with_org": "Utilizator ({orgId})",
     "user_connected_to_desk": "Conectat cu succes la biroul de asistență corporativă '{tenantName}'. Puteți crea tichete imediat.",
-    "user_hash_expired": "Perioada de valabilitate de 14 zile pentru acest hash de utilizator a expirat.",
+    "user_hash_expired": "Perioada de valabilitate de 7 zile pentru acest hash de utilizator a expirat.",
     "user_join_request_sent": "Solicitarea dvs. de a vă alătura biroului de asistență '{enterpriseName}' a fost trimisă administratorilor. Puteți trimite tichete odată ce este aprobată."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Această cheie de acces de unică folosință a fost deja utilizată și nu mai este validă.",
     "access_key_quota_exhausted": "Cota de utilizare pentru această cheie de acces a fost epuizată.",
-    "access_key_trial_expired": "Perioada de probă de 14 zile pentru această cheie de acces a expirat.",
+    "access_key_trial_expired": "Perioada de probă de 7 zile pentru această cheie de acces a expirat.",
     "admin_verified_success": "V-ați alăturat echipei de operațiuni de asistență '{tenantName}'. Identitatea dvs. de administrator ({alias}) este acum activă.",
     "feature_10_blind_access": "10 Jetoane de acces orb",
     "feature_1_admin_recovery": "1 Jeton de recuperare administrator",
     "feature_sovereign_whitechain": "Infrastructură suverană WhiteChain",
-    "feature_trial_14_days": "Perioadă de evaluare de 14 zile",
+    "feature_trial_14_days": "Perioadă de evaluare de 7 zile",
     "founder_verified_success": "Identitatea dvs. TheWhite Fondator (**) a fost verificată cu succes. Privilegiile complete de fondator sunt active.",
     "global_admin_hash_failed": "Generarea rezumatului de verificare pentru Administratorul Global a eșuat.",
     "global_admin_verified_success": "Privilegiile dvs. de Administrator Global (WhiteCosmos) pentru '{tenantName}' sunt acum active. Se redirecționează către consola de administrare.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "A apărut o eroare la actualizarea licenței: {error}",
     "plan_core_package": "Plan CORE",
     "plan_live_package": "Plan LIVE",
-    "plan_trial_14_days": "Perioadă de probă de 14 zile",
+    "plan_trial_14_days": "Perioadă de probă de 7 zile",
     "provide_valid_access_key": "Vă rugăm să furnizați o cheie de acces validă.",
     "provide_valid_company_name": "Vă rugăm să furnizați un nume valid de companie / organizație.",
     "provide_valid_license_hash": "Vă rugăm să introduceți un cod valid de verificare a licenței.",
     "tenant_create_error": "A apărut o eroare la crearea biroului corporativ: {error}",
-    "tenant_created_success": "Biroul dvs. de asistență corporativă '{tenantName}' și cheile de probă pentru 14 zile au fost create cu succes.",
+    "tenant_created_success": "Biroul dvs. de asistență corporativă '{tenantName}' și cheile de probă pentru 7 zile au fost create cu succes.",
     "user_verified_success": "V-ați conectat la biroul de asistență corporativă '{tenantName}' ca utilizator."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Spațiu de lucru:",
     "export_field_created_at": "Creat la:",
     "export_field_tenant_id": "ID companie:",
-    "export_trial_header": "CHEI DE ACCES PENTRU PERIOADA DE PROBĂ GRATUITĂ DE 14 ZILE",
+    "export_trial_header": "CHEI DE ACCES PENTRU PERIOADA DE PROBĂ GRATUITĂ DE 7 ZILE",
     "export_admin_key_section": "[1 CHEIE DE ACCES ADMINISTRATOR]",
     "export_user_keys_section": "[10 CHEI DE ACCES UTILIZATOR]",
     "export_security_notice_title": "NOTIFICARE IMPORTANTĂ DE SECURITATE:",

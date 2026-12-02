@@ -12,6 +12,7 @@ import {
   Keyboard,
   RefreshControl,
   useWindowDimensions,
+  DeviceEventEmitter,
 } from 'react-native';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +36,7 @@ import {
   AppRequestEntry,
   TenantEntry,
   ApprovalEntry,
+  TenantLicenseData,
   CURRENT_APP_ID,
 } from '../services/helpDeskService';
 import { TenantLogo } from '../components/TenantLogo';
@@ -73,6 +75,13 @@ import { HelpDeskModalsContainer, HelpDeskModalsContainerProps } from '../compon
 import { exportOrgPubCertificate } from '../components/helpdesk/station/certUtils';
 import { voiceCallService } from '../services/voiceCallService';
 import { NotificationService } from '../services/notificationService';
+import {
+  hasLiveCapabilities,
+  resolveNativePushPermissions,
+  resolveRadioBroadcastVisibility,
+  resolveTicketDetailActions,
+  resolveUserPreferenceLocks,
+} from '../services/helpdesk/featurePolicyResolver';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -145,12 +154,56 @@ export default function HelpDeskScreen() {
   const [sdkIntegrationVisible, setSdkIntegrationVisible] = useState(false);
   const [adminRatingsVisible, setAdminRatingsVisible] = useState(false);
 
-  // Advanced Features & User Preferences States
+  // Advanced Features, License & User Preferences States
   const [advancedFeaturesConfig, setAdvancedFeaturesConfig] = useState<AdvancedFeaturesConfig>(DEFAULT_ADVANCED_FEATURES_CONFIG);
   const [userAdvancedPrefs, setUserAdvancedPrefs] = useState<UserAdvancedPreferences>(DEFAULT_USER_ADVANCED_PREFERENCES);
   const [ticketClientPrefs, setTicketClientPrefs] = useState<UserAdvancedPreferences>(DEFAULT_USER_ADVANCED_PREFERENCES);
   const [userPrefsModalVisible, setUserPrefsModalVisible] = useState(false);
   const [savingAdvancedConfig, setSavingAdvancedConfig] = useState(false);
+  const [activeLicense, setActiveLicense] = useState<TenantLicenseData | null>(null);
+
+  const refreshActiveLicense = useCallback(async (entOverride?: string) => {
+    const entId = (entOverride || activeEnterpriseBlindId || 'default').trim();
+    if (!entId || entId === 'all') return;
+    try {
+      const localLic = await helpDeskService.getTenantActiveLicense(entId, false);
+      if (localLic) setActiveLicense(localLic);
+      const remoteLic = await helpDeskService.fetchAndCacheTenantLicenseFromD1(entId);
+      if (remoteLic) setActiveLicense(remoteLic);
+    } catch {}
+  }, [activeEnterpriseBlindId]);
+
+  useEffect(() => {
+    void refreshActiveLicense();
+  }, [refreshActiveLicense]);
+
+  useEffect(() => {
+    const cfgSub = DeviceEventEmitter.addListener('onAdvancedConfigUpdated', (evt: any) => {
+      if (evt?.config) setAdvancedFeaturesConfig(evt.config);
+    });
+    const prefSub = DeviceEventEmitter.addListener('onUserPrefsUpdated', (evt: any) => {
+      if (evt?.prefs) setUserAdvancedPrefs(evt.prefs);
+    });
+    return () => {
+      cfgSub.remove();
+      prefSub.remove();
+    };
+  }, []);
+
+  const hasLiveLicense = useMemo(
+    () => hasLiveCapabilities(activeLicense, isFounder),
+    [activeLicense, isFounder]
+  );
+
+  useEffect(() => {
+    const perms = resolveNativePushPermissions(
+      advancedFeaturesConfig,
+      userAdvancedPrefs,
+      hasLiveLicense,
+      isAdmin
+    );
+    NotificationService.setFeaturePermissions(perms);
+  }, [advancedFeaturesConfig, userAdvancedPrefs, hasLiveLicense, isAdmin]);
 
   // Button Theme State
   const [buttonTheme, setButtonTheme] = useState<ButtonTheme>(buttonThemeService.getDefaultTheme());
@@ -362,6 +415,7 @@ export default function HelpDeskScreen() {
     advancedFeaturesConfig,
     userAdvancedPrefs,
     ticketClientPrefs,
+    hasLiveLicense,
   });
 
   const {
@@ -714,6 +768,8 @@ export default function HelpDeskScreen() {
     orgsList,
     appsList,
     selectedTenantBlindId,
+    hasLiveLicense,
+    onRefreshLicense: () => refreshActiveLicense(),
     onSelectTenant: async (blindId: string) => {
       setSelectedTenantBlindId(blindId);
       const matched = tenantsList.find(t => t.enterprise_blind_id === blindId);
@@ -727,6 +783,7 @@ export default function HelpDeskScreen() {
         if (targetName) handleSetPttTenantName(targetName);
         voiceCallService.setActiveEnterpriseBlindId(blindId);
         NotificationService.setOwnTenantId(blindId);
+        void refreshActiveLicense(blindId);
       }
 
       await loadConsoleData(blindId);
@@ -970,10 +1027,13 @@ export default function HelpDeskScreen() {
             orgsList={orgsList}
             appsList={appsList}
             onResetHierarchyFilters={handleResetHierarchyFilters}
-            showRadioBroadcastBar={
-              Boolean(advancedFeaturesConfig?.pushToTalk?.radioEnabled ?? advancedFeaturesConfig?.pushToTalk?.enabled) &&
-              (isAdmin || Boolean(advancedFeaturesConfig?.pushToTalk?.allowGroupBroadcast ?? advancedFeaturesConfig?.pushToTalk?.allowUserPtt))
-            }
+            showRadioBroadcastBar={resolveRadioBroadcastVisibility({
+              config: advancedFeaturesConfig,
+              hasLive: hasLiveLicense,
+              isAdmin,
+              ownPrefs: userAdvancedPrefs,
+              userOrgId: myAdminOrgId,
+            })}
             onRadioBroadcastPress={handleOrgGroupPttPress}
             buttonTheme={buttonTheme}
           />
@@ -1082,8 +1142,19 @@ export default function HelpDeskScreen() {
             setAttachDiagnostics={setAttachDiagnostics}
             onMainMenuPress={() => setAdminMenuVisible(true)}
             onRemoteDesktopPress={handleRemoteDesktopPress}
-            showRemoteDesktop={advancedFeaturesConfig?.remoteDesktop?.enabled !== false}
-            userRemoteDesktopEnabled={userAdvancedPrefs?.remoteDesktopEnabled !== false}
+            showRemoteDesktop={
+              resolveTicketDetailActions({
+                config: advancedFeaturesConfig,
+                hasLive: hasLiveLicense,
+                isAdmin,
+                ownPrefs: userAdvancedPrefs,
+                isClosed: selectedTicket?.status === 'resolved' || selectedTicket?.status === 'closed',
+              }).showRemoteDesktop
+            }
+            userRemoteDesktopEnabled={
+              resolveUserPreferenceLocks(advancedFeaturesConfig, userAdvancedPrefs, hasLiveLicense)
+                .remoteDesktop.value
+            }
             userRemoteDesktopScope={userAdvancedPrefs?.remoteDesktopScope || 'in_app'}
             isTransferMode={ticketState.isTransferMode}
             selectedTransferAdmin={ticketState.selectedTransferAdmin}

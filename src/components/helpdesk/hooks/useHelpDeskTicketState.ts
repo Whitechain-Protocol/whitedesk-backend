@@ -36,6 +36,10 @@ import {
   CatalogItem,
 } from '../types';
 import { useTicketFilter } from './useTicketFilter';
+import {
+  resolveEffectivePiiOptions,
+  resolveUserPreferenceLocks,
+} from '../../../services/helpdesk/featurePolicyResolver';
 
 export interface UseHelpDeskTicketStateProps {
   language: 'tr' | 'en';
@@ -534,22 +538,9 @@ export function useHelpDeskTicketState({
       ]);
       if (cfg) setAdvancedFeaturesConfig(cfg);
       setTicketMessages(msgs);
-      if (isAdmin) {
-        const clientTargetId = ticket.user_white_id || ticket.user_blind_id;
-        if (clientTargetId) {
-          const clientPrefs = await helpDeskService.getUserAdvancedPreferences(clientTargetId);
-          setTicketClientPrefs(clientPrefs);
-        }
-      } else {
+      if (!isAdmin) {
         const myPrefs = await helpDeskService.getUserAdvancedPreferences(ownWhiteId);
         setUserAdvancedPrefs(myPrefs);
-        const adminTargetId = ticket.assigned_admin_blind_id;
-        if (adminTargetId) {
-          const admPrefs = await helpDeskService.getUserAdvancedPreferences(adminTargetId);
-          setTicketClientPrefs(admPrefs);
-        } else {
-          setTicketClientPrefs(DEFAULT_USER_ADVANCED_PREFERENCES);
-        }
       }
       setTimeout(() => {
         messagesScrollRef.current?.scrollToEnd({ animated: false });
@@ -656,10 +647,10 @@ export function useHelpDeskTicketState({
           messageHashes: msgHashes,
         });
 
-        const autoDownload = Boolean(
-          advancedFeaturesConfig.proofOfIntegrity.autoDownloadReceipt &&
-          userAdvancedPrefs.autoDownloadReceipt !== false
-        );
+        const locks = resolveUserPreferenceLocks(advancedFeaturesConfig, userAdvancedPrefs, true);
+        const autoDownload = isAdmin
+          ? Boolean(advancedFeaturesConfig.proofOfIntegrity.autoDownloadReceipt)
+          : locks.autoDownloadReceipt.value;
 
         if (autoDownload) {
           const filename = `whitedesk_receipt_${ticketId.substring(0, 8)}.json`;
@@ -812,9 +803,10 @@ export function useHelpDeskTicketState({
       }
 
       // Cihazda Otomatik Hassas Veri Maskeleme (Client-Side PII Redaction)
-      if (userAdvancedPrefs?.piiRedactionEnabled !== false) {
-        finalSubject = piiSanitizer.sanitize(finalSubject).sanitizedText;
-        finalMessage = piiSanitizer.sanitize(finalMessage).sanitizedText;
+      const piiOpts = resolveEffectivePiiOptions(advancedFeaturesConfig, userAdvancedPrefs, isAdmin);
+      if (piiOpts) {
+        finalSubject = piiSanitizer.sanitize(finalSubject, piiOpts).sanitizedText;
+        finalMessage = piiSanitizer.sanitize(finalMessage, piiOpts).sanitizedText;
       }
 
       let filesToProcess = [...attachedFiles];
@@ -912,8 +904,9 @@ export function useHelpDeskTicketState({
   const handleReplyTicket = useCallback(async () => {
     if (!selectedTicket || (!replyText.trim() && attachedFiles.length === 0) || sending) return;
     const rawText = replyText.trim();
-    const textToSend = userAdvancedPrefs?.piiRedactionEnabled !== false
-      ? piiSanitizer.sanitize(rawText).sanitizedText
+    const piiOpts = resolveEffectivePiiOptions(advancedFeaturesConfig, userAdvancedPrefs, isAdmin);
+    const textToSend = piiOpts
+      ? piiSanitizer.sanitize(rawText, piiOpts).sanitizedText
       : rawText;
     let filesToProcess = [...attachedFiles];
     diagnosticRecorder.recordAction(i18nService.t('helpdesk.diag_reply_sent', { id: selectedTicket.id }), {

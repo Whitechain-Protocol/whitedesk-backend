@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Prenesi",
     "image": "Slika",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Da"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licenca in naročnina",
       "subtitle": "Aktivno pooblastilo in paket",
       "loading_status": "Poizvedovanje o stanju licence...",
-      "trial_14_days_default": "14-dnevni preizkus",
+      "trial_14_days_default": "7-dnevni preizkus",
       "status_free_trial": "Brezplačni preizkus",
       "status_top_tier": "Najvišji paket",
       "status_active_plan": "Aktivni paket",
@@ -842,7 +843,7 @@
       "word_placeholder": "Beseda..."
     },
     "genesis_success": {
-      "trial_badge": "14-dnevni brezplačni preizkus",
+      "trial_badge": "7-dnevni brezplačni preizkus",
       "trial_body": "Za preizkus sta bila lokalno v vaši napravi ustvarjena 1 dostopni ključ skrbnika in 10 dostopnih ključev uporabnikov.",
       "bundle_admin_key_item": "• 1 dostopni ključ skrbnika: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 dostopnih ključev uporabnikov: Pripravljenih in shranjenih",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokol",
       "protocol_value": "Cloudflare D1 HTTPS • Ničelni osebni podatki • E2EE",
       "license_title": "Licenca in kvote",
-      "license_subtitle": "14-dnevni preizkus, mesta in paketi",
-      "trial_14_days_pill": "14-dnevni preizkus",
+      "license_subtitle": "7-dnevni preizkus, mesta in paketi",
+      "trial_14_days_pill": "7-dnevni preizkus",
       "operator_seat_label": "Skrbniško mesto",
       "customer_quota_label": "Kvota strank",
       "extra_licenses_header": "Dodatne licence",
@@ -1092,7 +1093,7 @@
         "subtitle": "Nastavitve glasovnih klicev, radia v živo in prenosa potrdil",
         "voice_label": "Omogoči glasovne klice",
         "voice_desc": "Sprejemaj obvestila o rokovanju za dohodne glasovne klice",
-        "ptt_label": "Radio v živo (pritisni in govori) omogočen",
+        "ptt_label": "Pritisni in govori v zahtevku",
         "ptt_desc": "Uporabljaj hitro glasovno komunikacijo pritisni in govori v zahtevkih",
         "receipt_label": "Samodejni prenos potrdila",
         "receipt_desc": "Shrani kriptografsko potrdilo o celovitosti v napravo za zaprte zahtevke",
@@ -1100,7 +1101,9 @@
         "rd_label": "Oddaljeno namizje omogočeno",
         "rd_desc": "Dovoli strokovnjaku za podporo vzpostavitev povezave oddaljenega namizja z vašo odobritvijo",
         "pii_label": "Samodejno zakrivanje občutljivih podatkov v napravi",
-        "pii_desc": "Plačilne kartice, osebne identifikacijske številke, številke IBAN in skrivni ključi se samodejno zakrijejo, preden zapustijo vašo napravo (skladno z GDPR/KVKK)."
+        "pii_desc": "Plačilne kartice, osebne identifikacijske številke, številke IBAN in skrivni ključi se samodejno zakrijejo, preden zapustijo vašo napravo.",
+        "radio_label": "Radijsko oddajanje",
+        "radio_desc": "Poslušajte korporativna radijska obvestila in se pridružite oddajam"
       },
       "actions": {
         "save": "Shrani nastavitve",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Nacionalni dokumenti in potni listi",
         "mask_iban": "Številke bančnih računov (IBAN / SWIFT)",
         "mask_secrets": "Dostopni ključi in skrivnosti"
+      },
+      "common": {
+        "user_control_title": "Uporabniški nadzor",
+        "user_control_desc": "Omogoči uporabniku vklop ali izklop te funkcije v lastnih nastavitvah.",
+        "user_initiate_short": "Uporabnik lahko začne",
+        "live_license_title": "Zahtevana je licenca WhiteDesk Live",
+        "live_license_confirm_desc": "Za to funkcijo je zahtevana licenca WhiteDesk Live. Želite odpreti razdelek Licenc?",
+        "live_license_operator_desc": "Za to funkcijo je zahtevana licenca WhiteDesk Live. Obrnite se na skrbnika organizacije."
       }
     },
     "cert_export_dialog_title": "Javni ključ organizacije {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Neveljaven ali neprepoznan ključ za obnovitev profila.",
     "invalid_qr_code": "Neveljavna koda QR WhiteDesk. Najden ni bil noben podprt ključ za pooblastilo ali pridružitev.",
     "invalid_user_hash": "Neveljavna ali neprepoznana zgoščena vrednost uporabnika.",
-    "operator_hash_trial_expired": "14-dnevno preizkusno obdobje za to zgoščeno vrednost skrbnika je poteklo.",
+    "operator_hash_trial_expired": "7-dnevno preizkusno obdobje za to zgoščeno vrednost skrbnika je poteklo.",
     "operator_join_success": "Pridružili ste se podporni ekipi '{tenantName}'. Vaša identiteta skrbnika ({alias}) je bila aktivirana.",
     "org_key_not_found": "Ključ organizacije ni bil najden. Vnesite veljaven ključ org_pub, ki vam ga je priskrbel skrbnik.",
     "profile_passkey_restored": "Vaša identiteta {roleLabel} v '{tenantName}' je bila uspešno naložena in aktivirana.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Globalni skrbnik (WhiteCosmos)",
     "role_user_with_org": "Uporabnik ({orgId})",
     "user_connected_to_desk": "Uspešno povezano s korporativno podporno službo '{tenantName}'. Zahtevke lahko ustvarite takoj.",
-    "user_hash_expired": "14-dnevno obdobje veljavnosti za to zgoščeno vrednost uporabnika je poteklo.",
+    "user_hash_expired": "7-dnevno obdobje veljavnosti za to zgoščeno vrednost uporabnika je poteklo.",
     "user_join_request_sent": "Vaša zahteva za pridružitev podporni službi '{enterpriseName}' je bila poslana skrbnikom. Zahtevke boste lahko oddajali po odobritvi."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Ta enkratni dostopni ključ je bil že uporabljen in ni več veljaven.",
     "access_key_quota_exhausted": "Kvota uporabe za ta dostopni ključ je izčrpana.",
-    "access_key_trial_expired": "14-dnevno preizkusno obdobje za ta dostopni ključ je poteklo.",
+    "access_key_trial_expired": "7-dnevno preizkusno obdobje za ta dostopni ključ je poteklo.",
     "admin_verified_success": "Pridružili ste se operativni ekipi za podporo '{tenantName}'. Vaša identiteta skrbnika ({alias}) je zdaj aktivna.",
     "feature_10_blind_access": "10 slepih dostopnih žetonov",
     "feature_1_admin_recovery": "1 obnovitveni žeton skrbnika",
     "feature_sovereign_whitechain": "Suverena infrastruktura WhiteChain",
-    "feature_trial_14_days": "14-dnevno ocenjevalno obdobje",
+    "feature_trial_14_days": "7-dnevno ocenjevalno obdobje",
     "founder_verified_success": "Vaša identiteta Ustanovitelja TheWhite (**) je bila uspešno preverjena. Polne ustanoviteljske pravice so aktivne.",
     "global_admin_hash_failed": "Ustvarjanje potrditvenega izvlečka globalnega skrbnika ni uspelo.",
     "global_admin_verified_success": "Vaše pravice globalnega skrbnika (WhiteCosmos) za '{tenantName}' so zdaj aktivne. Preusmerjanje v upravljalno konzolo.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Pri nadgradnji licence je prišlo do napake: {error}",
     "plan_core_package": "Paket CORE",
     "plan_live_package": "Paket LIVE",
-    "plan_trial_14_days": "14-dnevni preizkus",
+    "plan_trial_14_days": "7-dnevni preizkus",
     "provide_valid_access_key": "Navedite veljaven dostopni ključ.",
     "provide_valid_company_name": "Navedite veljavno ime podjetja / družbe.",
     "provide_valid_license_hash": "Vnesite veljavno kodo za preverjanje licence.",
     "tenant_create_error": "Pri ustvarjanju korporativnega centra za podporo je prišlo do napake: {error}",
-    "tenant_created_success": "Vaš korporativni center za podporo '{tenantName}' in 14-dnevni preizkusni ključi so bili uspešno ustvarjeni.",
+    "tenant_created_success": "Vaš korporativni center za podporo '{tenantName}' in 7-dnevni preizkusni ključi so bili uspešno ustvarjeni.",
     "user_verified_success": "Kot uporabnik ste se povezali s korporativnim centrom za podporo '{tenantName}'."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Delovni prostor:",
     "export_field_created_at": "Ustvarjeno dne:",
     "export_field_tenant_id": "ID podjetja:",
-    "export_trial_header": "DOSTOPNI KLJUČI 14-DNEVNEGA BREZPLAČNEGA PREIZKUSA",
+    "export_trial_header": "DOSTOPNI KLJUČI 7-DNEVNEGA BREZPLAČNEGA PREIZKUSA",
     "export_admin_key_section": "[1 DOSTOPNI KLJUČ SKRBNIKA]",
     "export_user_keys_section": "[10 DOSTOPNIH KLJUČEV UPORABNIKOV]",
     "export_security_notice_title": "POMEMBNO VARNOSTNO OBVESTILO:",

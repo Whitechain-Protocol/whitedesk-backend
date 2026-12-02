@@ -10,19 +10,28 @@ interface OrgRadioPolicyProps {
   getLabel?: (a: string, b?: string, c?: string) => string;
   orgList: Array<{ org_id: string; name: string }>;
   language?: string;
+  hasLiveLicense?: boolean;
+  onRequireLiveLicense?: () => void;
 }
 
 export const OrgRadioPolicy: React.FC<OrgRadioPolicyProps> = ({
   config,
   onChange,
   orgList,
+  hasLiveLicense = true,
+  onRequireLiveLicense,
 }) => {
   const { t } = useTranslation();
-  const radioEnabled = config.pushToTalk.radioEnabled ?? true;
-  const allowGroupBroadcast = config.pushToTalk.allowGroupBroadcast ?? false;
+  const radioEnabled = hasLiveLicense && (config.pushToTalk.radioEnabled ?? true);
+  const allowUserControl = config.pushToTalk.allowUserRadioToggle ?? true;
+  const allowGroupBroadcast = config.pushToTalk.allowGroupBroadcast ?? true;
 
   const handleToggleRadio = (val: boolean) => {
-    onChange(prev => ({
+    if (!hasLiveLicense) {
+      onRequireLiveLicense?.();
+      return;
+    }
+    onChange((prev) => ({
       ...prev,
       pushToTalk: {
         ...prev.pushToTalk,
@@ -31,8 +40,18 @@ export const OrgRadioPolicy: React.FC<OrgRadioPolicyProps> = ({
     }));
   };
 
+  const handleToggleUserControl = (val: boolean) => {
+    onChange((prev) => ({
+      ...prev,
+      pushToTalk: {
+        ...prev.pushToTalk,
+        allowUserRadioToggle: val,
+      },
+    }));
+  };
+
   const handleToggleGroupBroadcast = (val: boolean) => {
-    onChange(prev => ({
+    onChange((prev) => ({
       ...prev,
       pushToTalk: {
         ...prev.pushToTalk,
@@ -42,7 +61,7 @@ export const OrgRadioPolicy: React.FC<OrgRadioPolicyProps> = ({
   };
 
   const handleToggleRadioOrg = (orgId: string) => {
-    onChange(prev => {
+    onChange((prev) => {
       const current = prev.pushToTalk.allowedOrgs || [];
       const updated = current.includes(orgId)
         ? current.filter((id: string) => id !== orgId)
@@ -58,11 +77,15 @@ export const OrgRadioPolicy: React.FC<OrgRadioPolicyProps> = ({
   };
 
   return (
-    <View style={styles.cardItem}>
-      {/* Ana Başlık ve Toggle: Telsiz Yayını */}
-      <View style={styles.cardHeaderRow}>
-        <View style={[styles.iconBox, { backgroundColor: '#F0FDF4' }]}>
-          <Radio size={18} color="#16A34A" strokeWidth={2.2} />
+    <View style={[styles.cardItem, !hasLiveLicense && styles.cardPassive]}>
+      <TouchableOpacity
+        style={styles.cardHeaderRow}
+        activeOpacity={hasLiveLicense ? 1 : 0.75}
+        disabled={hasLiveLicense}
+        onPress={() => onRequireLiveLicense?.()}
+      >
+        <View style={[styles.iconBox, { backgroundColor: hasLiveLicense ? '#F0FDF4' : '#F1F5F9' }]}>
+          <Radio size={18} color={hasLiveLicense ? '#16A34A' : '#94A3B8'} strokeWidth={2.2} />
         </View>
         <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={styles.cardTitle}>
@@ -72,21 +95,43 @@ export const OrgRadioPolicy: React.FC<OrgRadioPolicyProps> = ({
             {t('settings.advanced_features.radio.description')}
           </Text>
         </View>
-        <Switch
-          value={radioEnabled}
-          onValueChange={handleToggleRadio}
-          trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
-          thumbColor={radioEnabled ? '#16A34A' : '#FFFFFF'}
-        />
-      </View>
+        <View pointerEvents={hasLiveLicense ? 'auto' : 'none'}>
+          <Switch
+            value={radioEnabled}
+            onValueChange={handleToggleRadio}
+            trackColor={
+              hasLiveLicense
+                ? { false: '#CBD5E1', true: '#86EFAC' }
+                : { false: '#E2E8F0', true: '#CBD5E1' }
+            }
+            thumbColor={!hasLiveLicense ? '#94A3B8' : radioEnabled ? '#16A34A' : '#FFFFFF'}
+          />
+        </View>
+      </TouchableOpacity>
 
-      {/* Alt Toggle: Grup üyeleri yayın başlatabilir */}
       {radioEnabled && (
         <>
           <View style={styles.subRow}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.subRowTitle}>
-                {t('settings.advanced_features.radio.user_permission_title')}
+                {t('settings.advanced_features.common.user_control_title')}
+              </Text>
+              <Text style={styles.subRowDesc}>
+                {t('settings.advanced_features.common.user_control_desc')}
+              </Text>
+            </View>
+            <Switch
+              value={allowUserControl}
+              onValueChange={handleToggleUserControl}
+              trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
+              thumbColor={allowUserControl ? '#16A34A' : '#FFFFFF'}
+            />
+          </View>
+
+          <View style={styles.subRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.subRowTitle}>
+                {t('settings.advanced_features.common.user_initiate_short')}
               </Text>
               <Text style={styles.subRowDesc}>
                 {t('settings.advanced_features.radio.user_permission_desc')}
@@ -100,18 +145,18 @@ export const OrgRadioPolicy: React.FC<OrgRadioPolicyProps> = ({
             />
           </View>
 
-          {/* Aktif Telsiz Kanalları */}
           {orgList && orgList.length > 0 && (
             <View style={styles.channelsBox}>
               <Text style={styles.subOptionLabel}>
                 {t('settings.advanced_features.radio.allowed_channels_label')}
               </Text>
               <View style={styles.pillWrap}>
-                {orgList.map(org => {
+                {orgList.map((org) => {
                   const isSelected = (config.pushToTalk.allowedOrgs || []).includes(org.org_id);
-                  const orgDisplayName = org.org_id === 'default' || org.name === 'default' 
-                    ? t('settings.advanced_features.radio.default_org_name')
-                    : (org.name || t('settings.advanced_features.radio.department_fallback'));
+                  const orgDisplayName =
+                    org.org_id === 'default' || org.name === 'default'
+                      ? t('settings.advanced_features.radio.default_org_name')
+                      : org.name || t('settings.advanced_features.radio.department_fallback');
                   return (
                     <TouchableOpacity
                       key={`radio_${org.org_id}`}
@@ -148,6 +193,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.03,
     shadowRadius: 3,
     elevation: 1,
+  },
+  cardPassive: {
+    opacity: 0.65,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -207,24 +255,23 @@ const styles = StyleSheet.create({
   orgPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
   },
   orgPillActive: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#86EFAC',
+    borderColor: '#16A34A',
+    backgroundColor: '#F0FDF4',
   },
   orgPillText: {
-    fontSize: 12,
+    fontSize: 11.5,
+    fontWeight: '600',
     color: '#475569',
-    fontWeight: '500',
   },
   orgPillTextActive: {
     color: '#15803D',
-    fontWeight: '700',
   },
 });

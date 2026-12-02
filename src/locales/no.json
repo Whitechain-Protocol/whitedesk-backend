@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Last ned",
     "image": "Bilde",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Ja"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Lisens & Abonnement",
       "subtitle": "Aktiv autorisasjon & plan",
       "loading_status": "Sjekker lisensstatus...",
-      "trial_14_days_default": "14-dagers prøveperiode",
+      "trial_14_days_default": "7-dagers prøveperiode",
       "status_free_trial": "Gratis prøveperiode",
       "status_top_tier": "Høyeste plannivå",
       "status_active_plan": "Aktiv plan",
@@ -842,7 +843,7 @@
       "word_placeholder": "Ord..."
     },
     "genesis_success": {
-      "trial_badge": "14 dagers gratis prøveperiode",
+      "trial_badge": "7 dagers gratis prøveperiode",
       "trial_body": "1 tilgangsnøkkel for administrator og 10 tilgangsnøkler for brukere er generert lokalt på enheten din for prøveperioden.",
       "bundle_admin_key_item": "• 1 tilgangsnøkkel for administrator: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 tilgangsnøkler for brukere: Klargjort og lagret",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokoll",
       "protocol_value": "Cloudflare D1 HTTPS • Null personopplysninger • E2EE",
       "license_title": "Lisens & kvoter",
-      "license_subtitle": "14-dagers prøveperiode, plasser og planer",
-      "trial_14_days_pill": "14-dagers prøveperiode",
+      "license_subtitle": "7-dagers prøveperiode, plasser og planer",
+      "trial_14_days_pill": "7-dagers prøveperiode",
       "operator_seat_label": "Administratorplass",
       "customer_quota_label": "Kundekvote",
       "extra_licenses_header": "Tilleggslisenser",
@@ -1092,7 +1093,7 @@
         "subtitle": "Innstillinger for taleanrop, direkteradio og nedlasting av kvittering",
         "voice_label": "Aktiver taleanrop",
         "voice_desc": "Godta varsler om innkommende taleanrop",
-        "ptt_label": "Direkteradio (Trykk-og-snakk) aktivert",
+        "ptt_label": "Trykk-og-snakk i sak",
         "ptt_desc": "Bruk rask trykk-og-snakk-talekommunikasjon inne i saker",
         "receipt_label": "Last ned kvittering automatisk",
         "receipt_desc": "Lagre den kryptografiske integritetskvitteringen på enheten for lukkede saker",
@@ -1100,7 +1101,9 @@
         "rd_label": "Eksternt skrivebord aktivert",
         "rd_desc": "La brukerstøttespesialisten opprette en tilkobling til eksternt skrivebord med din godkjenning",
         "pii_label": "Automatisk sladding av sensitive data på enheten",
-        "pii_desc": "Betalingskort, fødselsnumre, IBAN og hemmelige nøkler maskeres automatisk før de forlater enheten din (GDPR/KVKK-kompatibel)."
+        "pii_desc": "Betalingskort, fødselsnumre, IBAN og hemmelige nøkler maskeres automatisk før de forlater enheten din.",
+        "radio_label": "Radiosending",
+        "radio_desc": "Lytt til bedriftsmeldinger og delta i radiosendinger"
       },
       "actions": {
         "save": "Lagre innstillinger",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Nasjonale ID-er og pass",
         "mask_iban": "Bankkontonumre (IBAN / SWIFT)",
         "mask_secrets": "Tilgangsnøkler og hemmeligheter"
+      },
+      "common": {
+        "user_control_title": "Brukerkontroll",
+        "user_control_desc": "La brukeren slå denne funksjonen av eller på i sine egne innstillinger.",
+        "user_initiate_short": "Tillat bruker å starte",
+        "live_license_title": "WhiteDesk Live-lisens kreves",
+        "live_license_confirm_desc": "WhiteDesk Live-lisens kreves for denne funksjonen. Vil du åpne lisensdelen?",
+        "live_license_operator_desc": "WhiteDesk Live-lisens kreves for denne funksjonen. Kontakt organisasjonens administrator."
       }
     },
     "cert_export_dialog_title": "{orgName} offentlig organisasjonsnøkkel (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Ugyldig eller ukjent profilgjenopprettingsnøkkel.",
     "invalid_qr_code": "Ugyldig WhiteDesk QR-kode. Ingen støttet autorisasjons- eller tilgangsnøkkel ble funnet.",
     "invalid_user_hash": "Ugyldig eller ukjent brukerhash.",
-    "operator_hash_trial_expired": "Prøveperioden på 14 dager for denne administratorhashen har utløpt.",
+    "operator_hash_trial_expired": "Prøveperioden på 7 dager for denne administratorhashen har utløpt.",
     "operator_join_success": "Du har blitt med i kundestøtteteamet for '{tenantName}'. Administratoridentiteten din ({alias}) er aktivert.",
     "org_key_not_found": "Organisasjonsnøkkelen ble ikke funnet. Oppgi en gyldig org_pub-nøkkel fra administratoren din.",
     "profile_passkey_restored": "Identiteten din som {roleLabel} for '{tenantName}' er lastet inn og aktivert.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Global administrator (WhiteCosmos)",
     "role_user_with_org": "Bruker ({orgId})",
     "user_connected_to_desk": "Koblet til virksomhetens kundestøtte for '{tenantName}'. Du kan opprette saker umiddelbart.",
-    "user_hash_expired": "Gyldighetsperioden på 14 dager for denne brukerhashen har utløpt.",
+    "user_hash_expired": "Gyldighetsperioden på 7 dager for denne brukerhashen har utløpt.",
     "user_join_request_sent": "Forespørselen din om å bli med i brukerstøtten for '{enterpriseName}' er sendt til administratorene. Du kan sende inn saker så snart den er godkjent."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Denne engangstilgangsnøkkelen er allerede brukt og er ikke lenger gyldig.",
     "access_key_quota_exhausted": "Brukskvoten for denne tilgangsnøkkelen er brukt opp.",
-    "access_key_trial_expired": "Prøveperioden på 14 dager for denne tilgangsnøkkelen har utløpt.",
+    "access_key_trial_expired": "Prøveperioden på 7 dager for denne tilgangsnøkkelen har utløpt.",
     "admin_verified_success": "Du har blitt med i kundestøtteteamet for '{tenantName}'. Administratoridentiteten din ({alias}) er nå aktiv.",
     "feature_10_blind_access": "10 blinde tilgangstokener",
     "feature_1_admin_recovery": "1 gjenopprettingstoken for administrator",
     "feature_sovereign_whitechain": "Suveren WhiteChain-infrastruktur",
-    "feature_trial_14_days": "14 dagers evalueringsperiode",
+    "feature_trial_14_days": "7 dagers evalueringsperiode",
     "founder_verified_success": "Identiteten din som TheWhite-grunnlegger (**) er bekreftet. Fulle grunnleggerrettigheter er aktive.",
     "global_admin_hash_failed": "Kunne ikke generere bekreftelseshash for Global administrator.",
     "global_admin_verified_success": "Rettighetene dine som Global administrator (WhiteCosmos) for '{tenantName}' er nå aktive. Videresender til administrasjonskonsollen.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Det oppstod en feil under oppgradering av lisensen: {error}",
     "plan_core_package": "CORE-pakke",
     "plan_live_package": "LIVE-pakke",
-    "plan_trial_14_days": "14 dagers prøveperiode",
+    "plan_trial_14_days": "7 dagers prøveperiode",
     "provide_valid_access_key": "Vennligst oppgi en gyldig tilgangsnøkkel.",
     "provide_valid_company_name": "Vennligst oppgi et gyldig virksomhets- / firmanavn.",
     "provide_valid_license_hash": "Vennligst oppgi en gyldig lisensbekreftelseskode.",
     "tenant_create_error": "Det oppstod en feil under opprettelse av virksomhetens kundestøtte: {error}",
-    "tenant_created_success": "Virksomhetens kundestøtte '{tenantName}' og prøvenøkler for 14 dager er opprettet.",
+    "tenant_created_success": "Virksomhetens kundestøtte '{tenantName}' og prøvenøkler for 7 dager er opprettet.",
     "user_verified_success": "Du har koblet til virksomhetens kundestøtte '{tenantName}' som bruker."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Arbeidsområde:",
     "export_field_created_at": "Opprettet:",
     "export_field_tenant_id": "Virksomhets-ID:",
-    "export_trial_header": "TILGANGSNØKLER FOR 14 DAGERS GRATIS PRØVEPERIODE",
+    "export_trial_header": "TILGANGSNØKLER FOR 7 DAGERS GRATIS PRØVEPERIODE",
     "export_admin_key_section": "[1 TILGANGSNØKKEL FOR ADMINISTRATOR]",
     "export_user_keys_section": "[10 TILGANGSNØKLER FOR BRUKERE]",
     "export_security_notice_title": "VIKTIG SIKKERHETSMELDING:",

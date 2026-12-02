@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "I-download",
     "image": "Larawan",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Oo"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Lisensya at Subskripsyon",
       "subtitle": "Aktibong Awtorisasyon at Plano",
       "loading_status": "Tinatanong ang katayuan ng lisensya...",
-      "trial_14_days_default": "14-Araw na Pagsubok",
+      "trial_14_days_default": "7-Araw na Pagsubok",
       "status_free_trial": "Libreng Pagsubok",
       "status_top_tier": "Pinakamataas na Antas na Plano",
       "status_active_plan": "Aktibong Plano",
@@ -842,7 +843,7 @@
       "word_placeholder": "Salita..."
     },
     "genesis_success": {
-      "trial_badge": "14-Araw na Libreng Pagsubok",
+      "trial_badge": "7-Araw na Libreng Pagsubok",
       "trial_body": "1 Susi sa Pag-access ng Tagapangasiwa at 10 Susi sa Pag-access ng Tagagamit ang nabuo nang lokal sa iyong device para sa pagsubok.",
       "bundle_admin_key_item": "• 1 Susi sa Pag-access ng Tagapangasiwa: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Susi sa Pag-access ng Tagagamit: Inihanda at na-save na",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokol",
       "protocol_value": "Cloudflare D1 HTTPS • Walang Personal na Datos • E2EE",
       "license_title": "Lisensya at mga Kota",
-      "license_subtitle": "14-araw na pagsubok, mga upuan, at mga plano",
-      "trial_14_days_pill": "14-Araw na Pagsubok",
+      "license_subtitle": "7-araw na pagsubok, mga upuan, at mga plano",
+      "trial_14_days_pill": "7-Araw na Pagsubok",
       "operator_seat_label": "Upuan ng Admin",
       "customer_quota_label": "Kota ng Kliyente",
       "extra_licenses_header": "Mga Karagdagang Lisensya",
@@ -1092,7 +1093,7 @@
         "subtitle": "Mga kagustuhan sa tawag sa boses, live na radyo, at pag-download ng resibo",
         "voice_label": "Paganahin ang mga Tawag sa Boses",
         "voice_desc": "Tanggapin ang mga abiso sa handshake ng papasok na tawag sa boses",
-        "ptt_label": "Pinagana ang Live na Radyo (Push-to-Talk)",
+        "ptt_label": "Push-to-Talk sa Loob ng Tiket",
         "ptt_desc": "Gumamit ng mabilis na push-to-talk na komunikasyon sa boses sa loob ng tiket",
         "receipt_label": "Awtomatikong I-download ang Resibo",
         "receipt_desc": "I-save sa device ang resibo ng kriptograpikong integridad para sa mga saradong tiket",
@@ -1100,7 +1101,9 @@
         "rd_label": "Pinagana ang Malayuang Desktop",
         "rd_desc": "Payagan ang espesyalista sa suporta na magtatag ng koneksyon sa malayuang desktop nang may iyong pag-apruba",
         "pii_label": "Awtomatikong Pagkukubli ng Sensitibong Datos sa Device",
-        "pii_desc": "Ang mga kard sa pagbabayad, pambansang ID, IBAN, at mga lihim na susi ay awtomatikong ikinukubli bago umalis sa iyong device (Sumusunod sa GDPR/KVKK)."
+        "pii_desc": "Ang mga kard sa pagbabayad, pambansang ID, IBAN, at mga lihim na susi ay awtomatikong ikinukubli bago umalis sa iyong device.",
+        "radio_label": "Broadcast sa Radyo",
+        "radio_desc": "Makinig sa mga anunsyo sa radyo ng organisasyon at sumali sa broadcast"
       },
       "actions": {
         "save": "I-save ang mga Setting",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Mga Pambansang ID at Pasaporte",
         "mask_iban": "Mga Numero ng Bank Account (IBAN / SWIFT)",
         "mask_secrets": "Mga Access Key at Lihim"
+      },
+      "common": {
+        "user_control_title": "Kontrol ng user",
+        "user_control_desc": "Payagan ang user na buksan o isara ang tampok na ito sa sariling kagustuhan.",
+        "user_initiate_short": "Payagan ang user na magsimula",
+        "live_license_title": "Kailangan ng WhiteDesk Live License",
+        "live_license_confirm_desc": "Kailangan ng WhiteDesk Live license para sa tampok na ito. Gusto mo bang tingnan ang seksyon ng Mga Lisensya?",
+        "live_license_operator_desc": "Kailangan ng WhiteDesk Live license para sa tampok na ito. Makipag-ugnayan sa administrator ng iyong organisasyon."
       }
     },
     "cert_export_dialog_title": "Pampublikong Susi ng Organisasyong {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Di-wasto o hindi kinikilalang Susi sa Pagbawi ng Profile.",
     "invalid_qr_code": "Di-wastong QR code ng WhiteDesk. Walang nahanap na sinusuportahang susi sa awtorisasyon o pagsali.",
     "invalid_user_hash": "Di-wasto o hindi kinikilalang hash ng tagagamit.",
-    "operator_hash_trial_expired": "Nag-expire na ang 14-araw na panahon ng pagsubok para sa hash ng admin na ito.",
+    "operator_hash_trial_expired": "Nag-expire na ang 7-araw na panahon ng pagsubok para sa hash ng admin na ito.",
     "operator_join_success": "Sumali ka na sa koponan ng suporta ng '{tenantName}'. Napagana na ang iyong pagkakakilanlan bilang Admin ({alias}).",
     "org_key_not_found": "Hindi nahanap ang susi ng organisasyon. Pakilagay ang wastong org_pub key na ibinigay ng iyong tagapangasiwa.",
     "profile_passkey_restored": "Matagumpay na na-load at napagana ang iyong pagkakakilanlan bilang {roleLabel} ng '{tenantName}'.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Pandaigdigang Admin (WhiteCosmos)",
     "role_user_with_org": "Tagagamit ({orgId})",
     "user_connected_to_desk": "Matagumpay na nakakonekta sa enterprise support desk ng '{tenantName}'. Maaari ka nang gumawa ng mga tiket agad.",
-    "user_hash_expired": "Nag-expire na ang 14-araw na panahon ng bisa para sa hash ng tagagamit na ito.",
+    "user_hash_expired": "Nag-expire na ang 7-araw na panahon ng bisa para sa hash ng tagagamit na ito.",
     "user_join_request_sent": "Naipadala na sa mga tagapangasiwa ang iyong kahilingan na sumali sa help desk ng '{enterpriseName}'. Maaari ka nang magsumite ng mga tiket kapag naaprubahan."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Ang pang-isahang gamit na susi sa pag-access na ito ay nagamit na at hindi na wasto.",
     "access_key_quota_exhausted": "Naubos na ang kota sa paggamit para sa susi sa pag-access na ito.",
-    "access_key_trial_expired": "Nag-expire na ang 14-araw na panahon ng pagsubok para sa susi sa pag-access na ito.",
+    "access_key_trial_expired": "Nag-expire na ang 7-araw na panahon ng pagsubok para sa susi sa pag-access na ito.",
     "admin_verified_success": "Sumali ka na sa koponan ng operasyon ng suporta ng '{tenantName}'. Aktibo na ngayon ang iyong pagkakakilanlan bilang admin ({alias}).",
     "feature_10_blind_access": "10 Token ng Bulag na Pag-access",
     "feature_1_admin_recovery": "1 Token sa Pagbawi ng Admin",
     "feature_sovereign_whitechain": "Soberanong Imprastraktura ng WhiteChain",
-    "feature_trial_14_days": "14-Araw na Panahon ng Pagsusuri",
+    "feature_trial_14_days": "7-Araw na Panahon ng Pagsusuri",
     "founder_verified_success": "Matagumpay na napatunayan ang iyong pagkakakilanlan bilang Tagapagtatag na TheWhite (**). Aktibo na ang buong mga pribilehiyo ng tagapagtatag.",
     "global_admin_hash_failed": "Nabigong buuin ang digest ng pagpapatunay ng Pandaigdigang Admin.",
     "global_admin_verified_success": "Aktibo na ngayon ang iyong mga pribilehiyo bilang Pandaigdigang Tagapangasiwa (WhiteCosmos) ng '{tenantName}'. Inililipat sa konsola ng pamamahala.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Nagkaroon ng kamalian habang ina-upgrade ang lisensya: {error}",
     "plan_core_package": "Planong CORE",
     "plan_live_package": "Planong LIVE",
-    "plan_trial_14_days": "14-Araw na Pagsubok",
+    "plan_trial_14_days": "7-Araw na Pagsubok",
     "provide_valid_access_key": "Mangyaring magbigay ng wastong susi sa pag-access.",
     "provide_valid_company_name": "Mangyaring magbigay ng wastong pangalan ng negosyo / kumpanya.",
     "provide_valid_license_hash": "Pakilagay ang wastong kodigo sa pagpapatunay ng lisensya.",
     "tenant_create_error": "Nagkaroon ng kamalian habang ginagawa ang enterprise desk: {error}",
-    "tenant_created_success": "Matagumpay na nalikha ang iyong enterprise support desk ng '{tenantName}' at ang mga 14-araw na susi sa pagsubok.",
+    "tenant_created_success": "Matagumpay na nalikha ang iyong enterprise support desk ng '{tenantName}' at ang mga 7-araw na susi sa pagsubok.",
     "user_verified_success": "Nakakonekta ka na sa enterprise support desk ng '{tenantName}' bilang isang tagagamit."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Espasyo ng Trabaho:",
     "export_field_created_at": "Nilikha Noong:",
     "export_field_tenant_id": "ID ng Negosyo:",
-    "export_trial_header": "MGA SUSI SA PAG-ACCESS SA 14-ARAW NA LIBRENG PAGSUBOK",
+    "export_trial_header": "MGA SUSI SA PAG-ACCESS SA 7-ARAW NA LIBRENG PAGSUBOK",
     "export_admin_key_section": "[1 SUSI SA PAG-ACCESS NG ADMIN]",
     "export_user_keys_section": "[10 SUSI SA PAG-ACCESS NG TAGAGAMIT]",
     "export_security_notice_title": "MAHALAGANG PAUNAWA SA SEGURIDAD:",

@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Sækja",
     "image": "Mynd",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Já"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Leyfi og áskrift",
       "subtitle": "Virk heimild og áætlun",
       "loading_status": "Sækir stöðu leyfis...",
-      "trial_14_days_default": "14 daga prufa",
+      "trial_14_days_default": "7 daga prufa",
       "status_free_trial": "Ókeypis prufa",
       "status_top_tier": "Efsta þrep",
       "status_active_plan": "Virk áætlun",
@@ -842,7 +843,7 @@
       "word_placeholder": "Orð..."
     },
     "genesis_success": {
-      "trial_badge": "14 daga ókeypis prufa",
+      "trial_badge": "7 daga ókeypis prufa",
       "trial_body": "1 aðgangslykill stjórnanda og 10 aðgangslyklar notenda hafa verið búnir til staðbundið á tækinu þínu fyrir prufutímabilið.",
       "bundle_admin_key_item": "• 1 aðgangslykill stjórnanda: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 aðgangslyklar notenda: Tilbúnir og vistaðir",
@@ -940,8 +941,8 @@
       "protocol_label": "Samskiptaregla",
       "protocol_value": "Cloudflare D1 HTTPS • Engar persónuupplýsingar • E2EE",
       "license_title": "Leyfi og kvótar",
-      "license_subtitle": "14 daga prufa, sæti og áætlanir",
-      "trial_14_days_pill": "14 daga prufa",
+      "license_subtitle": "7 daga prufa, sæti og áætlanir",
+      "trial_14_days_pill": "7 daga prufa",
       "operator_seat_label": "Sæti stjórnanda",
       "customer_quota_label": "Viðskiptavinakvóti",
       "extra_licenses_header": "Viðbótarleyfi",
@@ -1092,7 +1093,7 @@
         "subtitle": "Kjörstillingar fyrir talsímtöl, beina talstöð og niðurhal kvittana",
         "voice_label": "Virkja talsímtöl",
         "voice_desc": "Taka við tilkynningum um innhringingar",
-        "ptt_label": "Bein talstöð (Push-to-Talk) virk",
+        "ptt_label": "Talstöðvarsamtal í beiðni",
         "ptt_desc": "Nota hraðvirk talstöðvarsamskipti innan beiðnar",
         "receipt_label": "Sækja kvittun sjálfkrafa",
         "receipt_desc": "Vista dulritunarkvittun um heilleika á tæki fyrir lokaðar beiðnir",
@@ -1100,7 +1101,9 @@
         "rd_label": "Fjartengt skjáborð virkt",
         "rd_desc": "Leyfa þjónustusérfræðingi að koma á tengingu við fjartengt skjáborð með samþykki þínu",
         "pii_label": "Sjálfvirk huliðsvörn viðkvæmra gagna á tæki",
-        "pii_desc": "Greiðslukort, kennitölur, IBAN-númer og leynilyklar eru sjálfkrafa falin áður en þau fara af tækinu þínu (GDPR/KVKK samhæft)."
+        "pii_desc": "Greiðslukort, kennitölur, IBAN-númer og leynilyklar eru sjálfkrafa falin áður en þau fara af tækinu þínu.",
+        "radio_label": "Talstöðvarútsending",
+        "radio_desc": "Hlusta á talstöðvartilkynningar fyrirtækisins og taka þátt í útsendingum"
       },
       "actions": {
         "save": "Vista stillingar",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Þjóðarskilríki og vegabréf",
         "mask_iban": "Bankareikningsnúmer (IBAN / SWIFT)",
         "mask_secrets": "Aðgangslyklar og leyndarmál"
+      },
+      "common": {
+        "user_control_title": "Notendastýring",
+        "user_control_desc": "Leyfa notanda að kveikja eða slökkva á þessum eiginleika í eigin stillingum.",
+        "user_initiate_short": "Leyfa notanda að hefja",
+        "live_license_title": "WhiteDesk Live leyfi nauðsynlegt",
+        "live_license_confirm_desc": "WhiteDesk Live leyfi þarf fyrir þennan eiginleika. Viltu opna leyfissvæðið?",
+        "live_license_operator_desc": "WhiteDesk Live leyfi þarf fyrir þennan eiginleika. Hafðu samband við kerfisstjóra."
       }
     },
     "cert_export_dialog_title": "{orgName} Dreifilykill stofnunar (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Ógildur eða óþekktur endurheimtarlykill prófíls.",
     "invalid_qr_code": "Ógildur WhiteDesk QR-kóði. Enginn studdur heimildar- eða tengilykill fannst.",
     "invalid_user_hash": "Ógilt eða óþekkt notandahakk.",
-    "operator_hash_trial_expired": "14 daga prufutímabil þessa stjórnandahakks er útrunnið.",
+    "operator_hash_trial_expired": "7 daga prufutímabil þessa stjórnandahakks er útrunnið.",
     "operator_join_success": "Þú hefur gengið til liðs við þjónustuteymi '{tenantName}'. Stjórnandaauðkenni þitt ({alias}) hefur verið virkjað.",
     "org_key_not_found": "Lykill stofnunar fannst ekki. Vinsamlegast sláðu inn gildan org_pub lykil frá stjórnanda þínum.",
     "profile_passkey_restored": "Auðkenni þitt sem {roleLabel} hjá '{tenantName}' hefur verið hlaðið og virkjað.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Yfirstjórnandi (WhiteCosmos)",
     "role_user_with_org": "Notandi ({orgId})",
     "user_connected_to_desk": "Tókst að tengjast þjónustuborði '{tenantName}'. Þú getur stofnað beiðnir strax.",
-    "user_hash_expired": "14 daga gildistími þessa notandahakks er útrunninn.",
+    "user_hash_expired": "7 daga gildistími þessa notandahakks er útrunninn.",
     "user_join_request_sent": "Beiðni þín um að tengjast þjónustuborði '{enterpriseName}' hefur verið send til stjórnenda. Þú getur sent inn beiðnir þegar hún hefur verið samþykkt."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Þessi einnota aðgangslykill hefur þegar verið notaður og er ekki lengur gildur.",
     "access_key_quota_exhausted": "Notkunarkvóti þessa aðgangslykils er fullnýttur.",
-    "access_key_trial_expired": "14 daga prufutímabil þessa aðgangslykils er útrunnið.",
+    "access_key_trial_expired": "7 daga prufutímabil þessa aðgangslykils er útrunnið.",
     "admin_verified_success": "Þú hefur gengið til liðs við þjónustuteymi '{tenantName}'. Stjórnandaauðkenni þitt ({alias}) er nú virkt.",
     "feature_10_blind_access": "10 blindir aðgangstókar",
     "feature_1_admin_recovery": "1 endurheimtartóki stjórnanda",
     "feature_sovereign_whitechain": "Fullvalda WhiteChain innviðir",
-    "feature_trial_14_days": "14 daga prufutímabil",
+    "feature_trial_14_days": "7 daga prufutímabil",
     "founder_verified_success": "Auðkenni þitt sem TheWhite stofnandi (**) hefur verið staðfest. Full stofnendaréttindi eru virk.",
     "global_admin_hash_failed": "Mistókst að búa til staðfestingarhakk yfirstjórnanda.",
     "global_admin_verified_success": "Réttindi þín sem yfirstjórnandi '{tenantName}' (WhiteCosmos) eru nú virk. Beinir á stjórnborðið.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Villa kom upp við uppfærslu leyfis: {error}",
     "plan_core_package": "CORE-áætlun",
     "plan_live_package": "LIVE-áætlun",
-    "plan_trial_14_days": "14 daga prufa",
+    "plan_trial_14_days": "7 daga prufa",
     "provide_valid_access_key": "Vinsamlegast gefðu upp gildan aðgangslykil.",
     "provide_valid_company_name": "Vinsamlegast gefðu upp gilt heiti fyrirtækis / stofnunar.",
     "provide_valid_license_hash": "Vinsamlegast sláðu inn gildan staðfestingarkóða leyfis.",
     "tenant_create_error": "Villa kom upp við að stofna fyrirtækjaborð: {error}",
-    "tenant_created_success": "Þjónustuborð '{tenantName}' og 14 daga prufulyklar hafa verið búnir til.",
+    "tenant_created_success": "Þjónustuborð '{tenantName}' og 7 daga prufulyklar hafa verið búnir til.",
     "user_verified_success": "Þú hefur tengst þjónustuborði '{tenantName}' sem notandi."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Vinnusvæði:",
     "export_field_created_at": "Stofnað þann:",
     "export_field_tenant_id": "Auðkenni fyrirt.:",
-    "export_trial_header": "AÐGANGSLYKLAR 14 DAGA ÓKEYPIS PRUFU",
+    "export_trial_header": "AÐGANGSLYKLAR 7 DAGA ÓKEYPIS PRUFU",
     "export_admin_key_section": "[1 AÐGANGSLYKILL STJÓRNANDA]",
     "export_user_keys_section": "[10 AÐGANGSLYKLAR NOTENDA]",
     "export_security_notice_title": "MIKILVÆG ÖRYGGISTILKYNNING:",

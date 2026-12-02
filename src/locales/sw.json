@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Pakua",
     "image": "Picha",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Ndiyo"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Leseni na Usajili",
       "subtitle": "Uidhinishaji Unaoendelea na Mpango",
       "loading_status": "Inauliza hali ya leseni...",
-      "trial_14_days_default": "Jaribio la Siku 14",
+      "trial_14_days_default": "Jaribio la Siku 7",
       "status_free_trial": "Jaribio la Bure",
       "status_top_tier": "Mpango wa Ngazi ya Juu",
       "status_active_plan": "Mpango Unaoendelea",
@@ -842,7 +843,7 @@
       "word_placeholder": "Neno..."
     },
     "genesis_success": {
-      "trial_badge": "Jaribio la Bure la Siku 14",
+      "trial_badge": "Jaribio la Bure la Siku 7",
       "trial_body": "Ufunguo 1 wa Ufikiaji wa Msimamizi na Funguo 10 za Ufikiaji wa Mtumiaji zimezalishwa kwenye kifaa chako kwa ajili ya majaribio.",
       "bundle_admin_key_item": "• Ufunguo 1 wa Ufikiaji wa Msimamizi: {keyPrefix}...",
       "bundle_user_keys_item": "• Funguo 10 za Ufikiaji wa Mtumiaji: Zimeandaliwa na kuhifadhiwa",
@@ -940,8 +941,8 @@
       "protocol_label": "Itifaki",
       "protocol_value": "Cloudflare D1 HTTPS • Sifuri ya Data Binafsi • E2EE",
       "license_title": "Leseni na Migao",
-      "license_subtitle": "Jaribio la siku 14, nafasi, na mipango",
-      "trial_14_days_pill": "Jaribio la Siku 14",
+      "license_subtitle": "Jaribio la siku 7, nafasi, na mipango",
+      "trial_14_days_pill": "Jaribio la Siku 7",
       "operator_seat_label": "Nafasi ya Msimamizi",
       "customer_quota_label": "Mgao wa Wateja",
       "extra_licenses_header": "Leseni za Ziada",
@@ -1092,7 +1093,7 @@
         "subtitle": "Mapendeleo ya simu ya sauti, redio ya moja kwa moja, na upakuaji wa risiti",
         "voice_label": "Washa Simu za Sauti",
         "voice_desc": "Kubali arifa za kupeana mkono za simu za sauti zinazoingia",
-        "ptt_label": "Redio ya Moja kwa Moja (Push-to-Talk) Imewashwa",
+        "ptt_label": "Push-to-Talk Ndani ya Tiketi",
         "ptt_desc": "Tumia mawasiliano ya sauti ya haraka ya push-to-talk ndani ya tiketi",
         "receipt_label": "Pakua Risiti Kiotomatiki",
         "receipt_desc": "Hifadhi risiti ya uadilifu wa kriptografia kwenye kifaa kwa tiketi zilizofungwa",
@@ -1100,7 +1101,9 @@
         "rd_label": "Eneo-kazi la Mbali Imewashwa",
         "rd_desc": "Mruhusu mtaalamu wa msaada kuanzisha muunganisho wa eneo-kazi la mbali kwa idhini yako",
         "pii_label": "Ufichaji Kiotomatiki wa Data Nyeti kwenye Kifaa",
-        "pii_desc": "Kadi za malipo, vitambulisho vya taifa, IBAN, na funguo za siri hufichwa kiotomatiki kabla ya kuondoka kwenye kifaa chako (Inatii GDPR/KVKK)."
+        "pii_desc": "Kadi za malipo, vitambulisho vya taifa, IBAN, na funguo za siri hufichwa kiotomatiki kabla ya kuondoka kwenye kifaa chako.",
+        "radio_label": "Matangazo ya Redio",
+        "radio_desc": "Sikiliza matangazo ya redio ya shirika na ujiunge na matangazo ya moja kwa moja"
       },
       "actions": {
         "save": "Hifadhi Mipangilio",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Vitambulisho vya Taifa na Pasipoti",
         "mask_iban": "Nambari za Akaunti za Benki (IBAN / SWIFT)",
         "mask_secrets": "Funguo za Ufikiaji na Siri"
+      },
+      "common": {
+        "user_control_title": "Udhibiti wa mtumiaji",
+        "user_control_desc": "Ruhusu mtumiaji kuwasha au kuzima kipengele hiki kwenye mapendeleo yake.",
+        "user_initiate_short": "Ruhusu mtumiaji kuanzisha",
+        "live_license_title": "Leseni ya WhiteDesk Live Inahitajika",
+        "live_license_confirm_desc": "Leseni ya WhiteDesk Live inahitajika kwa kipengele hiki. Je, ungependa kuona sehemu ya Leseni?",
+        "live_license_operator_desc": "Leseni ya WhiteDesk Live inahitajika kwa kipengele hiki. Tafadhali wasiliana na msimamizi wa shirika lako."
       }
     },
     "cert_export_dialog_title": "Ufunguo wa Umma wa Shirika la {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Ufunguo wa Urejeshaji wa Wasifu ni batili au hautambuliwi.",
     "invalid_qr_code": "Msimbo batili wa QR wa WhiteDesk. Hakuna ufunguo wa uidhinishaji au wa kujiunga unaotegemezwa uliopatikana.",
     "invalid_user_hash": "Hashi ya mtumiaji ni batili au haitambuliwi.",
-    "operator_hash_trial_expired": "Kipindi cha majaribio cha siku 14 kwa hashi hii ya msimamizi kimeisha.",
+    "operator_hash_trial_expired": "Kipindi cha majaribio cha siku 7 kwa hashi hii ya msimamizi kimeisha.",
     "operator_join_success": "Umejiunga na timu ya msaada ya '{tenantName}'. Utambulisho wako wa Msimamizi ({alias}) umewashwa.",
     "org_key_not_found": "Ufunguo wa shirika haujapatikana. Tafadhali weka ufunguo halali wa org_pub uliotolewa na msimamizi wako.",
     "profile_passkey_restored": "Utambulisho wako wa {roleLabel} wa '{tenantName}' umepakiwa na kuwashwa kwa mafanikio.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Msimamizi Mkuu (WhiteCosmos)",
     "role_user_with_org": "Mtumiaji ({orgId})",
     "user_connected_to_desk": "Umeunganishwa kwa mafanikio kwenye dawati la msaada la shirika la '{tenantName}'. Unaweza kuunda tiketi mara moja.",
-    "user_hash_expired": "Kipindi cha uhalali cha siku 14 kwa hashi hii ya mtumiaji kimeisha.",
+    "user_hash_expired": "Kipindi cha uhalali cha siku 7 kwa hashi hii ya mtumiaji kimeisha.",
     "user_join_request_sent": "Ombi lako la kujiunga na dawati la msaada la '{enterpriseName}' limetumwa kwa wasimamizi. Unaweza kuwasilisha tiketi likishaidhinishwa."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Ufunguo huu wa ufikiaji wa matumizi moja tayari umetumika na si halali tena.",
     "access_key_quota_exhausted": "Mgao wa matumizi wa ufunguo huu wa ufikiaji umeisha.",
-    "access_key_trial_expired": "Kipindi cha majaribio cha siku 14 kwa ufunguo huu wa ufikiaji kimeisha.",
+    "access_key_trial_expired": "Kipindi cha majaribio cha siku 7 kwa ufunguo huu wa ufikiaji kimeisha.",
     "admin_verified_success": "Umejiunga na timu ya operesheni za msaada ya '{tenantName}'. Utambulisho wako wa msimamizi ({alias}) sasa uko hai.",
     "feature_10_blind_access": "Tokeni 10 za Ufikiaji Kipofu",
     "feature_1_admin_recovery": "Tokeni 1 ya Urejeshaji wa Msimamizi",
     "feature_sovereign_whitechain": "Miundombinu Huru ya WhiteChain",
-    "feature_trial_14_days": "Kipindi cha Tathmini cha Siku 14",
+    "feature_trial_14_days": "Kipindi cha Tathmini cha Siku 7",
     "founder_verified_success": "Utambulisho wako wa TheWhite Mwanzilishi (**) umethibitishwa kwa mafanikio. Haki kamili za mwanzilishi ziko hai.",
     "global_admin_hash_failed": "Imeshindwa kuzalisha muhtasari wa uthibitishaji wa Msimamizi Mkuu.",
     "global_admin_verified_success": "Haki zako za Msimamizi Mkuu (WhiteCosmos) za '{tenantName}' sasa ziko hai. Inaelekeza kwenye dashibodi ya usimamizi.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Hitilafu imetokea wakati wa kuboresha leseni: {error}",
     "plan_core_package": "Mpango wa CORE",
     "plan_live_package": "Mpango wa LIVE",
-    "plan_trial_14_days": "Jaribio la Siku 14",
+    "plan_trial_14_days": "Jaribio la Siku 7",
     "provide_valid_access_key": "Tafadhali toa ufunguo halali wa ufikiaji.",
     "provide_valid_company_name": "Tafadhali toa jina halali la shirika / kampuni.",
     "provide_valid_license_hash": "Tafadhali weka msimbo halali wa uthibitishaji wa leseni.",
     "tenant_create_error": "Hitilafu imetokea wakati wa kuunda dawati la shirika: {error}",
-    "tenant_created_success": "Dawati lako la msaada la shirika la '{tenantName}' na funguo za majaribio ya siku 14 zimeundwa kwa mafanikio.",
+    "tenant_created_success": "Dawati lako la msaada la shirika la '{tenantName}' na funguo za majaribio ya siku 7 zimeundwa kwa mafanikio.",
     "user_verified_success": "Umeunganishwa kwenye dawati la msaada la shirika la '{tenantName}' kama mtumiaji."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Eneo la Kazi:",
     "export_field_created_at": "Imeundwa Wakati:",
     "export_field_tenant_id": "ID ya Shirika:",
-    "export_trial_header": "FUNGUO ZA UFIKIAJI ZA JARIBIO LA BURE LA SIKU 14",
+    "export_trial_header": "FUNGUO ZA UFIKIAJI ZA JARIBIO LA BURE LA SIKU 7",
     "export_admin_key_section": "[UFUNGUO 1 WA UFIKIAJI WA MSIMAMIZI]",
     "export_user_keys_section": "[FUNGUO 10 ZA UFIKIAJI WA MTUMIAJI]",
     "export_security_notice_title": "ILANI MUHIMU YA USALAMA:",

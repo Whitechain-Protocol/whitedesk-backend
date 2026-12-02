@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "አውርድ",
     "image": "ምስል",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "አዎ"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "ፈቃድ እና ምዝገባ",
       "subtitle": "ገቢር ፈቃድ እና እቅድ",
       "loading_status": "የፈቃድ ሁኔታን በመጠየቅ ላይ...",
-      "trial_14_days_default": "የ14-ቀናት ሙከራ",
+      "trial_14_days_default": "የ7-ቀናት ሙከራ",
       "status_free_trial": "ነፃ ሙከራ",
       "status_top_tier": "ከፍተኛ ደረጃ እቅድ",
       "status_active_plan": "ገቢር እቅድ",
@@ -842,7 +843,7 @@
       "word_placeholder": "ቃል..."
     },
     "genesis_success": {
-      "trial_badge": "የ14-ቀናት ነፃ ሙከራ",
+      "trial_badge": "የ7-ቀናት ነፃ ሙከራ",
       "trial_body": "ለሙከራው 1 የአስተዳዳሪ መዳረሻ ቁልፍ እና 10 የተጠቃሚ መዳረሻ ቁልፎች በመሣሪያዎ ላይ በአካባቢው ተፈጥረዋል።",
       "bundle_admin_key_item": "• 1 የአስተዳዳሪ መዳረሻ ቁልፍ፦ {keyPrefix}...",
       "bundle_user_keys_item": "• 10 የተጠቃሚ መዳረሻ ቁልፎች፦ ተዘጋጅተው ተቀምጠዋል",
@@ -940,8 +941,8 @@
       "protocol_label": "ፕሮቶኮል",
       "protocol_value": "Cloudflare D1 HTTPS • Zero Personal Data • E2EE",
       "license_title": "ፈቃድ እና ኮታዎች",
-      "license_subtitle": "የ14-ቀናት ሙከራ፣ መቀመጫዎች እና እቅዶች",
-      "trial_14_days_pill": "የ14-ቀናት ሙከራ",
+      "license_subtitle": "የ7-ቀናት ሙከራ፣ መቀመጫዎች እና እቅዶች",
+      "trial_14_days_pill": "የ7-ቀናት ሙከራ",
       "operator_seat_label": "የአስተዳዳሪ መቀመጫ",
       "customer_quota_label": "የደንበኛ ኮታ",
       "extra_licenses_header": "ተጨማሪ ፈቃዶች",
@@ -1092,7 +1093,7 @@
         "subtitle": "የድምጽ ጥሪ፣ የቀጥታ ሬዲዮ እና የደረሰኝ ማውረድ ምርጫዎች",
         "voice_label": "የድምጽ ጥሪዎችን አንቃ",
         "voice_desc": "የገቢ ድምጽ ጥሪ የእጅ መጨባበጥ ማሳወቂያዎችን ተቀበል",
-        "ptt_label": "የቀጥታ ሬዲዮ (Push-to-Talk) ነቅቷል",
+        "ptt_label": "የውስጠ-ትኬት Push-to-Talk",
         "ptt_desc": "ፈጣን የውስጠ-ትኬት push-to-talk የድምጽ ግንኙነትን ተጠቀም",
         "receipt_label": "ደረሰኝን በራስ-ሰር አውርድ",
         "receipt_desc": "ለተዘጉ ትኬቶች ምስጠራዊ የታማኝነት ደረሰኝን ወደ መሣሪያ አስቀምጥ",
@@ -1100,7 +1101,9 @@
         "rd_label": "የርቀት ዴስክቶፕ ነቅቷል",
         "rd_desc": "የድጋፍ ስፔሻሊስቱ በእርስዎ ፈቃድ የርቀት ዴስክቶፕ ግንኙነት እንዲመሰርት ፍቀድ",
         "pii_label": "በመሣሪያ ላይ ሚስጥራዊ ውሂብን በራስ-ሰር መሰረዝ/መሸፈን",
-        "pii_desc": "የክፍያ ካርዶች፣ የብሔራዊ መታወቂያዎች፣ IBANዎች እና ሚስጥራዊ ቁልፎች መሣሪያዎን ከመልቀቃቸው በፊት በራስ-ሰር ይሸፈናሉ (ከGDPR/KVKK ጋር የሚስማማ)።"
+        "pii_desc": "የክፍያ ካርዶች፣ የብሔራዊ መታወቂያዎች፣ IBANዎች እና ሚስጥራዊ ቁልፎች መሣሪያዎን ከመልቀቃቸው በፊት በራስ-ሰር ይሸፈናሉ።",
+        "radio_label": "የሬዲዮ ስርጭት",
+        "radio_desc": "የድርጅት የሬዲዮ ማስታወቂያዎችን ያዳምጡ እና ስርጭቶችን ይቀላቀሉ"
       },
       "actions": {
         "save": "ቅንብሮችን አስቀምጥ",
@@ -1125,6 +1128,14 @@
         "mask_identity": "ብሔራዊ መታወቂያዎች እና ፓስፖርቶች",
         "mask_iban": "የባንክ ሂሳብ ቁጥሮች (IBAN / SWIFT)",
         "mask_secrets": "የመዳረሻ ቁልፎች እና ሚስጥሮች"
+      },
+      "common": {
+        "user_control_title": "የተጠቃሚ ቁጥጥር",
+        "user_control_desc": "ተጠቃሚው በግል ምርጫዎቹ ይህን ባህሪ እንዲያበራ ወይም እንዲያጠፋ ይፍቀዱ።",
+        "user_initiate_short": "ተጠቃሚ እንዲጀምር ፍቀድ",
+        "live_license_title": "የWhiteDesk Live ፈቃድ ያስፈልጋል",
+        "live_license_confirm_desc": "ለዚህ ባህሪ የWhiteDesk Live ፈቃድ ያስፈልጋል። የፈቃዶች ክፍሉን ማየት ይፈልጋሉ?",
+        "live_license_operator_desc": "ለዚህ ባህሪ የWhiteDesk Live ፈቃድ ያስፈልጋል። እባክዎ የድርጅትዎን አስተዳዳሪ ያነጋግሩ።"
       }
     },
     "cert_export_dialog_title": "የ{orgName} ድርጅት የህዝብ ቁልፍ (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "ልክ ያልሆነ ወይም ያልታወቀ የመገለጫ መልሶ ማግኛ ቁልፍ።",
     "invalid_qr_code": "ልክ ያልሆነ የWhiteDesk QR ኮድ። ምንም የሚደገፍ የፈቃድ ወይም የመቀላቀያ ቁልፍ አልተገኘም።",
     "invalid_user_hash": "ልክ ያልሆነ ወይም ያልታወቀ የተጠቃሚ ሃሽ።",
-    "operator_hash_trial_expired": "የዚህ አስተዳዳሪ ሃሽ የ14-ቀናት የሙከራ ጊዜ አልፎበታል።",
+    "operator_hash_trial_expired": "የዚህ አስተዳዳሪ ሃሽ የ7-ቀናት የሙከራ ጊዜ አልፎበታል።",
     "operator_join_success": "የ'{tenantName}' የድጋፍ ቡድንን ተቀላቅለዋል። የእርስዎ የአስተዳዳሪ ማንነት ({alias}) ነቅቷል።",
     "org_key_not_found": "የድርጅቱ ቁልፍ አልተገኘም። እባክዎ በአስተዳዳሪዎ የቀረበውን ትክክለኛ org_pub ቁልፍ ያስገቡ።",
     "profile_passkey_restored": "የእርስዎ '{tenantName}' {roleLabel} ማንነት በተሳካ ሁኔታ ተጭኖ ነቅቷል።",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Global Admin (WhiteCosmos)",
     "role_user_with_org": "ተጠቃሚ ({orgId})",
     "user_connected_to_desk": "ከ'{tenantName}' የድርጅት ድጋፍ ዴስክ ጋር በተሳካ ሁኔታ ተገናኝቷል። ወዲያውኑ ትኬቶችን መፍጠር ይችላሉ።",
-    "user_hash_expired": "የዚህ የተጠቃሚ ሃሽ የ14-ቀናት ተቀባይነት ጊዜ አልፎበታል።",
+    "user_hash_expired": "የዚህ የተጠቃሚ ሃሽ የ7-ቀናት ተቀባይነት ጊዜ አልፎበታል።",
     "user_join_request_sent": "የ'{enterpriseName}' የእገዛ ዴስክን የመቀላቀል ጥያቄዎ ለአስተዳዳሪዎች ተልኳል። አንዴ ከጸደቀ በኋላ ትኬቶችን ማስረከብ ይችላሉ።"
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "ይህ የአንድ ጊዜ መዳረሻ ቁልፍ ቀደም ሲል ጥቅም ላይ ውሏል እና ከእንግዲህ አይሰራም።",
     "access_key_quota_exhausted": "የዚህ መዳረሻ ቁልፍ የአጠቃቀም ኮታ አልቋል።",
-    "access_key_trial_expired": "የዚህ መዳረሻ ቁልፍ የ14-ቀናት የሙከራ ጊዜ አልፎበታል።",
+    "access_key_trial_expired": "የዚህ መዳረሻ ቁልፍ የ7-ቀናት የሙከራ ጊዜ አልፎበታል።",
     "admin_verified_success": "የ'{tenantName}' የድጋፍ ኦፕሬሽን ቡድንን ተቀላቅለዋል። የእርስዎ የአስተዳዳሪ ማንነት ({alias}) አሁን ገቢር ነው።",
     "feature_10_blind_access": "10 የBlind Access ቶከኖች",
     "feature_1_admin_recovery": "1 የአስተዳዳሪ መልሶ ማግኛ ቶከን",
     "feature_sovereign_whitechain": "ሉዓላዊ የWhiteChain መሠረተ ልማት",
-    "feature_trial_14_days": "የ14-ቀናት የግምገማ ጊዜ",
+    "feature_trial_14_days": "የ7-ቀናት የግምገማ ጊዜ",
     "founder_verified_success": "የእርስዎ TheWhite መስራች (**) ማንነት በተሳካ ሁኔታ ተረጋግጧል። ሙሉ የመስራች ልዩ መብቶች ገቢር ናቸው።",
     "global_admin_hash_failed": "የGlobal Admin ማረጋገጫ ዳይጀስት ማመንጨት አልተሳካም።",
     "global_admin_verified_success": "የእርስዎ '{tenantName}' Global Administrator (WhiteCosmos) ልዩ መብቶች አሁን ገቢር ናቸው። ወደ አስተዳደር ኮንሶል በማዘዋወር ላይ።",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "ፈቃዱን በሚያሻሽሉበት ጊዜ ስህተት ተከስቷል፦ {error}",
     "plan_core_package": "CORE Plan",
     "plan_live_package": "LIVE Plan",
-    "plan_trial_14_days": "የ14-ቀናት ሙከራ",
+    "plan_trial_14_days": "የ7-ቀናት ሙከራ",
     "provide_valid_access_key": "እባክዎ ትክክለኛ የመዳረሻ ቁልፍ ያቅርቡ።",
     "provide_valid_company_name": "እባክዎ ትክክለኛ የድርጅት / የኩባንያ ስም ያቅርቡ።",
     "provide_valid_license_hash": "እባክዎ ትክክለኛ የፈቃድ ማረጋገጫ ኮድ ያስገቡ።",
     "tenant_create_error": "የድርጅት ዴስክ በሚፈጠርበት ጊዜ ስህተት ተከስቷል፦ {error}",
-    "tenant_created_success": "የእርስዎ '{tenantName}' የድርጅት ድጋፍ ዴስክ እና የ14-ቀናት ሙከራ ቁልፎች በተሳካ ሁኔታ ተፈጥረዋል።",
+    "tenant_created_success": "የእርስዎ '{tenantName}' የድርጅት ድጋፍ ዴስክ እና የ7-ቀናት ሙከራ ቁልፎች በተሳካ ሁኔታ ተፈጥረዋል።",
     "user_verified_success": "ከተጠቃሚነት ጋር ወደ '{tenantName}' የድርጅት ድጋፍ ዴስክ ተገናኝተዋል።"
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "የስራ ቦታ          ፦",
     "export_field_created_at": "የተፈጠረበት ቀን     ፦",
     "export_field_tenant_id": "የድርጅት መታወቂያ   ፦",
-    "export_trial_header": "የ14-ቀናት ነፃ የሙከራ መዳረሻ ቁልፎች",
+    "export_trial_header": "የ7-ቀናት ነፃ የሙከራ መዳረሻ ቁልፎች",
     "export_admin_key_section": "[1 የአስተዳዳሪ መዳረሻ ቁልፍ]",
     "export_user_keys_section": "[10 የተጠቃሚ መዳረሻ ቁልፎች]",
     "export_security_notice_title": "አስፈላጊ የደህንነት ማሳሰቢያ:",

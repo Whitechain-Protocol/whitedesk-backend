@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "دانلود",
     "image": "تصویر",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "بله"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "مجوز و اشتراک",
       "subtitle": "مجوز و طرح فعال",
       "loading_status": "در حال استعلام وضعیت مجوز...",
-      "trial_14_days_default": "آزمایشی ۱۴ روزه",
+      "trial_14_days_default": "آزمایشی ۷ روزه",
       "status_free_trial": "آزمایشی رایگان",
       "status_top_tier": "بالاترین سطح طرح",
       "status_active_plan": "طرح فعال",
@@ -842,7 +843,7 @@
       "word_placeholder": "کلمه..."
     },
     "genesis_success": {
-      "trial_badge": "آزمایشی رایگان ۱۴ روزه",
+      "trial_badge": "آزمایشی رایگان ۷ روزه",
       "trial_body": "۱ کلید دسترسی مدیر و ۱۰ کلید دسترسی کاربر به‌صورت محلی روی دستگاه شما برای دوره آزمایشی تولید شد.",
       "bundle_admin_key_item": "• ۱ کلید دسترسی مدیر: {keyPrefix}...",
       "bundle_user_keys_item": "• ۱۰ کلید دسترسی کاربر: آماده و ذخیره شد",
@@ -940,8 +941,8 @@
       "protocol_label": "پروتکل",
       "protocol_value": "Cloudflare D1 HTTPS • بدون داده شخصی • E2EE",
       "license_title": "مجوز و سهمیه‌ها",
-      "license_subtitle": "آزمایشی ۱۴ روزه، صندلی‌ها و طرح‌ها",
-      "trial_14_days_pill": "آزمایشی ۱۴ روزه",
+      "license_subtitle": "آزمایشی ۷ روزه، صندلی‌ها و طرح‌ها",
+      "trial_14_days_pill": "آزمایشی ۷ روزه",
       "operator_seat_label": "ظرفیت مدیر",
       "customer_quota_label": "سهمیه مشتری",
       "extra_licenses_header": "مجوزهای افزودنی",
@@ -1092,7 +1093,7 @@
         "subtitle": "ترجیحات تماس صوتی، رادیوی زنده و دانلود رسید",
         "voice_label": "فعال‌سازی تماس‌های صوتی",
         "voice_desc": "پذیرش اعلان‌های درخواست تماس صوتی ورودی",
-        "ptt_label": "رادیوی زنده (Push-to-Talk) فعال است",
+        "ptt_label": "بی‌سیم درون‌تیکتی",
         "ptt_desc": "استفاده از ارتباط صوتی سریع بی‌سیم درون تیکت",
         "receipt_label": "دانلود خودکار رسید",
         "receipt_desc": "ذخیره رسید یکپارچگی رمزنگاری در دستگاه برای تیکت‌های بسته‌شده",
@@ -1100,7 +1101,9 @@
         "rd_label": "دسکتاپ از راه دور فعال است",
         "rd_desc": "اجازه به کارشناس پشتیبانی برای برقراری اتصال دسکتاپ از راه دور با تأیید شما",
         "pii_label": "پوشش خودکار داده‌های حساس روی دستگاه",
-        "pii_desc": "کارت‌های بانکی، کدهای ملی، شماره شبا (IBAN) و کلیدهای محرمانه پیش از خروج از دستگاه شما به‌طور خودکار پوشانده می‌شوند (منطبق با GDPR/KVKK)."
+        "pii_desc": "کارت‌های بانکی، کدهای ملی، شماره شبا و کلیدهای محرمانه پیش از خروج از دستگاه شما به‌طور خودکار پوشانده می‌شوند.",
+        "radio_label": "پخش رادیویی",
+        "radio_desc": "گوش دادن به اعلان‌های بی‌سیم سازمانی و پیوستن به پخش زنده"
       },
       "actions": {
         "save": "ذخیره تنظیمات",
@@ -1125,6 +1128,14 @@
         "mask_identity": "شناسه‌های ملی و گذرنامه‌ها",
         "mask_iban": "شماره حساب‌های بانکی (IBAN / SWIFT)",
         "mask_secrets": "کلیدهای دسترسی و اسرار"
+      },
+      "common": {
+        "user_control_title": "کنترل کاربر",
+        "user_control_desc": "اجازه دهید کاربر این قابلیت را در ترجیحات خود فعال یا غیرفعال کند.",
+        "user_initiate_short": "اجازه شروع توسط کاربر",
+        "live_license_title": "مجوز WhiteDesk Live لازم است",
+        "live_license_confirm_desc": "برای این قابلیت به مجوز WhiteDesk Live نیاز است. آیا می‌خواهید بخش مجوزها را مشاهده کنید؟",
+        "live_license_operator_desc": "برای این قابلیت به مجوز WhiteDesk Live نیاز است. لطفاً با مدیر سازمان خود تماس بگیرید."
       }
     },
     "cert_export_dialog_title": "کلید عمومی سازمان {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "کلید بازیابی نمایه نامعتبر یا ناشناخته است.",
     "invalid_qr_code": "کد QR مربوط به WhiteDesk نامعتبر است. کلید مجوز یا عضویت پشتیبانی‌شده‌ای یافت نشد.",
     "invalid_user_hash": "هش کاربر نامعتبر یا ناشناخته است.",
-    "operator_hash_trial_expired": "دوره آزمایشی ۱۴ روزه برای این هش مدیر منقضی شده است.",
+    "operator_hash_trial_expired": "دوره آزمایشی ۷ روزه برای این هش مدیر منقضی شده است.",
     "operator_join_success": "شما به تیم پشتیبانی «{tenantName}» پیوستید. هویت مدیر شما ({alias}) فعال شد.",
     "org_key_not_found": "کلید سازمان یافت نشد. لطفاً کلید معتبر org_pub ارائه‌شده توسط مدیر خود را وارد کنید.",
     "profile_passkey_restored": "هویت {roleLabel} شما در «{tenantName}» با موفقیت بارگذاری و فعال شد.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "مدیر کل (WhiteCosmos)",
     "role_user_with_org": "کاربر ({orgId})",
     "user_connected_to_desk": "اتصال به میز پشتیبانی سازمانی «{tenantName}» با موفقیت انجام شد. می‌توانید بلافاصله تیکت ثبت کنید.",
-    "user_hash_expired": "دوره اعتبار ۱۴ روزه این هش کاربر منقضی شده است.",
+    "user_hash_expired": "دوره اعتبار ۷ روزه این هش کاربر منقضی شده است.",
     "user_join_request_sent": "درخواست شما برای پیوستن به میز خدمت «{enterpriseName}» برای مدیران ارسال شد. پس از تأیید می‌توانید تیکت ارسال کنید."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "این کلید دسترسی یک‌بارمصرف قبلاً استفاده شده و دیگر معتبر نیست.",
     "access_key_quota_exhausted": "سهمیه استفاده از این کلید دسترسی به پایان رسیده است.",
-    "access_key_trial_expired": "دوره آزمایشی ۱۴ روزه این کلید دسترسی منقضی شده است.",
+    "access_key_trial_expired": "دوره آزمایشی ۷ روزه این کلید دسترسی منقضی شده است.",
     "admin_verified_success": "شما به تیم عملیات پشتیبانی «{tenantName}» پیوستید. هویت مدیر شما ({alias}) اکنون فعال است.",
     "feature_10_blind_access": "۱۰ توکن دسترسی کور",
     "feature_1_admin_recovery": "۱ توکن بازیابی مدیر",
     "feature_sovereign_whitechain": "زیرساخت مستقل WhiteChain",
-    "feature_trial_14_days": "دوره ارزیابی ۱۴ روزه",
+    "feature_trial_14_days": "دوره ارزیابی ۷ روزه",
     "founder_verified_success": "هویت بنیان‌گذار TheWhite (**) شما با موفقیت تأیید شد. اختیارات کامل بنیان‌گذار فعال است.",
     "global_admin_hash_failed": "تولید چکیده تأیید مدیر کل ناموفق بود.",
     "global_admin_verified_success": "اختیارات مدیر کل (WhiteCosmos) شما برای «{tenantName}» اکنون فعال است. در حال انتقال به کنسول مدیریت.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "هنگام ارتقای مجوز خطایی رخ داد: {error}",
     "plan_core_package": "طرح CORE",
     "plan_live_package": "طرح LIVE",
-    "plan_trial_14_days": "آزمایشی ۱۴ روزه",
+    "plan_trial_14_days": "آزمایشی ۷ روزه",
     "provide_valid_access_key": "لطفاً یک کلید دسترسی معتبر ارائه دهید.",
     "provide_valid_company_name": "لطفاً یک نام معتبر سازمان / شرکت وارد کنید.",
     "provide_valid_license_hash": "لطفاً یک کد تأیید مجوز معتبر وارد کنید.",
     "tenant_create_error": "هنگام ایجاد میز سازمانی خطایی رخ داد: {error}",
-    "tenant_created_success": "میز پشتیبانی سازمانی «{tenantName}» و کلیدهای آزمایشی ۱۴ روزه شما با موفقیت ایجاد شدند.",
+    "tenant_created_success": "میز پشتیبانی سازمانی «{tenantName}» و کلیدهای آزمایشی ۷ روزه شما با موفقیت ایجاد شدند.",
     "user_verified_success": "شما به عنوان کاربر به میز پشتیبانی سازمانی «{tenantName}» متصل شدید."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "فضای کاری:",
     "export_field_created_at": "تاریخ ایجاد:",
     "export_field_tenant_id": "شناسه سازمان:",
-    "export_trial_header": "کلیدهای دسترسی آزمایشی رایگان ۱۴ روزه",
+    "export_trial_header": "کلیدهای دسترسی آزمایشی رایگان ۷ روزه",
     "export_admin_key_section": "[۱ کلید دسترسی مدیر]",
     "export_user_keys_section": "[۱۰ کلید دسترسی کاربر]",
     "export_security_notice_title": "اطلاعیه امنیتی مهم:",

@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "ڈاؤن لوڈ کریں",
     "image": "تصویر",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "ہاں"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "لائسنس اور سبسکرپشن",
       "subtitle": "فعال اجازت اور پلان",
       "loading_status": "لائسنس کے اسٹیٹس کی جانچ کی جا رہی ہے...",
-      "trial_14_days_default": "14 روزہ آزمائشی مدت",
+      "trial_14_days_default": "7 روزہ آزمائشی مدت",
       "status_free_trial": "مفت آزمائشی مدت",
       "status_top_tier": "اعلیٰ ترین پلان",
       "status_active_plan": "فعال پلان",
@@ -842,7 +843,7 @@
       "word_placeholder": "لفظ..."
     },
     "genesis_success": {
-      "trial_badge": "14 روزہ مفت آزمائشی مدت",
+      "trial_badge": "7 روزہ مفت آزمائشی مدت",
       "trial_body": "آزمائشی مدت کے لیے آپ کی ڈیوائس پر مقامی طور پر 1 ایڈمنسٹریٹر رسائی کلید اور 10 صارف رسائی کلیدیں تیار کی گئی ہیں۔",
       "bundle_admin_key_item": "• 1 ایڈمنسٹریٹر رسائی کلید: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 صارف رسائی کلیدیں: تیار اور محفوظ شدہ",
@@ -940,8 +941,8 @@
       "protocol_label": "پروٹوکول",
       "protocol_value": "Cloudflare D1 HTTPS • زیرو ذاتی ڈیٹا • E2EE",
       "license_title": "لائسنس اور کوٹہ",
-      "license_subtitle": "14 روزہ آزمائش، نشستیں اور پلانز",
-      "trial_14_days_pill": "14 روزہ آزمائش",
+      "license_subtitle": "7 روزہ آزمائش، نشستیں اور پلانز",
+      "trial_14_days_pill": "7 روزہ آزمائش",
       "operator_seat_label": "ایڈمن سیٹ",
       "customer_quota_label": "کسٹمر کوٹہ",
       "extra_licenses_header": "اضافی لائسنس",
@@ -1092,7 +1093,7 @@
         "subtitle": "وائس کال، لائیو ریڈیو اور رسید ڈاؤن لوڈ کرنے کی ترجیحات",
         "voice_label": "وائس کالز فعال کریں",
         "voice_desc": "آنے والی وائس کال ہینڈ شیک کی اطلاعات قبول کریں",
-        "ptt_label": "لائیو ریڈیو (پش ٹو ٹاک) فعال ہے",
+        "ptt_label": "ٹکٹ کے اندر پش ٹو ٹاک",
         "ptt_desc": "ٹکٹ کے اندر تیز رفتار پش ٹو ٹاک صوتی رابطے کا استعمال کریں",
         "receipt_label": "رسید خودکار ڈاؤن لوڈ کریں",
         "receipt_desc": "بند ٹکٹس کے لیے کرپٹوگرافک سالمیت کی رسید ڈیوائس پر محفوظ کریں",
@@ -1100,7 +1101,9 @@
         "rd_label": "ریموٹ ڈیسک ٹاپ فعال ہے",
         "rd_desc": "سپورٹ ماہر کو اپنی منظوری کے ساتھ ریموٹ ڈیسک ٹاپ کنکشن قائم کرنے کی اجازت دیں",
         "pii_label": "ڈیوائس پر حساس ڈیٹا کی خودکار ماسکنگ",
-        "pii_desc": "پیمنٹ کارڈز، قومی شناختی کارڈ نمبرز، IBAN اور خفیہ کلیدیں آپ کی ڈیوائس سے نکلنے سے پہلے خودکار طور پر چھپا دی جاتی ہیں (GDPR/KVKK کے مطابق)۔"
+        "pii_desc": "پیمنٹ کارڈز، قومی شناختی کارڈ نمبرز، IBAN اور خفیہ کلیدیں آپ کی ڈیوائس سے نکلنے سے پہلے خودکار طور پر چھپا دی جاتی ہیں۔",
+        "radio_label": "ریڈیو نشریات",
+        "radio_desc": "ادارہ جاتی ریڈیو اعلانات سنیں اور نشریات میں شامل ہوں"
       },
       "actions": {
         "save": "ترتیبات محفوظ کریں",
@@ -1125,6 +1128,14 @@
         "mask_identity": "قومی شناختی کارڈز اور پاسپورٹس",
         "mask_iban": "بینک اکاؤنٹ نمبرز (IBAN / SWIFT)",
         "mask_secrets": "رسائی کی کلیدیں اور راز"
+      },
+      "common": {
+        "user_control_title": "صارف کا کنٹرول",
+        "user_control_desc": "صارف کو اپنی ترجیحات سے اس خصوصیت کو فعال یا غیر فعال کرنے کی اجازت دیں۔",
+        "user_initiate_short": "صارف کو آغاز کی اجازت دیں",
+        "live_license_title": "WhiteDesk Live لائسنس درکار ہے",
+        "live_license_confirm_desc": "اس خصوصیت کے لیے WhiteDesk Live لائسنس درکار ہے۔ کیا آپ لائسنس سیکشن دیکھنا چاہتے ہیں؟",
+        "live_license_operator_desc": "اس خصوصیت کے لیے WhiteDesk Live لائسنس درکار ہے۔ براہ کرم اپنے ادارے کے منتظم سے رابطہ کریں۔"
       }
     },
     "cert_export_dialog_title": "{orgName} ادارہ جاتی پبلک کی (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "غلط یا ناقابلِ شناخت پروفائل ریکوری کلید۔",
     "invalid_qr_code": "غلط WhiteDesk QR کوڈ۔ کوئی معاون اجازت نامہ یا شمولیت کی کلید نہیں ملی۔",
     "invalid_user_hash": "غلط یا ناقابلِ شناخت صارف ہیش۔",
-    "operator_hash_trial_expired": "اس ایڈمن ہیش کی 14 روزہ آزمائشی مدت ختم ہو چکی ہے۔",
+    "operator_hash_trial_expired": "اس ایڈمن ہیش کی 7 روزہ آزمائشی مدت ختم ہو چکی ہے۔",
     "operator_join_success": "آپ '{tenantName}' سپورٹ ٹیم میں شامل ہو گئے ہیں۔ آپ کی ایڈمن شناخت ({alias}) فعال کر دی گئی ہے۔",
     "org_key_not_found": "ادارے کی کلید نہیں ملی۔ براہ کرم اپنے ایڈمنسٹریٹر کی طرف سے فراہم کردہ درست org_pub کلید درج کریں۔",
     "profile_passkey_restored": "آپ کی '{tenantName}' {roleLabel} شناخت کامیابی سے لوڈ اور فعال کر دی گئی ہے۔",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "گلوبل ایڈمن (WhiteCosmos)",
     "role_user_with_org": "صارف ({orgId})",
     "user_connected_to_desk": "'{tenantName}' انٹرپرائز سپورٹ ڈیسک سے کامیابی کے ساتھ منسلک ہو گئے۔ آپ فوری طور پر ٹکٹ بنا سکتے ہیں۔",
-    "user_hash_expired": "اس صارف ہیش کی 14 روزہ میعاد ختم ہو چکی ہے۔",
+    "user_hash_expired": "اس صارف ہیش کی 7 روزہ میعاد ختم ہو چکی ہے۔",
     "user_join_request_sent": "'{enterpriseName}' ہیلپ ڈیسک میں شامل ہونے کی آپ کی درخواست ایڈمنسٹریٹرز کو بھیج دی گئی ہے۔ منظوری کے بعد آپ ٹکٹ جمع کروا سکتے ہیں۔"
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "یہ یکبارگی استعمال ہونے والی رسائی کلید پہلے ہی استعمال ہو چکی ہے اور اب کارآمد نہیں رہی۔",
     "access_key_quota_exhausted": "اس رسائی کلید کے استعمال کا کوٹہ ختم ہو چکا ہے۔",
-    "access_key_trial_expired": "اس رسائی کلید کی 14 روزہ آزمائشی مدت ختم ہو چکی ہے۔",
+    "access_key_trial_expired": "اس رسائی کلید کی 7 روزہ آزمائشی مدت ختم ہو چکی ہے۔",
     "admin_verified_success": "آپ '{tenantName}' سپورٹ آپریشنز ٹیم میں شامل ہو گئے ہیں۔ آپ کی ایڈمن شناخت ({alias}) اب فعال ہے۔",
     "feature_10_blind_access": "10 بلائنڈ رسائی ٹوکنز",
     "feature_1_admin_recovery": "1 ایڈمن ریکوری ٹوکن",
     "feature_sovereign_whitechain": "خودمختار WhiteChain انفراسٹرکچر",
-    "feature_trial_14_days": "14 روزہ جائزہ مدت",
+    "feature_trial_14_days": "7 روزہ جائزہ مدت",
     "founder_verified_success": "آپ کی TheWhite بانی (**) شناخت کی کامیابی سے تصدیق ہو گئی ہے۔ بانی کے مکمل اختیارات فعال ہیں۔",
     "global_admin_hash_failed": "گلوبل ایڈمن تصدیقی ڈائجسٹ تیار کرنے میں ناکامی ہوئی۔",
     "global_admin_verified_success": "آپ کے '{tenantName}' گلوبل ایڈمنسٹریٹر (WhiteCosmos) کے اختیارات اب فعال ہیں۔ مینجمنٹ کنسول کی طرف منتقل کیا جا رہا ہے۔",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "لائسنس اپ گریڈ کرنے کے دوران ایک خرابی پیش آگئی: {error}",
     "plan_core_package": "CORE پلان",
     "plan_live_package": "LIVE پلان",
-    "plan_trial_14_days": "14 روزہ آزمائش",
+    "plan_trial_14_days": "7 روزہ آزمائش",
     "provide_valid_access_key": "براہ کرم ایک درست رسائی کلید فراہم کریں۔",
     "provide_valid_company_name": "براہ کرم ایک درست انٹرپرائز / کمپنی کا نام فراہم کریں۔",
     "provide_valid_license_hash": "براہ کرم ایک درست لائسنس تصدیقی کوڈ درج کریں۔",
     "tenant_create_error": "انٹرپرائز ڈیسک بنانے کے دوران ایک خرابی پیش آگئی: {error}",
-    "tenant_created_success": "آپ کا '{tenantName}' انٹرپرائز سپورٹ ڈیسک اور 14 روزہ آزمائشی کلیدیں کامیابی سے تیار کر دی گئی ہیں۔",
+    "tenant_created_success": "آپ کا '{tenantName}' انٹرپرائز سپورٹ ڈیسک اور 7 روزہ آزمائشی کلیدیں کامیابی سے تیار کر دی گئی ہیں۔",
     "user_verified_success": "آپ بطور صارف '{tenantName}' انٹرپرائز سپورٹ ڈیسک سے جڑ گئے ہیں۔"
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "ورک اسپیس:",
     "export_field_created_at": "تخلیق کا وقت:",
     "export_field_tenant_id": "انٹرپرائز شناخت:",
-    "export_trial_header": "14 روزہ مفت آزمائشی رسائی کلیدیں",
+    "export_trial_header": "7 روزہ مفت آزمائشی رسائی کلیدیں",
     "export_admin_key_section": "[1 ایڈمن رسائی کلید]",
     "export_user_keys_section": "[10 صارف رسائی کلیدیں]",
     "export_security_notice_title": "اہم سیکیورٹی نوٹس:",

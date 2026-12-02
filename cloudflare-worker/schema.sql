@@ -2,14 +2,23 @@
 -- WHITEDESK SOVEREIGN ARCHITECTURE — %100 CLOUDFLARE D1 (SQLITE EDGE) MASTER SCHEMA
 -- =============================================================================
 -- Mimari: Tüm Kalıcı (Egemen) ve Geçici (Buharlaşan) Tablolar Tekil Cloudflare D1
---         Veritabanında (`whitedesk_d1_relay`) Birleştirilmiştir.
---         Neon PostgreSQL ve `admin_roster` Tablosu Tamamen Tasfiye Edilmiştir.
+--         Veritabanında (`whitedesk_d1_relay` — ID: 3604a42f-2803-4c40-9cde-aad220a20b50)
+--         Birleştirilmiştir.
+--         Ölü, Yetim ve Güvenlik Riski Taşıyan Tüm Eski Tablolar Tasfiye Edilmiştir.
 -- =============================================================================
 
--- Eski Ayrı Roster ve Lisans Tablosu / Görünümünün Tasfiyesi (whitedesk_admins ve whitedesk_enterprises ile birleştirildi)
+-- Tasfiye Edilen Eski / Ölü Tabloların Temizliği
 DROP TABLE IF EXISTS admin_roster;
 DROP VIEW IF EXISTS whitedesk_tenant_licenses;
 DROP TABLE IF EXISTS whitedesk_tenant_licenses;
+DROP TABLE IF EXISTS whitedesk_config;
+DROP TABLE IF EXISTS whitedesk_system_config;
+DROP TABLE IF EXISTS whitedesk_user_preferences;
+DROP TABLE IF EXISTS whitedesk_user_devices;
+DROP TABLE IF EXISTS whitedesk_desktop_sessions;
+DROP TABLE IF EXISTS tenant_configs;
+DROP TABLE IF EXISTS whitedesk_genesis_vault;
+DROP TABLE IF EXISTS transient_rtc_signals;
 
 -- 1. KİRACILAR & LİSANSLAR / KURUMSAL ÇATI (whitedesk_enterprises)
 CREATE TABLE IF NOT EXISTS whitedesk_enterprises (
@@ -26,21 +35,11 @@ CREATE TABLE IF NOT EXISTS whitedesk_enterprises (
   plan_id TEXT DEFAULT 'trial',
   billing_cycle TEXT DEFAULT 'monthly',
   subscription_start_at TEXT DEFAULT (datetime('now')),
-  subscription_end_at TEXT DEFAULT (datetime('now', '+14 days')),
+  subscription_end_at TEXT DEFAULT (datetime('now', '+7 days')),
   created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
 );
 
--- 2. GENESIS KASASI (whitedesk_genesis_vault)
-CREATE TABLE IF NOT EXISTS whitedesk_genesis_vault (
-  enterprise_blind_id TEXT PRIMARY KEY,
-  enterprise_name TEXT,
-  app_name TEXT,
-  org_pub TEXT,
-  claimed INTEGER DEFAULT 0,
-  created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
-);
-
--- 3. LİSANS PLANLARI (whitedesk_license_plans)
+-- 2. LİSANS PLANLARI (whitedesk_license_plans)
 CREATE TABLE IF NOT EXISTS whitedesk_license_plans (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -54,7 +53,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_license_plans (
   created_at TEXT DEFAULT (datetime('now'))
 );
 
--- 4. UYGULAMALAR (whitedesk_apps)
+-- 3. UYGULAMALAR (whitedesk_apps)
 CREATE TABLE IF NOT EXISTS whitedesk_apps (
   app_id TEXT PRIMARY KEY,
   enterprise_blind_id TEXT NOT NULL DEFAULT 'default',
@@ -68,7 +67,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_apps (
   created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
 );
 
--- 5. ORGANİZASYONLAR / BİRİMLER (whitedesk_orgs)
+-- 4. ORGANİZASYONLAR / BİRİMLER (whitedesk_orgs)
 CREATE TABLE IF NOT EXISTS whitedesk_orgs (
   org_id TEXT PRIMARY KEY,
   enterprise_blind_id TEXT NOT NULL,
@@ -79,7 +78,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_orgs (
   created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
 );
 
--- 6. DİNAMİK DEPARTMAN KATEGORİLERİ (whitedesk_categories)
+-- 5. DİNAMİK DEPARTMAN KATEGORİLERİ (whitedesk_categories)
 CREATE TABLE IF NOT EXISTS whitedesk_categories (
   category_id TEXT PRIMARY KEY,
   enterprise_blind_id TEXT NOT NULL DEFAULT 'default',
@@ -94,9 +93,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_categories (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
--- 7. BİRLEŞİK YÖNETİCİLER / TEMSİLCİLER & ADİL DAĞITIM ROSTER TABLOSU (whitedesk_admins)
--- Not: Eski `admin_roster` tablosundaki open_tickets, counter, snooze_until ve date_time
---      alanları doğrudan bu tabloya konsolide edilmiştir.
+-- 6. BİRLEŞİK YÖNETİCİLER / TEMSİLCİLER & ADİL DAĞITIM ROSTER TABLOSU (whitedesk_admins)
 CREATE TABLE IF NOT EXISTS whitedesk_admins (
   white_id TEXT PRIMARY KEY,
   blind_id TEXT,
@@ -122,7 +119,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_admins (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
--- 8. KÜRESEL YÖNETİCİ ÇİFT ONAY KUYRUĞU (whitedesk_approvals)
+-- 7. KÜRESEL YÖNETİCİ ÇİFT ONAY KUYRUĞU (whitedesk_approvals)
 CREATE TABLE IF NOT EXISTS whitedesk_approvals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   type TEXT NOT NULL,
@@ -141,7 +138,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_approvals (
   reviewed_by TEXT
 );
 
--- 9. PERSONEL VE KULLANICI BAĞLAMALARI (whitedesk_user_bindings)
+-- 8. KURUM PERSONELİ BİRİM BAĞLAMALARI VE ENGELLİ LİSTESİ (whitedesk_user_bindings)
 CREATE TABLE IF NOT EXISTS whitedesk_user_bindings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_blind_id TEXT UNIQUE NOT NULL,
@@ -153,18 +150,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_user_bindings (
   created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
 );
 
--- 10. KULLANICI VE CİHAZ BİLDİRİM EŞLEŞMELERİ (whitedesk_user_devices)
-CREATE TABLE IF NOT EXISTS whitedesk_user_devices (
-  white_id TEXT PRIMARY KEY,
-  blind_id TEXT,
-  device_fingerprint TEXT,
-  fcm_token TEXT,
-  push_token TEXT,
-  platform TEXT DEFAULT 'android',
-  updated_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
-);
-
--- 11. KURTARMA VE İLK SAHİPLENME HASH'LERİ (whitedesk_recovery_hashes)
+-- 9. KURTARMA VE İLK SAHİPLENME HASH'LERİ (whitedesk_recovery_hashes)
 CREATE TABLE IF NOT EXISTS whitedesk_recovery_hashes (
   hash TEXT PRIMARY KEY,
   type TEXT NOT NULL,
@@ -182,7 +168,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_recovery_hashes (
   created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
 );
 
--- 12. UYGULAMA TESCİL TALEPLERİ (whitedesk_app_requests)
+-- 10. UYGULAMA TESCİL TALEPLERİ (whitedesk_app_requests)
 CREATE TABLE IF NOT EXISTS whitedesk_app_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   app_id TEXT NOT NULL,
@@ -195,7 +181,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_app_requests (
   reviewed_by TEXT
 );
 
--- 13. YÖNETİCİ DEĞERLENDİRMELERİ VE PERFORMANS PUANLARI (whitedesk_ticket_ratings)
+-- 11. YÖNETİCİ DEĞERLENDİRMELERİ VE PERFORMANS PUANLARI (whitedesk_ticket_ratings)
 CREATE TABLE IF NOT EXISTS whitedesk_ticket_ratings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ticket_id TEXT UNIQUE NOT NULL,
@@ -208,25 +194,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_ticket_ratings (
   created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
 );
 
--- 14. SİSTEM YAPILANDIRMASI, KULLANICI TERCİHLERİ VE SDK KÖPRÜLERİ
-CREATE TABLE IF NOT EXISTS whitedesk_system_config (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL,
-  updated_at TEXT DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS whitedesk_config (
-  key TEXT PRIMARY KEY,
-  value TEXT,
-  updated_at INTEGER
-);
-
-CREATE TABLE IF NOT EXISTS whitedesk_user_preferences (
-  white_id TEXT PRIMARY KEY,
-  prefs TEXT DEFAULT '{}',
-  updated_at TEXT DEFAULT (datetime('now'))
-);
-
+-- 12. DIŞ UYGULAMA SDK KÖPRÜLERİ (whitedesk_sdk_bridges)
 CREATE TABLE IF NOT EXISTS whitedesk_sdk_bridges (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   bridge_key TEXT UNIQUE NOT NULL,
@@ -237,41 +205,27 @@ CREATE TABLE IF NOT EXISTS whitedesk_sdk_bridges (
   is_active INTEGER DEFAULT 1
 );
 
-DROP TABLE IF EXISTS whitedesk_desktop_sessions;
-CREATE TABLE IF NOT EXISTS whitedesk_desktop_sessions (
-  session_id TEXT PRIMARY KEY,
-  white_id TEXT,
-  admin_blind_id TEXT,
-  enterprise_blind_id TEXT DEFAULT 'default',
-  role TEXT DEFAULT 'admin',
-  paired_at TEXT DEFAULT (datetime('now')),
-  is_active INTEGER DEFAULT 1,
-  billing_cycle TEXT DEFAULT 'active',
-  expires_at INTEGER,
-  created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
-);
-
 -- =============================================================================
--- 15. BUHARLAŞMA HAVUZU VE GERÇEK ZAMANLI SİNYAL TABLOLARI (D1 EPHEMERAL)
+-- 13–14. BUHARLAŞMA HAVUZU VE GERÇEK ZAMANLI SİNYAL TABLOLARI (D1 EPHEMERAL)
 -- =============================================================================
 
--- Geçici Asenkron Bilet / Tartışma Kuyruğu (ACK sonrası anında silinir)
+-- 13. Geçici Asenkron Bilet / Tartışma Kuyruğu (ACK sonrası anında silinir)
 CREATE TABLE IF NOT EXISTS transient_messages (
   id TEXT PRIMARY KEY,
   ticket_id TEXT NOT NULL,
-  ticket_type TEXT DEFAULT 'ticket',                 -- 'ticket' | 'discussion'
-  thread_id TEXT,                                    -- Tartışma oturumunu birbirine bağlayan ortak ID
+  ticket_type TEXT DEFAULT 'ticket',
+  thread_id TEXT,
   recipient_blind_id TEXT NOT NULL,
   sender_blind_id TEXT NOT NULL,
   encrypted_payload TEXT NOT NULL,
-  key_envelopes TEXT,                                -- [{"admin_blind_id":"...","encrypted_room_key":"..."}]
-  pending_admins TEXT,                               -- Henüz ACK göndermemiş adminlerin JSON dizisi ["blind_1", "blind_2"]
+  key_envelopes TEXT,
+  pending_admins TEXT,
   attachment_r2_key TEXT,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
 );
 
--- WebRTC Hızlı Sinyalizasyon Tablosu (Anycast D1)
+-- 14. WebRTC Hızlı Sinyalizasyon Tablosu (Anycast D1)
 CREATE TABLE IF NOT EXISTS ephemeral_signals (
   room_name TEXT PRIMARY KEY,
   offer_sdp TEXT,
@@ -283,35 +237,21 @@ CREATE TABLE IF NOT EXISTS ephemeral_signals (
   updated_at INTEGER NOT NULL
 );
 
--- Geçici RTC Sinyalleri
-CREATE TABLE IF NOT EXISTS transient_rtc_signals (
-  id TEXT PRIMARY KEY,
-  room_id TEXT NOT NULL,
-  sender_blind_id TEXT NOT NULL,
-  recipient_blind_id TEXT,
-  signal_type TEXT NOT NULL,
-  encrypted_sdp_or_ice TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
-);
-
 -- =============================================================================
--- 17. PERFORMANS İNDEKSLERİ
+-- PERFORMANS İNDEKSLERİ
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS idx_whitedesk_approvals_status ON whitedesk_approvals(status);
 CREATE INDEX IF NOT EXISTS idx_whitedesk_categories_lookup ON whitedesk_categories(enterprise_blind_id, app_id, is_active);
 CREATE INDEX IF NOT EXISTS idx_whitedesk_admins_lookup ON whitedesk_admins(enterprise_blind_id, role, is_active);
 CREATE INDEX IF NOT EXISTS idx_whitedesk_admins_alloc ON whitedesk_admins(enterprise_blind_id, org_id, app_id, is_active, counter);
 CREATE INDEX IF NOT EXISTS idx_whitedesk_ratings_admin ON whitedesk_ticket_ratings(admin_blind_id);
-CREATE INDEX IF NOT EXISTS idx_whitedesk_devices_blind ON whitedesk_user_devices(blind_id);
 CREATE INDEX IF NOT EXISTS idx_transient_recipient ON transient_messages(recipient_blind_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_transient_ticket ON transient_messages(ticket_id);
 CREATE INDEX IF NOT EXISTS idx_transient_expires ON transient_messages(expires_at);
 CREATE INDEX IF NOT EXISTS idx_signals_updated ON ephemeral_signals(updated_at);
-CREATE INDEX IF NOT EXISTS idx_rtc_room ON transient_rtc_signals(room_id, created_at);
 
 -- =============================================================================
--- 17. VARSAYILAN BAŞLANGIÇ VERİLERİ (SEED DATA)
+-- VARSAYILAN BAŞLANGIÇ VERİLERİ (SEED DATA)
 -- =============================================================================
 INSERT OR IGNORE INTO whitedesk_license_plans (id, name, tier_level, monthly_price, annual_price, features, grace_period, grace_period_warning_interval, is_active)
 VALUES

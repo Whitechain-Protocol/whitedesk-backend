@@ -31,15 +31,45 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
         const val KEY_OWN_WHITE_ID = "own_white_id"
         const val KEY_OWN_TENANT_ID = "own_tenant_id"
         const val KEY_OWN_ORG_ID = "own_org_id"
+        const val KEY_ALLOW_VOICE = "allow_voice_call"
+        const val KEY_ALLOW_PTT = "allow_ticket_ptt"
+        const val KEY_ALLOW_RADIO = "allow_org_radio"
+        const val KEY_ALLOW_RD = "allow_remote_desktop"
+
+        fun isFeatureAllowed(context: Context, key: String): Boolean {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return prefs.getBoolean(key, true)
+        }
 
         fun getSavedWhiteId(context: Context): String? {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             return prefs.getString(KEY_OWN_WHITE_ID, null)
         }
 
+        fun toFcmTopic(blindId: String): String {
+            return blindId.trim().lowercase().replace(Regex("[^a-z0-9-_.~%]"), "_")
+        }
+
+        fun syncFcmTopic(newWhiteId: String, prevWhiteId: String? = null) {
+            try {
+                val cleanNew = toFcmTopic(newWhiteId)
+                val cleanPrev = prevWhiteId?.let { toFcmTopic(it) } ?: ""
+                if (cleanPrev.isNotEmpty() && cleanPrev != cleanNew) {
+                    FirebaseMessaging.getInstance().unsubscribeFromTopic(cleanPrev)
+                }
+                if (cleanNew.isNotEmpty() && cleanNew != "anonymous") {
+                    FirebaseMessaging.getInstance().subscribeToTopic(cleanNew)
+                }
+            } catch (_: Exception) {
+            }
+        }
+
         fun saveWhiteId(context: Context, whiteId: String) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            prefs.edit().putString(KEY_OWN_WHITE_ID, whiteId.trim().lowercase()).apply()
+            val prevId = prefs.getString(KEY_OWN_WHITE_ID, null)
+            val cleanId = whiteId.trim().lowercase()
+            prefs.edit().putString(KEY_OWN_WHITE_ID, cleanId).apply()
+            syncFcmTopic(cleanId, prevId)
         }
 
         fun getSavedTenantId(context: Context): String? {
@@ -138,6 +168,11 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
 
     init {
         instance = this
+        getSavedWhiteId(reactContext)?.let { savedId ->
+            if (savedId.isNotEmpty()) {
+                syncFcmTopic(savedId, null)
+            }
+        }
     }
 
     override fun getName(): String = "WhiteDeskNotificationModule"
@@ -223,6 +258,20 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("SAVE_ORG_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun setFeaturePermissions(voice: Boolean, ptt: Boolean, radio: Boolean, rd: Boolean) {
+        try {
+            val prefs = reactContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putBoolean(KEY_ALLOW_VOICE, voice)
+                .putBoolean(KEY_ALLOW_PTT, ptt)
+                .putBoolean(KEY_ALLOW_RADIO, radio)
+                .putBoolean(KEY_ALLOW_RD, rd)
+                .apply()
+        } catch (_: Exception) {
         }
     }
 

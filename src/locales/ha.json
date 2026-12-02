@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Sauke",
     "image": "Hoto",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Eh"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Lasisi da Biyan Kuɗi",
       "subtitle": "Iko & Tsari Mai Aiki",
       "loading_status": "Ana bincika halin lasisi...",
-      "trial_14_days_default": "Gwajin Kwanaki 14",
+      "trial_14_days_default": "Gwajin Kwanaki 7",
       "status_free_trial": "Gwajin Kyauta",
       "status_top_tier": "Babban Tsari",
       "status_active_plan": "Tsari Mai Aiki",
@@ -842,7 +843,7 @@
       "word_placeholder": "Kalma..."
     },
     "genesis_success": {
-      "trial_badge": "Gwajin Kwanaki 14 Kyauta",
+      "trial_badge": "Gwajin Kwanaki 7 Kyauta",
       "trial_body": "An samar da Maɓallin Shiga na Mai Gudanarwa 1 da Maɓallan Shiga na Masu Amfani 10 a na'urarku domin gwajin.",
       "bundle_admin_key_item": "• Maɓallin Shiga na Mai Gudanarwa 1: {keyPrefix}...",
       "bundle_user_keys_item": "• Maɓallan Shiga na Masu Amfani 10: An shirya kuma an ajiye",
@@ -940,8 +941,8 @@
       "protocol_label": "Ƙa'idar Tsari",
       "protocol_value": "Cloudflare D1 HTTPS • Babu Bayanan Mutum • E2EE",
       "license_title": "Lasisi & Rabe-rabe",
-      "license_subtitle": "Gwajin kwanaki 14, kujeru, da shirye-shirye",
-      "trial_14_days_pill": "Gwajin Kwanaki 14",
+      "license_subtitle": "Gwajin kwanaki 7, kujeru, da shirye-shirye",
+      "trial_14_days_pill": "Gwajin Kwanaki 7",
       "operator_seat_label": "Kujerar Mai Gudanarwa",
       "customer_quota_label": "Kason Abokan Ciniki",
       "extra_licenses_header": "Karin Lasisi",
@@ -1092,7 +1093,7 @@
         "subtitle": "Zaɓuɓɓukan kiran murya, rediyo ta kai-tsaye, da sauke rasiti",
         "voice_label": "Kunna Kiran Murya",
         "voice_desc": "Karɓi sanarwar shirin kiran murya mai shigowa",
-        "ptt_label": "Kunna Rediyo ta Kai-tsaye (Danna-ka-yi-magana)",
+        "ptt_label": "Danna-ka-yi-magana a Cikin Tikiti",
         "ptt_desc": "Yi amfani da sadarwar murya ta danna-ka-yi-magana mai sauri a cikin tikiti",
         "receipt_label": "Sauke Rasiti ta Atomatik",
         "receipt_desc": "Ajiye rasitin inganci na sirri a na'ura domin tikitin da aka rufe",
@@ -1100,7 +1101,9 @@
         "rd_label": "Kunna Na'urar Tebur ta Nesa",
         "rd_desc": "Bawa ƙwararren tallafi damar kafa haɗin na'urar tebur ta nesa tare da amincewarku",
         "pii_label": "Ɓoye Mahimman Bayanan Sirri ta Atomatik a Na'ura",
-        "pii_desc": "Ana ɓoye katunan biyan kuɗi, lambobin shaidar ƙasa, IBANs, da maɓallan sirri ta atomatik kafin su bar na'urarku (Ya Dace da GDPR/KVKK)."
+        "pii_desc": "Ana ɓoye katunan biyan kuɗi, lambobin shaidar ƙasa, IBANs, da maɓallan sirri ta atomatik kafin su bar na'urarku.",
+        "radio_label": "Watsa Shirye-shiryen Rediyo",
+        "radio_desc": "Saurari sanarwar rediyo na kamfani kuma shiga watsa shirye-shirye"
       },
       "actions": {
         "save": "Ajiye Saituna",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Katunan Shaida na Ƙasa da Fasfo",
         "mask_iban": "Lambobin Asusun Banki (IBAN / SWIFT)",
         "mask_secrets": "Maɓallan Shiga da Sirrika"
+      },
+      "common": {
+        "user_control_title": "Ikon mai amfani",
+        "user_control_desc": "Bada izini ga mai amfani ya kunna ko kashe wannan fasalin a cikin zaɓinsa.",
+        "user_initiate_short": "Bari mai amfani ya fara",
+        "live_license_title": "Ana buƙatar lasisin WhiteDesk Live",
+        "live_license_confirm_desc": "Ana buƙatar lasisin WhiteDesk Live don wannan fasalin. Kana so ka duba sashen Lasisi?",
+        "live_license_operator_desc": "Ana buƙatar lasisin WhiteDesk Live don wannan fasalin. Tuntuɓi mai kula da ƙungiyarku."
       }
     },
     "cert_export_dialog_title": "Maɓallin Jama'a na Ƙungiyar {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Maɓallin Farfaɗo da Bayanin Martaba ba daidai ba ne ko ba a gane shi ba.",
     "invalid_qr_code": "Lambar QR ta WhiteDesk ba daidai ba ce. Ba a sami maɓallin izini ko na shiga da ake goyon baya ba.",
     "invalid_user_hash": "Lambar hash ta mai amfani ba daidai ba ce ko ba a gane ta ba.",
-    "operator_hash_trial_expired": "Lokacin gwajin kwanaki 14 na wannan lambar hash ta mai gudanarwa ya ƙare.",
+    "operator_hash_trial_expired": "Lokacin gwajin kwanaki 7 na wannan lambar hash ta mai gudanarwa ya ƙare.",
     "operator_join_success": "Kun shiga ƙungiyar tallafi ta '{tenantName}'. An kunna shaidarku ta Mai Gudanarwa ({alias}).",
     "org_key_not_found": "Ba a sami maɓallin ƙungiya ba. Da fatan za a shigar da ingantaccen maɓallin org_pub da mai gudanarwanku ya bayar.",
     "profile_passkey_restored": "An yi nasarar loda shaidarku ta {roleLabel} ta '{tenantName}' kuma an kunna ta.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Babban Mai Gudanarwa (WhiteCosmos)",
     "role_user_with_org": "Mai Amfani ({orgId})",
     "user_connected_to_desk": "An yi nasarar haɗawa da teburin tallafin kamfani na '{tenantName}'. Kuna iya ƙirƙirar tikiti nan take.",
-    "user_hash_expired": "Lokacin aiki na kwanaki 14 na wannan lambar hash ta mai amfani ya ƙare.",
+    "user_hash_expired": "Lokacin aiki na kwanaki 7 na wannan lambar hash ta mai amfani ya ƙare.",
     "user_join_request_sent": "An tura buƙatarku ta shiga teburin taimako na '{enterpriseName}' zuwa ga masu gudanarwa. Kuna iya gabatar da tikiti da zaran an amince."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "An riga an yi amfani da wannan maɓallin shiga na sau ɗaya kuma ba ya da aiki.",
     "access_key_quota_exhausted": "Kason amfani da wannan maɓallin shiga ya ƙare.",
-    "access_key_trial_expired": "Lokacin gwajin kwanaki 14 na wannan maɓallin shiga ya ƙare.",
+    "access_key_trial_expired": "Lokacin gwajin kwanaki 7 na wannan maɓallin shiga ya ƙare.",
     "admin_verified_success": "Kun shiga ƙungiyar ayyukan tallafi ta '{tenantName}'. Shaidarku ta mai gudanarwa ({alias}) yanzu tana aiki.",
     "feature_10_blind_access": "Alamomin Shiga ta Ɓoye Guda 10",
     "feature_1_admin_recovery": "Alamar Farfaɗo da Mai Gudanarwa 1",
     "feature_sovereign_whitechain": "Fasahar Sovereign WhiteChain",
-    "feature_trial_14_days": "Lokacin Gwaji na Kwanaki 14",
+    "feature_trial_14_days": "Lokacin Gwaji na Kwanaki 7",
     "founder_verified_success": "An yi nasarar tabbatar da shaidarku ta TheWhite Founder (**). Cikakken gatan wanda ya kafa yana aiki.",
     "global_admin_hash_failed": "An kasa samar da taƙaitaccen bayanin tabbatarwa na Babban Mai Gudanarwa.",
     "global_admin_verified_success": "Gatanku na Babban Mai Gudanarwa (WhiteCosmos) na '{tenantName}' yanzu yana aiki. Ana tura ku zuwa na'urar gudanarwa.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "An sami kuskure yayin haɓaka lasisi: {error}",
     "plan_core_package": "Tsarin CORE",
     "plan_live_package": "Tsarin LIVE",
-    "plan_trial_14_days": "Gwajin Kwanaki 14",
+    "plan_trial_14_days": "Gwajin Kwanaki 7",
     "provide_valid_access_key": "Da fatan za a ba da ingantaccen maɓallin shiga.",
     "provide_valid_company_name": "Da fatan za a ba da ingantaccen sunan kamfani / ƙungiya.",
     "provide_valid_license_hash": "Da fatan za a shigar da ingantacciyar lambar tabbatar da lasisi.",
     "tenant_create_error": "An sami kuskure yayin ƙirƙirar teburin kamfani: {error}",
-    "tenant_created_success": "An yi nasarar ƙirƙirar teburin tallafin kamfaninku na '{tenantName}' da maɓallan gwajin kwanaki 14.",
+    "tenant_created_success": "An yi nasarar ƙirƙirar teburin tallafin kamfaninku na '{tenantName}' da maɓallan gwajin kwanaki 7.",
     "user_verified_success": "Kuna da haɗawa da teburin tallafin kamfani na '{tenantName}' a matsayin mai amfani."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Wurin Aiki        :",
     "export_field_created_at": "An Ƙirƙira a      :",
     "export_field_tenant_id": "Lambar Kamfani    :",
-    "export_trial_header": "MAƁALLAN SHIGA NA GWAJIN KWANAKI 14 KYAUTA",
+    "export_trial_header": "MAƁALLAN SHIGA NA GWAJIN KWANAKI 7 KYAUTA",
     "export_admin_key_section": "[MAƁALLIN SHIGA NA MAI GUDANARWA 1]",
     "export_user_keys_section": "[MAƁALLAN SHIGA NA MASU AMFANI 10]",
     "export_security_notice_title": "MUHIMMIN SANARWAR TSARO:",

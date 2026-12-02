@@ -93,6 +93,25 @@ export class NotificationService {
     }
   }
 
+  static setFeaturePermissions(perms: {
+    voice: boolean;
+    ptt: boolean;
+    radio: boolean;
+    rd: boolean;
+  }): void {
+    if (Platform.OS !== 'android') return;
+    try {
+      WhiteDeskNotificationModule?.setFeaturePermissions?.(
+        Boolean(perms.voice),
+        Boolean(perms.ptt),
+        Boolean(perms.radio),
+        Boolean(perms.rd)
+      );
+    } catch (e) {
+      console.warn('[PUSH] Error setting feature permissions in native:', e);
+    }
+  }
+
   static async getInitialCallIntent(): Promise<any> {
     if (Platform.OS !== 'android') return null;
     try {

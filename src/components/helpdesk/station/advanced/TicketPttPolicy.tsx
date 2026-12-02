@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, Text, Switch } from 'react-native';
+import { StyleSheet, View, Text, Switch, TouchableOpacity } from 'react-native';
 import { Mic } from 'lucide-react-native';
 import { AdvancedFeaturesConfig } from '../../types';
 import { useTranslation } from '../../../../services/i18nService';
@@ -9,18 +9,27 @@ interface TicketPttPolicyProps {
   onChange: (updater: (prev: AdvancedFeaturesConfig) => AdvancedFeaturesConfig) => void;
   getLabel?: (a: string, b?: string, c?: string) => string;
   language?: string;
+  hasLiveLicense?: boolean;
+  onRequireLiveLicense?: () => void;
 }
 
 export const TicketPttPolicy: React.FC<TicketPttPolicyProps> = ({
   config,
   onChange,
+  hasLiveLicense = true,
+  onRequireLiveLicense,
 }) => {
   const { t } = useTranslation();
-  const pttEnabled = Boolean(config.pushToTalk.enabled);
+  const pttEnabled = hasLiveLicense && Boolean(config.pushToTalk.enabled);
+  const allowUserControl = config.pushToTalk.allowUserPttToggle ?? true;
   const allowUserPtt = config.pushToTalk.allowUserPtt ?? true;
 
   const handleTogglePtt = (val: boolean) => {
-    onChange(prev => ({
+    if (!hasLiveLicense) {
+      onRequireLiveLicense?.();
+      return;
+    }
+    onChange((prev) => ({
       ...prev,
       pushToTalk: {
         ...prev.pushToTalk,
@@ -29,8 +38,18 @@ export const TicketPttPolicy: React.FC<TicketPttPolicyProps> = ({
     }));
   };
 
+  const handleToggleUserControl = (val: boolean) => {
+    onChange((prev) => ({
+      ...prev,
+      pushToTalk: {
+        ...prev.pushToTalk,
+        allowUserPttToggle: val,
+      },
+    }));
+  };
+
   const handleToggleUserPtt = (val: boolean) => {
-    onChange(prev => ({
+    onChange((prev) => ({
       ...prev,
       pushToTalk: {
         ...prev.pushToTalk,
@@ -40,11 +59,15 @@ export const TicketPttPolicy: React.FC<TicketPttPolicyProps> = ({
   };
 
   return (
-    <View style={styles.cardItem}>
-      {/* Ana Başlık ve Toggle: Bilet İçi Bas-Konuş */}
-      <View style={styles.cardHeaderRow}>
+    <View style={[styles.cardItem, !hasLiveLicense && styles.cardPassive]}>
+      <TouchableOpacity
+        style={styles.cardHeaderRow}
+        activeOpacity={hasLiveLicense ? 1 : 0.75}
+        disabled={hasLiveLicense}
+        onPress={() => onRequireLiveLicense?.()}
+      >
         <View style={styles.iconBox}>
-          <Mic size={18} color="#3B82F6" strokeWidth={2.2} />
+          <Mic size={18} color={hasLiveLicense ? '#3B82F6' : '#94A3B8'} strokeWidth={2.2} />
         </View>
         <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={styles.cardTitle}>
@@ -54,32 +77,56 @@ export const TicketPttPolicy: React.FC<TicketPttPolicyProps> = ({
             {t('settings.advanced_features.ptt.description')}
           </Text>
         </View>
-        <Switch
-          value={pttEnabled}
-          onValueChange={handleTogglePtt}
-          trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-          thumbColor={pttEnabled ? '#3B82F6' : '#FFFFFF'}
-        />
-      </View>
-
-      {/* Alt Toggle: Kullanıcı bas konuş başlatabilir (Yalnızca ilki açıkken görünür) */}
-      {pttEnabled && (
-        <View style={styles.subRow}>
-          <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.subRowTitle}>
-              {t('settings.advanced_features.ptt.user_initiate_title')}
-            </Text>
-            <Text style={styles.subRowDesc}>
-              {t('settings.advanced_features.ptt.user_initiate_desc')}
-            </Text>
-          </View>
+        <View pointerEvents={hasLiveLicense ? 'auto' : 'none'}>
           <Switch
-            value={allowUserPtt}
-            onValueChange={handleToggleUserPtt}
-            trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-            thumbColor={allowUserPtt ? '#3B82F6' : '#FFFFFF'}
+            value={pttEnabled}
+            onValueChange={handleTogglePtt}
+            trackColor={
+              hasLiveLicense
+                ? { false: '#CBD5E1', true: '#93C5FD' }
+                : { false: '#E2E8F0', true: '#CBD5E1' }
+            }
+            thumbColor={!hasLiveLicense ? '#94A3B8' : pttEnabled ? '#3B82F6' : '#FFFFFF'}
           />
         </View>
+      </TouchableOpacity>
+
+      {pttEnabled && (
+        <>
+          <View style={styles.subRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.subRowTitle}>
+                {t('settings.advanced_features.common.user_control_title')}
+              </Text>
+              <Text style={styles.subRowDesc}>
+                {t('settings.advanced_features.common.user_control_desc')}
+              </Text>
+            </View>
+            <Switch
+              value={allowUserControl}
+              onValueChange={handleToggleUserControl}
+              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+              thumbColor={allowUserControl ? '#3B82F6' : '#FFFFFF'}
+            />
+          </View>
+
+          <View style={styles.subRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.subRowTitle}>
+                {t('settings.advanced_features.common.user_initiate_short')}
+              </Text>
+              <Text style={styles.subRowDesc}>
+                {t('settings.advanced_features.ptt.user_initiate_desc')}
+              </Text>
+            </View>
+            <Switch
+              value={allowUserPtt}
+              onValueChange={handleToggleUserPtt}
+              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+              thumbColor={allowUserPtt ? '#3B82F6' : '#FFFFFF'}
+            />
+          </View>
+        </>
       )}
     </View>
   );
@@ -98,6 +145,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.03,
     shadowRadius: 3,
     elevation: 1,
+  },
+  cardPassive: {
+    opacity: 0.65,
   },
   cardHeaderRow: {
     flexDirection: 'row',

@@ -259,7 +259,7 @@ export const LicenseStationModal: React.FC<LicenseStationModalProps> = ({
                     <View style={styles.trialRow}>
                       <Text style={styles.trialRemainingDaysText}>
                         {t('license.station.trial_days_remaining', {
-                          days: isNaN(Number(activeLicense?.trialDaysRemaining)) ? 14 : (activeLicense?.trialDaysRemaining ?? 14),
+                          days: isNaN(Number(activeLicense?.trialDaysRemaining)) ? 7 : (activeLicense?.trialDaysRemaining ?? 7),
                         })}
                       </Text>
                       <Text style={styles.trialValidText}>

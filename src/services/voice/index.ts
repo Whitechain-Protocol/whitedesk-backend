@@ -7,6 +7,7 @@ import { NotificationService } from '../notificationService';
 import { SafeSecureStore } from '../storageService';
 import { i18nService } from '../i18nService';
 import { STORAGE_KEYS } from '../helpdesk/types';
+import { resolveUserPreferenceLocks } from '../helpdesk/featurePolicyResolver';
 
 import {
   VoiceCallSession,
@@ -1295,27 +1296,49 @@ export class VoiceCallService {
               ? buildPttRoomName(callData?.tenantId || tenantId, callData?.orgId)
               : `whitedesk_call_${resolvedTicketId}`;
 
-            if (!isOrgPttBroadcast && ownWhiteId) {
+            if (ownWhiteId) {
               try {
-                const userPrefs = await helpDeskService.getUserAdvancedPreferences(ownWhiteId);
-                const isCallDisabled = incomingCallType === 'call' && userPrefs.voiceCallEnabled === false;
-                const isPttDisabled = incomingCallType === 'ptt' && userPrefs.pushToTalkEnabled === false;
+                const storedRole = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ROLE);
+                const isAdminDevice =
+                  storedRole === 'founder' || storedRole === 'global_admin' || storedRole === 'admin';
+                if (!isAdminDevice) {
+                  const [advCfg, userPrefs] = await Promise.all([
+                    helpDeskService.getAdvancedFeaturesConfig(
+                      callData?.tenantId || tenantId || this.activeEnterpriseBlindId || 'default'
+                    ),
+                    helpDeskService.getUserAdvancedPreferences(ownWhiteId),
+                  ]);
+                  const locks = resolveUserPreferenceLocks(advCfg, userPrefs, true);
 
-                if (isCallDisabled || isPttDisabled) {
-                  const reasonMode = isPttDisabled ? 'ptt_disabled_by_user' : 'call_disabled_by_user';
-                  console.warn(`[VOICE] Auto-rejecting incoming ${incomingCallType} because user preference is disabled.`);
-                  this.lastHandledRequestTs = signalTs;
-                  this.dismissedRooms.set(actualCallRoom, Date.now());
-                  await apiClient.publishFastSignal(actualCallRoom, 'callee', 'reject', undefined, reasonMode);
-                  void apiClient.deleteFastSignal(actualCallRoom);
-                  if (callerId) {
-                    const callerDirectRoom = `whitedesk_user_signal_${callerId.toLowerCase().trim()}`;
-                    void apiClient.publishFastSignal(callerDirectRoom, 'callee', 'reject', undefined, reasonMode);
+                  if (isOrgPttBroadcast && !locks.radioBroadcast.value) {
+                    this.lastHandledRequestTs = signalTs;
+                    this.dismissedRooms.set(actualCallRoom, Date.now());
+                    if (ownWhiteId) {
+                      void apiClient.deleteFastSignal(`whitedesk_user_signal_${ownWhiteId.toLowerCase().trim()}`);
+                    }
+                    continue;
                   }
-                  if (ownWhiteId) {
-                    void apiClient.deleteFastSignal(`whitedesk_user_signal_${ownWhiteId.toLowerCase().trim()}`);
+
+                  if (!isOrgPttBroadcast) {
+                    const isCallDisabled = incomingCallType === 'call' && !locks.voiceCall.value;
+                    const isPttDisabled = incomingCallType === 'ptt' && !locks.ticketPtt.value;
+
+                    if (isCallDisabled || isPttDisabled) {
+                      const reasonMode = isPttDisabled ? 'ptt_disabled_by_user' : 'call_disabled_by_user';
+                      console.warn(`[VOICE] Auto-rejecting incoming ${incomingCallType} because user preference is disabled.`);
+                      this.lastHandledRequestTs = signalTs;
+                      this.dismissedRooms.set(actualCallRoom, Date.now());
+                      await apiClient.publishFastSignal(actualCallRoom, 'callee', 'reject', '', reasonMode);
+                      if (callerId) {
+                        const callerDirectRoom = `whitedesk_user_signal_${callerId.toLowerCase().trim()}`;
+                        void apiClient.publishFastSignal(callerDirectRoom, 'callee', 'reject', '', reasonMode);
+                      }
+                      if (ownWhiteId) {
+                        void apiClient.deleteFastSignal(`whitedesk_user_signal_${ownWhiteId.toLowerCase().trim()}`);
+                      }
+                      continue;
+                    }
                   }
-                  continue;
                 }
               } catch (prefErr) {
                 console.warn('[VOICE] Error checking recipient local prefs:', prefErr);

@@ -177,12 +177,20 @@ export async function sendFcmPushNotification(
   let sentCount = 0;
   const errors: string[] = [];
 
-  for (const pushToken of tokens) {
-    if (!pushToken || typeof pushToken !== 'string') continue;
+  for (const rawTarget of tokens) {
+    if (!rawTarget || typeof rawTarget !== 'string') continue;
+    const trimmedTarget = rawTarget.trim();
+    if (!trimmedTarget) continue;
+
+    const isTopic = trimmedTarget.startsWith('topic:');
+    const topicName = isTopic
+      ? trimmedTarget.slice(6).trim().toLowerCase().replace(/[^a-z0-9-_.~%]/g, '_')
+      : '';
+    if (isTopic && !topicName) continue;
 
     const message: any = {
-      token: pushToken.trim(),
-      data: options.data || {},
+      ...(isTopic ? { topic: topicName } : { token: trimmedTarget }),
+      data: { ...(options.data || {}) },
       android: {
         priority: options.priority || 'high',
         ttl: options.ttl || '60s',

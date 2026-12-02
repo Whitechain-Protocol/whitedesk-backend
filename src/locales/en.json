@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Download",
     "image": "Image",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Yes"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "License & Subscription",
       "subtitle": "Active Authorization & Plan",
       "loading_status": "Querying license status...",
-      "trial_14_days_default": "14-Day Trial",
+      "trial_14_days_default": "7-Day Trial",
       "status_free_trial": "Free Trial",
       "status_top_tier": "Top Tier Plan",
       "status_active_plan": "Active Plan",
@@ -842,7 +843,7 @@
       "word_placeholder": "Word..."
     },
     "genesis_success": {
-      "trial_badge": "14-Day Free Trial",
+      "trial_badge": "7-Day Free Trial",
       "trial_body": "1 Administrator and 10 User access keys have been generated locally on your device.",
       "bundle_admin_key_item": "• 1 Administrator Access Key: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 User Access Keys: Prepared and saved",
@@ -940,8 +941,8 @@
       "protocol_label": "Protocol",
       "protocol_value": "Cloudflare D1 HTTPS • Zero Personal Data • E2EE",
       "license_title": "License & Quotas",
-      "license_subtitle": "14-day trial, seats, and plans",
-      "trial_14_days_pill": "14-Day Trial",
+      "license_subtitle": "7-day trial, seats, and plans",
+      "trial_14_days_pill": "7-Day Trial",
       "operator_seat_label": "Admin Seat",
       "customer_quota_label": "Customer Quota",
       "extra_licenses_header": "Add-on Licenses",
@@ -1090,17 +1091,19 @@
       "user_preferences": {
         "title": "Advanced Preferences",
         "subtitle": "Voice call, live radio, and receipt download preferences",
-        "voice_label": "Enable Voice Calls",
-        "voice_desc": "Accept incoming voice call handshake notifications",
-        "ptt_label": "Live Radio (Push-to-Talk) Enabled",
-        "ptt_desc": "Use fast in-ticket push-to-talk voice communication",
+        "voice_label": "In-Ticket Voice Call",
+        "voice_desc": "Accept incoming encrypted voice calls inside tickets",
+        "ptt_label": "In-Ticket Push-to-Talk",
+        "ptt_desc": "Use instant push-to-talk voice messaging inside tickets",
         "receipt_label": "Auto-Download Receipt",
         "receipt_desc": "Save the cryptographic integrity receipt to device for closed tickets",
         "saved_toast": "Preferences saved successfully.",
-        "rd_label": "Remote Desktop Enabled",
-        "rd_desc": "Allow the support specialist to establish a remote desktop connection with your approval",
-        "pii_label": "On-Device Automatic Sensitive Data Redaction",
-        "pii_desc": "Payment cards, national IDs, IBANs, and secret keys are automatically masked before leaving your device (GDPR/KVKK Compliant)."
+        "rd_label": "Remote Desktop",
+        "rd_desc": "Allow support specialists to connect to your screen with your approval",
+        "pii_label": "Sensitive Data Masking",
+        "pii_desc": "Cards, national IDs, IBANs, and secrets are automatically masked before leaving your device.",
+        "radio_label": "Radio Broadcast",
+        "radio_desc": "Listen to corporate radio announcements and join broadcasts"
       },
       "actions": {
         "save": "Save Settings",
@@ -1125,6 +1128,14 @@
         "mask_identity": "National IDs & Passports",
         "mask_iban": "Bank Account Numbers (IBAN / SWIFT)",
         "mask_secrets": "Access Keys & Secrets"
+      },
+      "common": {
+        "user_control_title": "User control",
+        "user_control_desc": "Allow users to turn this feature on or off in their preferences.",
+        "user_initiate_short": "Allow user to initiate",
+        "live_license_title": "WhiteDesk Live License Required",
+        "live_license_confirm_desc": "WhiteDesk Live license is required for this feature. Would you like to view the Licenses section?",
+        "live_license_operator_desc": "WhiteDesk Live license is required for this feature. Please contact your organization administrator."
       }
     },
     "cert_export_dialog_title": "{orgName} Organization Public Key (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Invalid or unrecognized Profile Recovery Key.",
     "invalid_qr_code": "Invalid WhiteDesk QR code. No supported authorization or join key was found.",
     "invalid_user_hash": "Invalid or unrecognized user hash.",
-    "operator_hash_trial_expired": "The 14-day trial period for this admin hash has expired.",
+    "operator_hash_trial_expired": "The 7-day trial period for this admin hash has expired.",
     "operator_join_success": "You have joined the '{tenantName}' support team. Your Admin identity ({alias}) has been activated.",
     "org_key_not_found": "Organization key not found. Please enter a valid org_pub key provided by your administrator.",
     "profile_passkey_restored": "Your '{tenantName}' {roleLabel} identity has been successfully loaded and activated.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Global Admin (WhiteCosmos)",
     "role_user_with_org": "User ({orgId})",
     "user_connected_to_desk": "Successfully connected to the '{tenantName}' enterprise support desk. You can create tickets immediately.",
-    "user_hash_expired": "The 14-day validity period for this user hash has expired.",
+    "user_hash_expired": "The 7-day validity period for this user hash has expired.",
     "user_join_request_sent": "Your request to join the '{enterpriseName}' help desk has been sent to the administrators. You can submit tickets once approved."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "This single-use access key has already been used and is no longer valid.",
     "access_key_quota_exhausted": "The usage quota for this access key has been exhausted.",
-    "access_key_trial_expired": "The 14-day trial period for this access key has expired.",
+    "access_key_trial_expired": "The 7-day trial period for this access key has expired.",
     "admin_verified_success": "You have joined the '{tenantName}' support operations team. Your admin identity ({alias}) is now active.",
     "feature_10_blind_access": "10 Blind Access Tokens",
     "feature_1_admin_recovery": "1 Admin Recovery Token",
     "feature_sovereign_whitechain": "Sovereign WhiteChain Infrastructure",
-    "feature_trial_14_days": "14-Day Evaluation Period",
+    "feature_trial_14_days": "7-Day Evaluation Period",
     "founder_verified_success": "Your TheWhite Founder (**) identity has been successfully verified. Full founder privileges are active.",
     "global_admin_hash_failed": "Failed to generate Global Admin verification digest.",
     "global_admin_verified_success": "Your '{tenantName}' Global Administrator (WhiteCosmos) privileges are now active. Redirecting to the management console.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "An error occurred while upgrading the license: {error}",
     "plan_core_package": "CORE Plan",
     "plan_live_package": "LIVE Plan",
-    "plan_trial_14_days": "14-Day Trial",
+    "plan_trial_14_days": "7-Day Trial",
     "provide_valid_access_key": "Please provide a valid access key.",
     "provide_valid_company_name": "Please provide a valid enterprise / company name.",
     "provide_valid_license_hash": "Please enter a valid license verification code.",
     "tenant_create_error": "An error occurred while creating the enterprise desk: {error}",
-    "tenant_created_success": "Your '{tenantName}' enterprise support desk and 14-day trial keys have been successfully created.",
+    "tenant_created_success": "Your '{tenantName}' enterprise support desk and 7-day trial keys have been successfully created.",
     "user_verified_success": "You have connected to the '{tenantName}' enterprise support desk as a user."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Workspace         :",
     "export_field_created_at": "Created At        :",
     "export_field_tenant_id": "Enterprise ID     :",
-    "export_trial_header": "14-DAY FREE TRIAL ACCESS KEYS",
+    "export_trial_header": "7-DAY FREE TRIAL ACCESS KEYS",
     "export_admin_key_section": "[1 ADMIN ACCESS KEY]",
     "export_user_keys_section": "[10 USER ACCESS KEYS]",
     "export_security_notice_title": "IMPORTANT SECURITY NOTICE:",

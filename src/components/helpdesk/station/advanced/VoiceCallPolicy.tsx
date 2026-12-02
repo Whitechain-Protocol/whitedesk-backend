@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, Text, Switch } from 'react-native';
+import { StyleSheet, View, Text, Switch, TouchableOpacity } from 'react-native';
 import { Phone } from 'lucide-react-native';
 import { AdvancedFeaturesConfig } from '../../types';
 import { useTranslation } from '../../../../services/i18nService';
@@ -9,18 +9,27 @@ interface VoiceCallPolicyProps {
   onChange: (updater: (prev: AdvancedFeaturesConfig) => AdvancedFeaturesConfig) => void;
   getLabel?: (a: string, b?: string, c?: string) => string;
   language?: string;
+  hasLiveLicense?: boolean;
+  onRequireLiveLicense?: () => void;
 }
 
 export const VoiceCallPolicy: React.FC<VoiceCallPolicyProps> = ({
   config,
   onChange,
+  hasLiveLicense = true,
+  onRequireLiveLicense,
 }) => {
   const { t } = useTranslation();
-  const voiceEnabled = Boolean(config.voiceCall.enabled);
+  const voiceEnabled = hasLiveLicense && Boolean(config.voiceCall.enabled);
+  const allowUserControl = config.voiceCall.allowUserToggle ?? true;
   const userInitiateEnabled = config.voiceCall.allowUserInitiate ?? true;
 
   const handleToggleVoice = (val: boolean) => {
-    onChange(prev => ({
+    if (!hasLiveLicense) {
+      onRequireLiveLicense?.();
+      return;
+    }
+    onChange((prev) => ({
       ...prev,
       voiceCall: {
         ...prev.voiceCall,
@@ -30,8 +39,18 @@ export const VoiceCallPolicy: React.FC<VoiceCallPolicyProps> = ({
     }));
   };
 
+  const handleToggleUserControl = (val: boolean) => {
+    onChange((prev) => ({
+      ...prev,
+      voiceCall: {
+        ...prev.voiceCall,
+        allowUserToggle: val,
+      },
+    }));
+  };
+
   const handleToggleUserInitiate = (val: boolean) => {
-    onChange(prev => ({
+    onChange((prev) => ({
       ...prev,
       voiceCall: {
         ...prev.voiceCall,
@@ -41,11 +60,15 @@ export const VoiceCallPolicy: React.FC<VoiceCallPolicyProps> = ({
   };
 
   return (
-    <View style={styles.cardItem}>
-      {/* Ana Başlık ve Toggle */}
-      <View style={styles.cardHeaderRow}>
+    <View style={[styles.cardItem, !hasLiveLicense && styles.cardPassive]}>
+      <TouchableOpacity
+        style={styles.cardHeaderRow}
+        activeOpacity={hasLiveLicense ? 1 : 0.75}
+        disabled={hasLiveLicense}
+        onPress={() => onRequireLiveLicense?.()}
+      >
         <View style={styles.iconBox}>
-          <Phone size={18} color="#3B82F6" strokeWidth={2.2} />
+          <Phone size={18} color={hasLiveLicense ? '#3B82F6' : '#94A3B8'} strokeWidth={2.2} />
         </View>
         <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={styles.cardTitle}>
@@ -55,32 +78,56 @@ export const VoiceCallPolicy: React.FC<VoiceCallPolicyProps> = ({
             {t('settings.advanced_features.voice_call.description')}
           </Text>
         </View>
-        <Switch
-          value={voiceEnabled}
-          onValueChange={handleToggleVoice}
-          trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-          thumbColor={voiceEnabled ? '#3B82F6' : '#FFFFFF'}
-        />
-      </View>
-
-      {/* Alt Toggle: Kullanıcı sesli görüşme başlatabilir (Yalnızca ilki açıkken görünür, gri çizgi yok) */}
-      {voiceEnabled && (
-        <View style={styles.subRow}>
-          <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.subRowTitle}>
-              {t('settings.advanced_features.voice_call.user_initiate_title')}
-            </Text>
-            <Text style={styles.subRowDesc}>
-              {t('settings.advanced_features.voice_call.user_initiate_desc')}
-            </Text>
-          </View>
+        <View pointerEvents={hasLiveLicense ? 'auto' : 'none'}>
           <Switch
-            value={userInitiateEnabled}
-            onValueChange={handleToggleUserInitiate}
-            trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-            thumbColor={userInitiateEnabled ? '#3B82F6' : '#FFFFFF'}
+            value={voiceEnabled}
+            onValueChange={handleToggleVoice}
+            trackColor={
+              hasLiveLicense
+                ? { false: '#CBD5E1', true: '#93C5FD' }
+                : { false: '#E2E8F0', true: '#CBD5E1' }
+            }
+            thumbColor={!hasLiveLicense ? '#94A3B8' : voiceEnabled ? '#3B82F6' : '#FFFFFF'}
           />
         </View>
+      </TouchableOpacity>
+
+      {voiceEnabled && (
+        <>
+          <View style={styles.subRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.subRowTitle}>
+                {t('settings.advanced_features.common.user_control_title')}
+              </Text>
+              <Text style={styles.subRowDesc}>
+                {t('settings.advanced_features.common.user_control_desc')}
+              </Text>
+            </View>
+            <Switch
+              value={allowUserControl}
+              onValueChange={handleToggleUserControl}
+              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+              thumbColor={allowUserControl ? '#3B82F6' : '#FFFFFF'}
+            />
+          </View>
+
+          <View style={styles.subRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.subRowTitle}>
+                {t('settings.advanced_features.common.user_initiate_short')}
+              </Text>
+              <Text style={styles.subRowDesc}>
+                {t('settings.advanced_features.voice_call.user_initiate_desc')}
+              </Text>
+            </View>
+            <Switch
+              value={userInitiateEnabled}
+              onValueChange={handleToggleUserInitiate}
+              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+              thumbColor={userInitiateEnabled ? '#3B82F6' : '#FFFFFF'}
+            />
+          </View>
+        </>
       )}
     </View>
   );
@@ -99,6 +146,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.03,
     shadowRadius: 3,
     elevation: 1,
+  },
+  cardPassive: {
+    opacity: 0.65,
   },
   cardHeaderRow: {
     flexDirection: 'row',

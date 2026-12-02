@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Letöltés",
     "image": "Kép",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Igen"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licenc és előfizetés",
       "subtitle": "Aktív felhatalmazás és csomag",
       "loading_status": "Licencállapot lekérdezése...",
-      "trial_14_days_default": "14 napos próbaidőszak",
+      "trial_14_days_default": "7 napos próbaidőszak",
       "status_free_trial": "Ingyenes próbaidőszak",
       "status_top_tier": "Legmagasabb szintű csomag",
       "status_active_plan": "Aktív csomag",
@@ -842,7 +843,7 @@
       "word_placeholder": "Szó..."
     },
     "genesis_success": {
-      "trial_badge": "14 napos ingyenes próbaidőszak",
+      "trial_badge": "7 napos ingyenes próbaidőszak",
       "trial_body": "A próbaidőszakhoz 1 Adminisztrátori hozzáférési kulcs és 10 Felhasználói hozzáférési kulcs generálódott helyileg az eszközén.",
       "bundle_admin_key_item": "• 1 Adminisztrátori hozzáférési kulcs: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Felhasználói hozzáférési kulcs: Előkészítve és mentve",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokoll",
       "protocol_value": "Cloudflare D1 HTTPS • Nulla személyes adat • E2EE",
       "license_title": "Licenc és kvóták",
-      "license_subtitle": "14 napos próbaidőszak, helyek és csomagok",
-      "trial_14_days_pill": "14 napos próbaidőszak",
+      "license_subtitle": "7 napos próbaidőszak, helyek és csomagok",
+      "trial_14_days_pill": "7 napos próbaidőszak",
       "operator_seat_label": "Adminisztrátori hely",
       "customer_quota_label": "Ügyfélkvóta",
       "extra_licenses_header": "Kiegészítő licencek",
@@ -1092,7 +1093,7 @@
         "subtitle": "Hanghívás, élő rádió és nyugtaletöltés beállításai",
         "voice_label": "Hanghívások engedélyezése",
         "voice_desc": "Bejövő hanghívási kézfogás-értesítések fogadása",
-        "ptt_label": "Élő rádió (Adóvevő / PTT) engedélyezve",
+        "ptt_label": "Hibajegyen belüli adóvevő",
         "ptt_desc": "Gyors, hibajegyen belüli adóvevős hangkommunikáció használata",
         "receipt_label": "Nyugta automatikus letöltése",
         "receipt_desc": "Kriptográfiai integritási nyugta mentése az eszközre a lezárt hibajegyeknél",
@@ -1100,7 +1101,9 @@
         "rd_label": "Távoli asztal engedélyezve",
         "rd_desc": "Engedélyezze a támogató szakember számára, hogy az Ön jóváhagyásával távoli asztali kapcsolatot létesítsen",
         "pii_label": "Érzékeny adatok automatikus eszközoldali kitakarása",
-        "pii_desc": "A fizetési kártyák, személyi azonosítók, IBAN-számok és titkos kulcsok automatikusan maszkolásra kerülnek, mielőtt elhagynák az eszközt (GDPR/KVKK-kompatibilis)."
+        "pii_desc": "A fizetési kártyák, személyi azonosítók, IBAN-számok és titkos kulcsok automatikusan maszkolásra kerülnek, mielőtt elhagynák az eszközt.",
+        "radio_label": "Rádióadás",
+        "radio_desc": "Vállalati rádióközlemények hallgatása és csatlakozás az adásokhoz"
       },
       "actions": {
         "save": "Beállítások mentése",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Nemzeti azonosítók és útlevelek",
         "mask_iban": "Bankszámlaszámok (IBAN / SWIFT)",
         "mask_secrets": "Hozzáférési kulcsok és titkok"
+      },
+      "common": {
+        "user_control_title": "Felhasználói vezérlés",
+        "user_control_desc": "Engedélyezi a felhasználónak a funkció be- és kikapcsolását a saját beállításaiban.",
+        "user_initiate_short": "Felhasználó indíthatja",
+        "live_license_title": "WhiteDesk Live licenc szükséges",
+        "live_license_confirm_desc": "Ehhez a funkcióhoz WhiteDesk Live licenc szükséges. Megtekinti a Licencek részt?",
+        "live_license_operator_desc": "Ehhez a funkcióhoz WhiteDesk Live licenc szükséges. Forduljon a szervezet rendszergazdájához."
       }
     },
     "cert_export_dialog_title": "{orgName} szervezeti nyilvános kulcs (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Érvénytelen vagy fel nem ismert profil-helyreállítási kulcs.",
     "invalid_qr_code": "Érvénytelen WhiteDesk QR-kód. Nem található támogatott felhatalmazási vagy csatlakozási kulcs.",
     "invalid_user_hash": "Érvénytelen vagy fel nem ismert felhasználói hash.",
-    "operator_hash_trial_expired": "Ennek az adminisztrátori hash-nek a 14 napos próbaidőszaka lejárt.",
+    "operator_hash_trial_expired": "Ennek az adminisztrátori hash-nek a 7 napos próbaidőszaka lejárt.",
     "operator_join_success": "Csatlakozott a(z) „{tenantName}” támogató csapatához. Adminisztrátori személyazonossága ({alias}) aktiválódott.",
     "org_key_not_found": "A szervezeti kulcs nem található. Kérjük, adjon meg egy, az adminisztrátora által biztosított érvényes org_pub kulcsot.",
     "profile_passkey_restored": "A(z) „{tenantName}” {roleLabel} személyazonossága sikeresen betöltődött és aktiválódott.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Globális adminisztrátor (WhiteCosmos)",
     "role_user_with_org": "Felhasználó ({orgId})",
     "user_connected_to_desk": "Sikeresen csatlakozott a(z) „{tenantName}” vállalati ügyfélszolgálathoz. Azonnal létrehozhat hibajegyeket.",
-    "user_hash_expired": "Ennek a felhasználói hash-nek a 14 napos érvényességi ideje lejárt.",
+    "user_hash_expired": "Ennek a felhasználói hash-nek a 7 napos érvényességi ideje lejárt.",
     "user_join_request_sent": "A(z) „{enterpriseName}” ügyfélszolgálathoz való csatlakozási kérelmét elküldtük az adminisztrátoroknak. A jóváhagyást követően beküldhet hibajegyeket."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Ezt az egyszer használatos hozzáférési kulcsot már felhasználták, így többé nem érvényes.",
     "access_key_quota_exhausted": "Ennek a hozzáférési kulcsnak a használati kvótája kimerült.",
-    "access_key_trial_expired": "Ennek a hozzáférési kulcsnak a 14 napos próbaidőszaka lejárt.",
+    "access_key_trial_expired": "Ennek a hozzáférési kulcsnak a 7 napos próbaidőszaka lejárt.",
     "admin_verified_success": "Csatlakozott a(z) „{tenantName}” támogatási műveleti csapatához. Adminisztrátori személyazonossága ({alias}) mostantól aktív.",
     "feature_10_blind_access": "10 vak hozzáférési token",
     "feature_1_admin_recovery": "1 adminisztrátori helyreállítási token",
     "feature_sovereign_whitechain": "Szuverén WhiteChain infrastruktúra",
-    "feature_trial_14_days": "14 napos próbaidőszak",
+    "feature_trial_14_days": "7 napos próbaidőszak",
     "founder_verified_success": "A TheWhite Alapító (**) személyazonossága sikeresen igazolva lett. A teljes alapítói jogosultságok aktívak.",
     "global_admin_hash_failed": "Nem sikerült létrehozni a Globális adminisztrátori ellenőrző lenyomatot.",
     "global_admin_verified_success": "A(z) „{tenantName}” Globális adminisztrátori (WhiteCosmos) jogosultságai mostantól aktívak. Átirányítás a kezelőkonzolra.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Hiba történt a licenc frissítése közben: {error}",
     "plan_core_package": "CORE csomag",
     "plan_live_package": "LIVE csomag",
-    "plan_trial_14_days": "14 napos próbaidőszak",
+    "plan_trial_14_days": "7 napos próbaidőszak",
     "provide_valid_access_key": "Kérjük, adjon meg egy érvényes hozzáférési kulcsot.",
     "provide_valid_company_name": "Kérjük, adjon meg egy érvényes vállalat- / cégnevet.",
     "provide_valid_license_hash": "Kérjük, adjon meg egy érvényes licencellenőrző kódot.",
     "tenant_create_error": "Hiba történt a vállalati pult létrehozása közben: {error}",
-    "tenant_created_success": "A(z) „{tenantName}” vállalati ügyfélszolgálat és a 14 napos próbakulcsok sikeresen létrejöttek.",
+    "tenant_created_success": "A(z) „{tenantName}” vállalati ügyfélszolgálat és a 7 napos próbakulcsok sikeresen létrejöttek.",
     "user_verified_success": "Felhasználóként csatlakozott a(z) „{tenantName}” vállalati ügyfélszolgálathoz."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Munkaterület:",
     "export_field_created_at": "Létrehozva:",
     "export_field_tenant_id": "Vállalati azonosító:",
-    "export_trial_header": "14 NAPOS INGYENES PRÓBAIDŐSZAK HOZZÁFÉRÉSI KULCSOK",
+    "export_trial_header": "7 NAPOS INGYENES PRÓBAIDŐSZAK HOZZÁFÉRÉSI KULCSOK",
     "export_admin_key_section": "[1 ADMINISZTRÁTORI HOZZÁFÉRÉSI KULCS]",
     "export_user_keys_section": "[10 FELHASZNÁLÓI HOZZÁFÉRÉSI KULCS]",
     "export_security_notice_title": "FONTOS BIZTONSÁGI TÁJÉKOZTATÓ:",

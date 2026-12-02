@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "הורדה",
     "image": "תמונה",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "כן"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "רישוי ומינוי",
       "subtitle": "הרשאה ותוכנית פעילה",
       "loading_status": "בודק סטטוס רישיון...",
-      "trial_14_days_default": "ניסיון ל-14 ימים",
+      "trial_14_days_default": "ניסיון ל-7 ימים",
       "status_free_trial": "ניסיון חינם",
       "status_top_tier": "תוכנית ברמה הגבוהה ביותר",
       "status_active_plan": "תוכנית פעילה",
@@ -842,7 +843,7 @@
       "word_placeholder": "מילה..."
     },
     "genesis_success": {
-      "trial_badge": "ניסיון חינם ל-14 ימים",
+      "trial_badge": "ניסיון חינם ל-7 ימים",
       "trial_body": "מפתח גישה אחד למנהל ו-10 מפתחות גישה למשתמשים נוצרו מקומית במכשירך עבור תקופת הניסיון.",
       "bundle_admin_key_item": "• מפתח גישה 1 למנהל: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 מפתחות גישה למשתמשים: הוכנו ונשמרו",
@@ -940,8 +941,8 @@
       "protocol_label": "פרוטוקול",
       "protocol_value": "Cloudflare D1 HTTPS • אפס מידע אישי • E2EE",
       "license_title": "רישוי ומכסות",
-      "license_subtitle": "ניסיון ל-14 ימים, מושבים ותוכניות",
-      "trial_14_days_pill": "ניסיון ל-14 ימים",
+      "license_subtitle": "ניסיון ל-7 ימים, מושבים ותוכניות",
+      "trial_14_days_pill": "ניסיון ל-7 ימים",
       "operator_seat_label": "מושב מנהל",
       "customer_quota_label": "מכסת לקוחות",
       "extra_licenses_header": "רישיונות תוסף",
@@ -1092,7 +1093,7 @@
         "subtitle": "העדפות שיחה קולית, רדיו חי והורדת קבלות",
         "voice_label": "אפשר שיחות קוליות",
         "voice_desc": "קבל התראות לחיצת יד עבור שיחות קוליות נכנסות",
-        "ptt_label": "רדיו חי (Push-to-Talk) מופעל",
+        "ptt_label": "קשר בתוך פנייה",
         "ptt_desc": "השתמש בתקשורת קולית מהירה בלחיצה בתוך הפנייה",
         "receipt_label": "הורדה אוטומטית של קבלה",
         "receipt_desc": "שמור את קבלת השלמות הקריפטוגרפית במכשיר עבור פניות שנסגרו",
@@ -1100,7 +1101,9 @@
         "rd_label": "שולחן עבודה מרוחק מופעל",
         "rd_desc": "אפשר למומחה התמיכה להקים חיבור שולחן עבודה מרוחק באישורך",
         "pii_label": "מיסוך אוטומטי של מידע רגיש במכשיר",
-        "pii_desc": "כרטיסי אשראי, מספרי זהות, מספרי IBAN ומפתחות סודיים ממוסכים אוטומטית לפני עזיבת המכשיר שלך (תואם GDPR/KVKK)."
+        "pii_desc": "כרטיסי אשראי, מספרי זהות, מספרי IBAN ומפתחות סודיים ממוסכים אוטומטית לפני עזיבת המכשיר שלך.",
+        "radio_label": "שידור רדיו",
+        "radio_desc": "האזנה לכריזות רדיו ארגוניות והצטרפות לשידורים"
       },
       "actions": {
         "save": "שמור הגדרות",
@@ -1125,6 +1128,14 @@
         "mask_identity": "תעודות זהות לאומיות ודרכונים",
         "mask_iban": "מספרי חשבון בנק (IBAN / SWIFT)",
         "mask_secrets": "מפתחות גישה וסודות"
+      },
+      "common": {
+        "user_control_title": "שליטת משתמש",
+        "user_control_desc": "אפשר למשתמש להפעיל או לכבות תכונה זו בהעדפות שלו.",
+        "user_initiate_short": "אפשר למשתמש ליזום",
+        "live_license_title": "נדרש רישיון WhiteDesk Live",
+        "live_license_confirm_desc": "לתכונה זו נדרש רישיון WhiteDesk Live. האם ברצונך לצפות באזור הרישיונות?",
+        "live_license_operator_desc": "לתכונה זו נדרש רישיון WhiteDesk Live. פנה למנהל הארגון שלך."
       }
     },
     "cert_export_dialog_title": "מפתח ציבורי של הארגון {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "מפתח שחזור פרופיל לא תקין או לא מזוהה.",
     "invalid_qr_code": "קוד QR של WhiteDesk אינו תקין. לא נמצא מפתח הרשאה או הצטרפות נתמך.",
     "invalid_user_hash": "גיבוב משתמש לא תקין או לא מזוהה.",
-    "operator_hash_trial_expired": "תקופת הניסיון בת 14 הימים עבור גיבוב מנהל זה פגה.",
+    "operator_hash_trial_expired": "תקופת הניסיון בת 7 הימים עבור גיבוב מנהל זה פגה.",
     "operator_join_success": "הצטרפת לצוות התמיכה של '{tenantName}'. זהות המנהל שלך ({alias}) הופעלה.",
     "org_key_not_found": "מפתח הארגון לא נמצא. אנא הזן מפתח org_pub תקין שסופק על ידי המנהל שלך.",
     "profile_passkey_restored": "זהות ה-{roleLabel} שלך ב-'{tenantName}' נטענה והופעלה בהצלחה.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "מנהל ראשי (WhiteCosmos)",
     "role_user_with_org": "משתמש ({orgId})",
     "user_connected_to_desk": "התחברת בהצלחה לדלפק התמיכה הארגוני '{tenantName}'. באפשרותך ליצור פניות באופן מיידי.",
-    "user_hash_expired": "תקופת התוקף בת 14 הימים של גיבוב משתמש זה פגה.",
+    "user_hash_expired": "תקופת התוקף בת 7 הימים של גיבוב משתמש זה פגה.",
     "user_join_request_sent": "בקשתך להצטרף לדלפק התמיכה '{enterpriseName}' נשלחה למנהלים. תוכל לשלוח פניות לאחר האישור."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "מפתח גישה חד-פעמי זה כבר נוצל ואינו תקף עוד.",
     "access_key_quota_exhausted": "מכסת השימוש עבור מפתח גישה זה נוצלה.",
-    "access_key_trial_expired": "תקופת הניסיון בת 14 הימים עבור מפתח גישה זה פגה.",
+    "access_key_trial_expired": "תקופת הניסיון בת 7 הימים עבור מפתח גישה זה פגה.",
     "admin_verified_success": "הצטרפת לצוות תפעול התמיכה של '{tenantName}'. זהות המנהל שלך ({alias}) פעילה כעת.",
     "feature_10_blind_access": "10 אסימוני גישה עיוורים",
     "feature_1_admin_recovery": "אסימון שחזור מנהל 1",
     "feature_sovereign_whitechain": "תשתית WhiteChain ריבונית",
-    "feature_trial_14_days": "תקופת הערכה של 14 ימים",
+    "feature_trial_14_days": "תקופת הערכה של 7 ימים",
     "founder_verified_success": "זהות המייסד TheWhite (**) שלך אומתה בהצלחה. הרשאות מייסד מלאות פעילות.",
     "global_admin_hash_failed": "יצירת תמצית האימות למנהל הראשי נכשלה.",
     "global_admin_verified_success": "הרשאות המנהל הראשי (WhiteCosmos) שלך עבור '{tenantName}' פעילות כעת. מעביר למסוף הניהול.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "אירעה שגיאה בעת שדרוג הרישיון: {error}",
     "plan_core_package": "תוכנית CORE",
     "plan_live_package": "תוכנית LIVE",
-    "plan_trial_14_days": "ניסיון ל-14 ימים",
+    "plan_trial_14_days": "ניסיון ל-7 ימים",
     "provide_valid_access_key": "אנא ספק מפתח גישה תקין.",
     "provide_valid_company_name": "אנא ספק שם ארגון / חברה תקין.",
     "provide_valid_license_hash": "אנא הזן קוד אימות רישיון תקין.",
     "tenant_create_error": "אירעה שגיאה בעת יצירת הדלפק הארגוני: {error}",
-    "tenant_created_success": "דלפק התמיכה הארגוני '{tenantName}' ומפתחות הניסיון ל-14 ימים נוצרו בהצלחה.",
+    "tenant_created_success": "דלפק התמיכה הארגוני '{tenantName}' ומפתחות הניסיון ל-7 ימים נוצרו בהצלחה.",
     "user_verified_success": "התחברת לדלפק התמיכה הארגוני '{tenantName}' כמשתמש."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "סביבת עבודה:",
     "export_field_created_at": "נוצר בתאריך:",
     "export_field_tenant_id": "מזהה ארגון:",
-    "export_trial_header": "מפתחות גישה לניסיון חינם ל-14 ימים",
+    "export_trial_header": "מפתחות גישה לניסיון חינם ל-7 ימים",
     "export_admin_key_section": "[מפתח גישה 1 למנהל]",
     "export_user_keys_section": "[10 מפתחות גישה למשתמשים]",
     "export_security_notice_title": "הודעת אבטחה חשובה:",

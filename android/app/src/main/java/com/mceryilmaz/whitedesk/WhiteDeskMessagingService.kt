@@ -54,6 +54,11 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
         super.onNewToken(token)
         Log.i(TAG, "New FCM Token received: $token")
         saveToken(applicationContext, token)
+        WhiteDeskNotificationModule.getSavedWhiteId(applicationContext)?.let { savedId ->
+            if (savedId.isNotEmpty()) {
+                WhiteDeskNotificationModule.syncFcmTopic(savedId, null)
+            }
+        }
         WhiteDeskNotificationModule.sendTokenEvent(token)
     }
 
@@ -120,6 +125,21 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
         val isRemoteDesktop = type == "remote_desktop_offer" || callType == "remote_desktop"
         val isOrgPtt = !isRemoteDesktop && type == "org_ptt"
         val isDirectPtt = !isRemoteDesktop && !isOrgPtt && (type == "direct_ptt" || callType == "ptt")
+
+        // 0.5. GELİŞMİŞ ÖZELLİK VE KULLANICI İZİN KİLİDİ (Arka planda kapalı özellik için asla zil/bildirim çalmaz)
+        val requiredPermKey = when {
+            isRemoteDesktop -> WhiteDeskNotificationModule.KEY_ALLOW_RD
+            isOrgPtt -> WhiteDeskNotificationModule.KEY_ALLOW_RADIO
+            isDirectPtt -> WhiteDeskNotificationModule.KEY_ALLOW_PTT
+            else -> WhiteDeskNotificationModule.KEY_ALLOW_VOICE
+        }
+        if (!WhiteDeskNotificationModule.isFeatureAllowed(applicationContext, requiredPermKey)) {
+            Log.i(TAG, "Push dropped at native level: feature disabled ($requiredPermKey)")
+            if (!isOrgPtt && ticketId.isNotEmpty()) {
+                sendDisabledFeatureRejectInBackground(ticketId, isRemoteDesktop, isDirectPtt)
+            }
+            return
+        }
 
         // 1. KESİN VE KIRILAMAZ FİRMA (TENANT) İZOLASYONU (ZERO TRUST)
         // Eğer push bildirimi belirli bir şirkete aitse ve bu cihaz o şirkete ait değilse DERHAL DÜŞÜR!
@@ -643,5 +663,45 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
         } catch (e: Exception) {
             Log.w(TAG, "BgSpool error: ${e.message}")
         }
+    }
+
+    private fun sendDisabledFeatureRejectInBackground(
+        rawTicketId: String,
+        isRemoteDesktop: Boolean,
+        isDirectPtt: Boolean
+    ) {
+        Thread {
+            try {
+                val cleanTicket = rawTicketId.trim().removePrefix("#").lowercase()
+                if (cleanTicket.isEmpty()) return@Thread
+                val roomName = if (isRemoteDesktop) "whitedesk_rd_$cleanTicket" else "whitedesk_call_$cleanTicket"
+                val targetMode = when {
+                    isRemoteDesktop -> "rd_disabled_by_user"
+                    isDirectPtt -> "ptt_disabled_by_user"
+                    else -> "call_disabled_by_user"
+                }
+                val payload = JSONObject().apply {
+                    put("roomName", roomName)
+                    put("role", "callee")
+                    put("signalType", "reject")
+                    put("sdp", "")
+                    put("targetMode", targetMode)
+                }.toString()
+
+                val conn = (URL("https://api.whitedesk.one/api/signal").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                conn.disconnect()
+                Log.i(TAG, "Sent silent disabled-feature reject ($targetMode -> HTTP $code) for room=$roomName")
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to send disabled-feature reject: ${e.message}")
+            }
+        }.start()
     }
 }

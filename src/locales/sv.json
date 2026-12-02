@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Ladda ned",
     "image": "Bild",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Ja"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licens och prenumeration",
       "subtitle": "Aktiv auktorisering & plan",
       "loading_status": "Kontrollerar licensstatus...",
-      "trial_14_days_default": "14 dagars provperiod",
+      "trial_14_days_default": "7 dagars provperiod",
       "status_free_trial": "Gratis provperiod",
       "status_top_tier": "Högsta plannivå",
       "status_active_plan": "Aktiv plan",
@@ -842,7 +843,7 @@
       "word_placeholder": "Ord..."
     },
     "genesis_success": {
-      "trial_badge": "14 dagars gratis provperiod",
+      "trial_badge": "7 dagars gratis provperiod",
       "trial_body": "1 åtkomstnyckel för administratör och 10 åtkomstnycklar för användare har skapats lokalt på din enhet för provperioden.",
       "bundle_admin_key_item": "• 1 åtkomstnyckel för administratör: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 åtkomstnycklar för användare: Förberedda och sparade",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokoll",
       "protocol_value": "Cloudflare D1 HTTPS • Noll personuppgifter • E2EE",
       "license_title": "Licens & kvoter",
-      "license_subtitle": "14 dagars provperiod, platser och planer",
-      "trial_14_days_pill": "14 dagars provperiod",
+      "license_subtitle": "7 dagars provperiod, platser och planer",
+      "trial_14_days_pill": "7 dagars provperiod",
       "operator_seat_label": "Administratörsplats",
       "customer_quota_label": "Kundkvot",
       "extra_licenses_header": "Tilläggslicenser",
@@ -1092,7 +1093,7 @@
         "subtitle": "Inställningar för röstsamtal, direktradio och nedladdning av kvitto",
         "voice_label": "Aktivera röstsamtal",
         "voice_desc": "Ta emot aviseringsförfrågningar om inkommande röstsamtal",
-        "ptt_label": "Direktradio (Push-to-Talk) aktiverad",
+        "ptt_label": "Push-to-Talk i ärende",
         "ptt_desc": "Använd snabb push-to-talk-röstkommunikation inne i ärenden",
         "receipt_label": "Ladda ned kvitto automatiskt",
         "receipt_desc": "Spara det kryptografiska integritetskvittot på enheten för stängda ärenden",
@@ -1100,7 +1101,9 @@
         "rd_label": "Fjärrskrivbord aktiverat",
         "rd_desc": "Tillåt supportspecialisten att upprätta en fjärrskrivbordsanslutning med ditt godkännande",
         "pii_label": "Automatisk maskering av känsliga uppgifter på enheten",
-        "pii_desc": "Betalkort, personnummer, IBAN och hemliga nycklar maskeras automatiskt innan de lämnar din enhet (GDPR/KVKK-kompatibel)."
+        "pii_desc": "Betalkort, personnummer, IBAN och hemliga nycklar maskeras automatiskt innan de lämnar din enhet.",
+        "radio_label": "Radiosändning",
+        "radio_desc": "Lyssna på företagsmeddelanden och delta i radiosändningar"
       },
       "actions": {
         "save": "Spara inställningar",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Nationella ID:n och pass",
         "mask_iban": "Bankkontonummer (IBAN / SWIFT)",
         "mask_secrets": "Åtkomstnycklar och hemligheter"
+      },
+      "common": {
+        "user_control_title": "Användarkontroll",
+        "user_control_desc": "Tillåt användaren att slå på eller av funktionen i sina inställningar.",
+        "user_initiate_short": "Tillåt användare att starta",
+        "live_license_title": "WhiteDesk Live-licens krävs",
+        "live_license_confirm_desc": "WhiteDesk Live-licens krävs för den här funktionen. Vill du visa avsnittet Licenser?",
+        "live_license_operator_desc": "WhiteDesk Live-licens krävs för den här funktionen. Kontakta din administratör."
       }
     },
     "cert_export_dialog_title": "{orgName} offentlig organisationsnyckel (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Ogiltig eller okänd profilåterställningsnyckel.",
     "invalid_qr_code": "Ogiltig WhiteDesk QR-kod. Ingen behörighets- eller anslutningsnyckel som stöds hittades.",
     "invalid_user_hash": "Ogiltig eller okänd användarhash.",
-    "operator_hash_trial_expired": "Den 14 dagar långa provperioden för denna administratörshash har löpt ut.",
+    "operator_hash_trial_expired": "Den 7 dagar långa provperioden för denna administratörshash har löpt ut.",
     "operator_join_success": "Du har gått med i supportteamet för '{tenantName}'. Din administratörsidentitet ({alias}) har aktiverats.",
     "org_key_not_found": "Organisationsnyckeln hittades inte. Ange en giltig org_pub-nyckel från din administratör.",
     "profile_passkey_restored": "Din identitet som {roleLabel} för '{tenantName}' har lästs in och aktiverats.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Global administratör (WhiteCosmos)",
     "role_user_with_org": "Användare ({orgId})",
     "user_connected_to_desk": "Ansluten till företagssupportdisken för '{tenantName}'. Du kan skapa ärenden direkt.",
-    "user_hash_expired": "Giltighetstiden på 14 dagar för denna användarhash har löpt ut.",
+    "user_hash_expired": "Giltighetstiden på 7 dagar för denna användarhash har löpt ut.",
     "user_join_request_sent": "Din begäran om att gå med i supportdisken för '{enterpriseName}' har skickats till administratörerna. Du kan skicka ärenden så snart den har godkänts."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Denna engångsåtkomstnyckel har redan använts och är inte längre giltig.",
     "access_key_quota_exhausted": "Användningskvoten för denna åtkomstnyckel är förbrukad.",
-    "access_key_trial_expired": "Den 14 dagar långa provperioden för denna åtkomstnyckel har löpt ut.",
+    "access_key_trial_expired": "Den 7 dagar långa provperioden för denna åtkomstnyckel har löpt ut.",
     "admin_verified_success": "Du har gått med i supportteamet för '{tenantName}'. Din administratörsidentitet ({alias}) är nu aktiv.",
     "feature_10_blind_access": "10 blinda åtkomsttokens",
     "feature_1_admin_recovery": "1 återställningstoken för administratör",
     "feature_sovereign_whitechain": "Suverän WhiteChain-infrastruktur",
-    "feature_trial_14_days": "14 dagars utvärderingsperiod",
+    "feature_trial_14_days": "7 dagars utvärderingsperiod",
     "founder_verified_success": "Din identitet som TheWhite-grundare (**) har verifierats. Fullständiga grundarbehörigheter är aktiva.",
     "global_admin_hash_failed": "Det gick inte att generera verifieringshash för Global administratör.",
     "global_admin_verified_success": "Dina behörigheter som Global administratör (WhiteCosmos) för '{tenantName}' är nu aktiva. Omdirigerar till administrationskonsolen.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Ett fel uppstod vid uppgradering av licensen: {error}",
     "plan_core_package": "CORE-paket",
     "plan_live_package": "LIVE-paket",
-    "plan_trial_14_days": "14 dagars provperiod",
+    "plan_trial_14_days": "7 dagars provperiod",
     "provide_valid_access_key": "Ange en giltig åtkomstnyckel.",
     "provide_valid_company_name": "Ange ett giltigt företags- / organisationsnamn.",
     "provide_valid_license_hash": "Ange en giltig licensverifieringskod.",
     "tenant_create_error": "Ett fel uppstod när företagssupportdisken skulle skapas: {error}",
-    "tenant_created_success": "Din företagssupportdisk '{tenantName}' och provnycklar för 14 dagar har skapats.",
+    "tenant_created_success": "Din företagssupportdisk '{tenantName}' och provnycklar för 7 dagar har skapats.",
     "user_verified_success": "Du har anslutit till företagssupportdisken '{tenantName}' som användare."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Arbetsyta:",
     "export_field_created_at": "Skapad:",
     "export_field_tenant_id": "Företags-ID:",
-    "export_trial_header": "ÅTKOMSTNYCKLAR FÖR 14 DAGARS KOSTNADSFRI PROVPERIOD",
+    "export_trial_header": "ÅTKOMSTNYCKLAR FÖR 7 DAGARS KOSTNADSFRI PROVPERIOD",
     "export_admin_key_section": "[1 ÅTKOMSTNYCKEL FÖR ADMINISTRATÖR]",
     "export_user_keys_section": "[10 ÅTKOMSTNYCKLAR FÖR ANVÄNDARE]",
     "export_security_notice_title": "VIKTIGT SÄKERHETSMEDDELANDE:",

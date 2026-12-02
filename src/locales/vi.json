@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Tải xuống",
     "image": "Hình ảnh",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Có"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Giấy phép & Thuê bao",
       "subtitle": "Ủy quyền & Gói đang hoạt động",
       "loading_status": "Đang truy vấn trạng thái giấy phép...",
-      "trial_14_days_default": "Dùng thử 14 ngày",
+      "trial_14_days_default": "Dùng thử 7 ngày",
       "status_free_trial": "Dùng thử miễn phí",
       "status_top_tier": "Gói cao cấp nhất",
       "status_active_plan": "Gói đang hoạt động",
@@ -842,7 +843,7 @@
       "word_placeholder": "Từ..."
     },
     "genesis_success": {
-      "trial_badge": "Dùng thử miễn phí 14 ngày",
+      "trial_badge": "Dùng thử miễn phí 7 ngày",
       "trial_body": "1 Khóa truy cập Quản trị viên và 10 Khóa truy cập Người dùng đã được tạo cục bộ trên thiết bị của bạn cho giai đoạn dùng thử.",
       "bundle_admin_key_item": "• 1 Khóa truy cập Quản trị viên: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Khóa truy cập Người dùng: Đã chuẩn bị và lưu",
@@ -940,8 +941,8 @@
       "protocol_label": "Giao thức",
       "protocol_value": "Cloudflare D1 HTTPS • Không Dữ Liệu Cá Nhân • E2EE",
       "license_title": "Bản quyền & Hạn mức",
-      "license_subtitle": "Dùng thử 14 ngày, số ghế và gói cước",
-      "trial_14_days_pill": "Dùng thử 14 ngày",
+      "license_subtitle": "Dùng thử 7 ngày, số ghế và gói cước",
+      "trial_14_days_pill": "Dùng thử 7 ngày",
       "operator_seat_label": "Ghế Quản trị viên",
       "customer_quota_label": "Hạn mức Khách hàng",
       "extra_licenses_header": "Bản quyền bổ sung",
@@ -1092,7 +1093,7 @@
         "subtitle": "Tùy chọn cuộc gọi thoại, bộ đàm trực tiếp và tải biên lai",
         "voice_label": "Bật cuộc gọi thoại",
         "voice_desc": "Chấp nhận thông báo bắt tay cuộc gọi thoại đến",
-        "ptt_label": "Bật Bộ đàm trực tiếp (Push-to-Talk)",
+        "ptt_label": "Bộ đàm nhấn để nói trong phiếu",
         "ptt_desc": "Sử dụng giao tiếp thoại nhấn-để-nói nhanh trong phiếu",
         "receipt_label": "Tự động tải biên lai",
         "receipt_desc": "Lưu biên lai toàn vẹn mật mã vào thiết bị đối với các phiếu đã đóng",
@@ -1100,7 +1101,9 @@
         "rd_label": "Bật Điều khiển máy tính từ xa",
         "rd_desc": "Cho phép chuyên viên hỗ trợ thiết lập kết nối màn hình từ xa khi có sự chấp thuận của bạn",
         "pii_label": "Tự động che dữ liệu nhạy cảm trên thiết bị",
-        "pii_desc": "Thẻ thanh toán, số định danh cá nhân, IBAN và khóa bí mật được tự động che trước khi rời khỏi thiết bị của bạn (Tuân thủ GDPR/KVKK)."
+        "pii_desc": "Thẻ thanh toán, số định danh cá nhân, IBAN và khóa bí mật được tự động che trước khi rời khỏi thiết bị của bạn.",
+        "radio_label": "Phát sóng bộ đàm",
+        "radio_desc": "Nghe thông báo bộ đàm nội bộ và tham gia phát sóng"
       },
       "actions": {
         "save": "Lưu cài đặt",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Giấy tờ tùy thân & Hộ chiếu",
         "mask_iban": "Số tài khoản ngân hàng (IBAN / SWIFT)",
         "mask_secrets": "Khóa truy cập & Bí mật"
+      },
+      "common": {
+        "user_control_title": "Quyền kiểm soát của người dùng",
+        "user_control_desc": "Cho phép người dùng bật hoặc tắt tính năng này trong tùy chọn cá nhân.",
+        "user_initiate_short": "Cho phép người dùng bắt đầu",
+        "live_license_title": "Yêu cầu giấy phép WhiteDesk Live",
+        "live_license_confirm_desc": "Tính năng này yêu cầu giấy phép WhiteDesk Live. Bạn có muốn xem mục Giấy phép không?",
+        "live_license_operator_desc": "Tính năng này yêu cầu giấy phép WhiteDesk Live. Vui lòng liên hệ quản trị viên tổ chức."
       }
     },
     "cert_export_dialog_title": "Khóa Công khai Tổ chức {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Khóa Khôi phục Hồ sơ không hợp lệ hoặc không được nhận dạng.",
     "invalid_qr_code": "Mã QR WhiteDesk không hợp lệ. Không tìm thấy khóa ủy quyền hoặc khóa tham gia nào được hỗ trợ.",
     "invalid_user_hash": "Mã hash người dùng không hợp lệ hoặc không được nhận dạng.",
-    "operator_hash_trial_expired": "Thời hạn dùng thử 14 ngày cho mã hash quản trị viên này đã hết hạn.",
+    "operator_hash_trial_expired": "Thời hạn dùng thử 7 ngày cho mã hash quản trị viên này đã hết hạn.",
     "operator_join_success": "Bạn đã tham gia đội ngũ hỗ trợ '{tenantName}'. Danh tính Quản trị viên ({alias}) của bạn đã được kích hoạt.",
     "org_key_not_found": "Không tìm thấy khóa tổ chức. Vui lòng nhập khóa org_pub hợp lệ do quản trị viên cung cấp.",
     "profile_passkey_restored": "Danh tính {roleLabel} tại '{tenantName}' của bạn đã được tải và kích hoạt thành công.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Quản trị viên Toàn cầu (WhiteCosmos)",
     "role_user_with_org": "Người dùng ({orgId})",
     "user_connected_to_desk": "Đã kết nối thành công tới bàn hỗ trợ doanh nghiệp '{tenantName}'. Bạn có thể tạo phiếu ngay lập tức.",
-    "user_hash_expired": "Thời hạn hiệu lực 14 ngày của mã hash người dùng này đã hết hạn.",
+    "user_hash_expired": "Thời hạn hiệu lực 7 ngày của mã hash người dùng này đã hết hạn.",
     "user_join_request_sent": "Yêu cầu tham gia bàn trợ giúp '{enterpriseName}' của bạn đã được gửi đến quản trị viên. Bạn có thể gửi phiếu sau khi được phê duyệt."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Khóa truy cập dùng một lần này đã được sử dụng và không còn hiệu lực.",
     "access_key_quota_exhausted": "Hạn mức sử dụng của khóa truy cập này đã hết.",
-    "access_key_trial_expired": "Thời gian dùng thử 14 ngày của khóa truy cập này đã hết hạn.",
+    "access_key_trial_expired": "Thời gian dùng thử 7 ngày của khóa truy cập này đã hết hạn.",
     "admin_verified_success": "Bạn đã gia nhập đội ngũ vận hành hỗ trợ '{tenantName}'. Danh tính quản trị viên ({alias}) của bạn đã hoạt động.",
     "feature_10_blind_access": "10 Mã thông báo Truy cập Ẩn danh",
     "feature_1_admin_recovery": "1 Mã thông báo Khôi phục Quản trị viên",
     "feature_sovereign_whitechain": "Hạ tầng WhiteChain Độc lập",
-    "feature_trial_14_days": "Thời gian Đánh giá 14 Ngày",
+    "feature_trial_14_days": "Thời gian Đánh giá 7 Ngày",
     "founder_verified_success": "Danh tính Nhà sáng lập TheWhite (**) của bạn đã được xác minh thành công. Toàn bộ đặc quyền sáng lập đã hoạt động.",
     "global_admin_hash_failed": "Không thể tạo mã băm xác minh Quản trị viên Toàn cầu.",
     "global_admin_verified_success": "Đặc quyền Quản trị viên Toàn cầu (WhiteCosmos) tại '{tenantName}' của bạn đã hoạt động. Đang chuyển hướng tới bảng điều khiển quản trị.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Đã xảy ra lỗi khi nâng cấp bản quyền: {error}",
     "plan_core_package": "Gói CORE",
     "plan_live_package": "Gói LIVE",
-    "plan_trial_14_days": "Dùng thử 14 ngày",
+    "plan_trial_14_days": "Dùng thử 7 ngày",
     "provide_valid_access_key": "Vui lòng cung cấp khóa truy cập hợp lệ.",
     "provide_valid_company_name": "Vui lòng cung cấp tên doanh nghiệp / công ty hợp lệ.",
     "provide_valid_license_hash": "Vui lòng nhập mã xác minh bản quyền hợp lệ.",
     "tenant_create_error": "Đã xảy ra lỗi khi tạo bàn hỗ trợ doanh nghiệp: {error}",
-    "tenant_created_success": "Bàn hỗ trợ doanh nghiệp '{tenantName}' và các khóa dùng thử 14 ngày của bạn đã được tạo thành công.",
+    "tenant_created_success": "Bàn hỗ trợ doanh nghiệp '{tenantName}' và các khóa dùng thử 7 ngày của bạn đã được tạo thành công.",
     "user_verified_success": "Bạn đã kết nối với bàn hỗ trợ doanh nghiệp '{tenantName}' với tư cách người dùng."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Không gian làm việc:",
     "export_field_created_at": "Được tạo lúc:",
     "export_field_tenant_id": "Mã Doanh nghiệp:",
-    "export_trial_header": "KHÓA TRUY CẬP DÙNG THỬ MIỄN PHÍ 14 NGÀY",
+    "export_trial_header": "KHÓA TRUY CẬP DÙNG THỬ MIỄN PHÍ 7 NGÀY",
     "export_admin_key_section": "[1 KHÓA TRUY CẬP QUẢN TRỊ VIÊN]",
     "export_user_keys_section": "[10 KHÓA TRUY CẬP NGƯỜI DÙNG]",
     "export_security_notice_title": "THÔNG BÁO BẢO MẬT QUAN TRỌNG:",

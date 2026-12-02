@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Baixa",
     "image": "Imatge",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Sí"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Llicència i subscripció",
       "subtitle": "Autorització i pla actius",
       "loading_status": "S'està consultant l'estat de la llicència...",
-      "trial_14_days_default": "Prova de 14 dies",
+      "trial_14_days_default": "Prova de 7 dies",
       "status_free_trial": "Prova gratuïta",
       "status_top_tier": "Pla de nivell superior",
       "status_active_plan": "Pla actiu",
@@ -842,7 +843,7 @@
       "word_placeholder": "Paraula..."
     },
     "genesis_success": {
-      "trial_badge": "Prova gratuïta de 14 dies",
+      "trial_badge": "Prova gratuïta de 7 dies",
       "trial_body": "S'han generat localment al vostre dispositiu 1 clau d'accés d'administrador i 10 claus d'accés d'usuari per al període de prova.",
       "bundle_admin_key_item": "• 1 clau d'accés d'administrador: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 claus d'accés d'usuari: Preparades i desades",
@@ -940,8 +941,8 @@
       "protocol_label": "Protocol de xarxa",
       "protocol_value": "Cloudflare D1 HTTPS • Zero dades personals • E2EE",
       "license_title": "Llicència i quotes",
-      "license_subtitle": "Prova de 14 dies, places i plans",
-      "trial_14_days_pill": "Prova de 14 dies",
+      "license_subtitle": "Prova de 7 dies, places i plans",
+      "trial_14_days_pill": "Prova de 7 dies",
       "operator_seat_label": "Plaça d'administrador",
       "customer_quota_label": "Quota de clients",
       "extra_licenses_header": "Llicències addicionals",
@@ -1092,7 +1093,7 @@
         "subtitle": "Preferències de trucada de veu, ràdio en directe i baixada de rebuts",
         "voice_label": "Activa les trucades de veu",
         "voice_desc": "Accepta les notificacions de negociació de connexió per a trucades de veu entrants",
-        "ptt_label": "Ràdio en directe (Prem per parlar) activada",
+        "ptt_label": "Prem per parlar dins del tiquet",
         "ptt_desc": "Utilitza la comunicació ràpida de veu de prem per parlar dins del tiquet",
         "receipt_label": "Baixada automàtica del rebut",
         "receipt_desc": "Desa el rebut d'integritat criptogràfica al dispositiu per als tiquets tancats",
@@ -1100,7 +1101,9 @@
         "rd_label": "Escriptori remot activat",
         "rd_desc": "Permet que l'especialista de suport estableixi una connexió d'escriptori remot amb la vostra aprovació",
         "pii_label": "Ocultació automàtica al dispositiu de dades sensibles",
-        "pii_desc": "Les targetes de pagament, documents d'identitat, codis IBAN i claus secretes s'emmascaren automàticament abans de sortir del dispositiu (compatible amb RGPD/KVKK)."
+        "pii_desc": "Les targetes de pagament, documents d'identitat, codis IBAN i claus secretes s'emmascaren automàticament abans de sortir del dispositiu.",
+        "radio_label": "Emissió de ràdio",
+        "radio_desc": "Escolta avisos de ràdio corporatius i uneix-te a les emissions"
       },
       "actions": {
         "save": "Desa la configuració",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Documents nacionals i passaports",
         "mask_iban": "Comptes bancaris (IBAN / SWIFT)",
         "mask_secrets": "Claus d'accés i secrets"
+      },
+      "common": {
+        "user_control_title": "Control de l’usuari",
+        "user_control_desc": "Permet que l’usuari activi o desactivi aquesta funció a les seves preferències.",
+        "user_initiate_short": "Permet iniciar a l’usuari",
+        "live_license_title": "Cal llicència WhiteDesk Live",
+        "live_license_confirm_desc": "Aquesta funció requereix la llicència WhiteDesk Live. Voleu obrir la secció de Llicències?",
+        "live_license_operator_desc": "Aquesta funció requereix la llicència WhiteDesk Live. Contacteu amb l’administrador de l’organització."
       }
     },
     "cert_export_dialog_title": "Clau pública de l'organització {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Clau de recuperació de perfil no vàlida o no reconeguda.",
     "invalid_qr_code": "Codi QR de WhiteDesk no vàlid. No s'ha trobat cap clau d'autorització o d'unió compatible.",
     "invalid_user_hash": "Hash d'usuari no vàlid o no reconegut.",
-    "operator_hash_trial_expired": "El període de prova de 14 dies per a aquest hash d'administrador ha caducat.",
+    "operator_hash_trial_expired": "El període de prova de 7 dies per a aquest hash d'administrador ha caducat.",
     "operator_join_success": "Us heu unit a l'equip de suport de '{tenantName}'. S'ha activat la vostra identitat d'administrador ({alias}).",
     "org_key_not_found": "No s'ha trobat la clau de l'organització. Introduïu una clau org_pub vàlida proporcionada pel vostre administrador.",
     "profile_passkey_restored": "S'ha carregat i activat correctament la vostra identitat de {roleLabel} a '{tenantName}'.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Administrador Global (WhiteCosmos)",
     "role_user_with_org": "Usuari ({orgId})",
     "user_connected_to_desk": "S'ha connectat correctament al centre de suport corporatiu de '{tenantName}'. Ja podeu crear tiquets immediatament.",
-    "user_hash_expired": "El període de validesa de 14 dies per a aquest hash d'usuari ha caducat.",
+    "user_hash_expired": "El període de validesa de 7 dies per a aquest hash d'usuari ha caducat.",
     "user_join_request_sent": "La vostra sol·licitud per unir-vos al centre d'ajuda de '{enterpriseName}' s'ha enviat als administradors. Podreu enviar tiquets un cop aprovada."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Aquesta clau d'accés d'un sol ús ja s'ha utilitzat i ja no és vàlida.",
     "access_key_quota_exhausted": "S'ha esgotat la quota d'ús per a aquesta clau d'accés.",
-    "access_key_trial_expired": "El període de prova de 14 dies per a aquesta clau d'accés ha caducat.",
+    "access_key_trial_expired": "El període de prova de 7 dies per a aquesta clau d'accés ha caducat.",
     "admin_verified_success": "Us heu unit a l'equip d'operacions de suport de '{tenantName}'. La vostra identitat d'administrador ({alias}) ja és activa.",
     "feature_10_blind_access": "10 testimonis d'accés cec",
     "feature_1_admin_recovery": "1 testimoni de recuperació d'administrador",
     "feature_sovereign_whitechain": "Infraestructura sobirana WhiteChain",
-    "feature_trial_14_days": "Període d'avaluació de 14 dies",
+    "feature_trial_14_days": "Període d'avaluació de 7 dies",
     "founder_verified_success": "S'ha verificat correctament la vostra identitat de Fundador TheWhite (**). Tots els privilegis de fundador estan actius.",
     "global_admin_hash_failed": "No s'ha pogut generar el resum de verificació d'Administrador Global.",
     "global_admin_verified_success": "Els vostres privilegis d'Administrador Global (WhiteCosmos) de '{tenantName}' ja estan actius. S'està redirigint a la consola de gestió.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "S'ha produït un error en actualitzar la llicència: {error}",
     "plan_core_package": "Pla CORE",
     "plan_live_package": "Pla LIVE",
-    "plan_trial_14_days": "Prova de 14 dies",
+    "plan_trial_14_days": "Prova de 7 dies",
     "provide_valid_access_key": "Proporcioneu una clau d'accés vàlida.",
     "provide_valid_company_name": "Proporcioneu un nom d'empresa o companyia vàlid.",
     "provide_valid_license_hash": "Introduïu un codi de verificació de llicència vàlid.",
     "tenant_create_error": "S'ha produït un error en crear la consola corporativa: {error}",
-    "tenant_created_success": "S'han creat correctament el centre de suport corporatiu de '{tenantName}' i les claus de prova de 14 dies.",
+    "tenant_created_success": "S'han creat correctament el centre de suport corporatiu de '{tenantName}' i les claus de prova de 7 dies.",
     "user_verified_success": "Us heu connectat al centre de suport corporatiu de '{tenantName}' com a usuari."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Espai de treball:",
     "export_field_created_at": "Data de creació:",
     "export_field_tenant_id": "ID de l'empresa:",
-    "export_trial_header": "CLAUS D'ACCÉS DE PROVA GRATUÏTA DE 14 DIES",
+    "export_trial_header": "CLAUS D'ACCÉS DE PROVA GRATUÏTA DE 7 DIES",
     "export_admin_key_section": "[1 CLAU D'ACCÉS D'ADMINISTRADOR]",
     "export_user_keys_section": "[10 CLAUS D'ACCÉS D'USUARI]",
     "export_security_notice_title": "AVÍS IMPORTANT DE SEGURETAT:",

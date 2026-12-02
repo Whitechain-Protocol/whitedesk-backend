@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Atsisiųsti",
     "image": "Paveikslėlis",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Taip"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licencija ir prenumerata",
       "subtitle": "Aktyvus įgaliojimas ir planas",
       "loading_status": "Tikrinama licencijos būsena...",
-      "trial_14_days_default": "14 dienų bandomasis laikotarpis",
+      "trial_14_days_default": "7 dienų bandomasis laikotarpis",
       "status_free_trial": "Nemokamas bandomasis laikotarpis",
       "status_top_tier": "Aukščiausio lygio planas",
       "status_active_plan": "Aktyvus planas",
@@ -842,7 +843,7 @@
       "word_placeholder": "Žodis..."
     },
     "genesis_success": {
-      "trial_badge": "14 dienų nemokamas bandomasis laikotarpis",
+      "trial_badge": "7 dienų nemokamas bandomasis laikotarpis",
       "trial_body": "Bandomajam laikotarpiui jūsų įrenginyje vietoje buvo sugeneruotas 1 administratoriaus prieigos raktas ir 10 naudotojo prieigos raktų.",
       "bundle_admin_key_item": "• 1 administratoriaus prieigos raktas: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 naudotojo prieigos raktų: paruošta ir išsaugota",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokolas",
       "protocol_value": "Cloudflare D1 HTTPS • Nulis asmens duomenų • E2EE",
       "license_title": "Licencija ir kvotos",
-      "license_subtitle": "14 dienų bandomasis laikotarpis, darbo vietos ir planai",
-      "trial_14_days_pill": "14 d. bandomasis laikotarpis",
+      "license_subtitle": "7 dienų bandomasis laikotarpis, darbo vietos ir planai",
+      "trial_14_days_pill": "7 d. bandomasis laikotarpis",
       "operator_seat_label": "Administratoriaus vieta",
       "customer_quota_label": "Klientų kvota",
       "extra_licenses_header": "Papildomos licencijos",
@@ -1092,7 +1093,7 @@
         "subtitle": "Balso skambučių, tiesioginio radijo ir kvitų atsisiuntimo nuostatos",
         "voice_label": "Įjungti balso skambučius",
         "voice_desc": "Priimti gaunamų balso skambučių sujungimo pranešimus",
-        "ptt_label": "Tiesioginis radijas (PTT) įjungtas",
+        "ptt_label": "Tiesioginis ryšys užklausoje",
         "ptt_desc": "Naudoti greitą tiesioginį balso ryšį užklausoje",
         "receipt_label": "Automatiškai atsisiųsti kvitą",
         "receipt_desc": "Išsaugoti uždarytų užklausų kriptografinį vientisumo kvitą įrenginyje",
@@ -1100,7 +1101,9 @@
         "rd_label": "Nuotolinis darbalaukis įjungtas",
         "rd_desc": "Leisti pagalbos specialistui su jūsų patvirtinimu užmegzti nuotolinio darbalaukio ryšį",
         "pii_label": "Automatinis jautrių duomenų slėpimas įrenginyje",
-        "pii_desc": "Mokėjimo kortelės, asmens kodai, IBAN numeriai ir slapti raktai automatiškai užmaskuojami prieš paliekant jūsų įrenginį (atitinka BDAR / KVKK)."
+        "pii_desc": "Mokėjimo kortelės, asmens kodai, IBAN numeriai ir slapti raktai automatiškai užmaskuojami prieš paliekant jūsų įrenginį.",
+        "radio_label": "Radijo transliacija",
+        "radio_desc": "Klausytis įmonės radijo pranešimų ir prisijungti prie transliacijų"
       },
       "actions": {
         "save": "Išsaugoti nustatymus",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Asmens tapatybės dokumentai ir pasai",
         "mask_iban": "Banko sąskaitų numeriai (IBAN / SWIFT)",
         "mask_secrets": "Prieigos raktai ir paslaptys"
+      },
+      "common": {
+        "user_control_title": "Naudotojo valdymas",
+        "user_control_desc": "Leisti naudotojui įjungti arba išjungti šią funkciją savo nuostatose.",
+        "user_initiate_short": "Leisti naudotojui pradėti",
+        "live_license_title": "Reikalinga WhiteDesk Live licencija",
+        "live_license_confirm_desc": "Šiai funkcijai reikalinga WhiteDesk Live licencija. Ar norite peržiūrėti licencijų skiltį?",
+        "live_license_operator_desc": "Šiai funkcijai reikalinga WhiteDesk Live licencija. Kreipkitės į organizacijos administratorių."
       }
     },
     "cert_export_dialog_title": "„{orgName}“ organizacijos viešasis raktas (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Netinkamas arba neatpažintas profilio atkūrimo raktas.",
     "invalid_qr_code": "Netinkamas „WhiteDesk“ QR kodas. Nerasta jokio palaikomo įgaliojimo ar prisijungimo rakto.",
     "invalid_user_hash": "Netinkama arba neatpažinta naudotojo maiša.",
-    "operator_hash_trial_expired": "Šios administratoriaus maišos 14 dienų bandomasis laikotarpis baigėsi.",
+    "operator_hash_trial_expired": "Šios administratoriaus maišos 7 dienų bandomasis laikotarpis baigėsi.",
     "operator_join_success": "Prisijungėte prie „{tenantName}“ pagalbos komandos. Jūsų administratoriaus tapatybė ({alias}) aktyvuota.",
     "org_key_not_found": "Organizacijos raktas nerastas. Įveskite galiojantį administratoriaus pateiktą „org_pub“ raktą.",
     "profile_passkey_restored": "Jūsų „{tenantName}“ {roleLabel} tapatybė sėkmingai įkelta ir aktyvuota.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Vyriausiasis administratorius (WhiteCosmos)",
     "role_user_with_org": "Naudotojas ({orgId})",
     "user_connected_to_desk": "Sėkmingai prisijungta prie „{tenantName}“ įmonės pagalbos pulto. Galite iš karto kurti užklausas.",
-    "user_hash_expired": "Šios naudotojo maišos 14 dienų galiojimo laikotarpis baigėsi.",
+    "user_hash_expired": "Šios naudotojo maišos 7 dienų galiojimo laikotarpis baigėsi.",
     "user_join_request_sent": "Jūsų prašymas prisijungti prie „{enterpriseName}“ pagalbos tarnybos išsiųstas administratoriams. Patvirtinus galėsite teikti užklausas."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Šis vienkartinis prieigos raktas jau buvo panaudotas ir nebegalioja.",
     "access_key_quota_exhausted": "Šio prieigos rakto naudojimo kvota išnaudota.",
-    "access_key_trial_expired": "Šio prieigos rakto 14 dienų bandomasis laikotarpis baigėsi.",
+    "access_key_trial_expired": "Šio prieigos rakto 7 dienų bandomasis laikotarpis baigėsi.",
     "admin_verified_success": "Prisijungėte prie „{tenantName}“ pagalbos operacijų komandos. Jūsų administratoriaus tapatybė ({alias}) dabar aktyvi.",
     "feature_10_blind_access": "10 aklojo prisijungimo žetonų",
     "feature_1_admin_recovery": "1 administratoriaus atkūrimo žetonas",
     "feature_sovereign_whitechain": "Suvereni „WhiteChain“ infrastruktūra",
-    "feature_trial_14_days": "14 dienų vertinimo laikotarpis",
+    "feature_trial_14_days": "7 dienų vertinimo laikotarpis",
     "founder_verified_success": "Jūsų „TheWhite Founder (**)“ tapatybė sėkmingai patvirtinta. Visos įkūrėjo privilegijos aktyvios.",
     "global_admin_hash_failed": "Nepavyko sugeneruoti vyriausiojo administratoriaus patvirtinimo santraukos.",
     "global_admin_verified_success": "Jūsų „{tenantName}“ vyriausiojo administratoriaus (WhiteCosmos) teisės dabar aktyvios. Nukreipiama į valdymo pultą.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Atnaujinant licenciją įvyko klaida: {error}",
     "plan_core_package": "CORE planas",
     "plan_live_package": "LIVE planas",
-    "plan_trial_14_days": "14 dienų bandomasis laikotarpis",
+    "plan_trial_14_days": "7 dienų bandomasis laikotarpis",
     "provide_valid_access_key": "Pateikite galiojantį prieigos raktą.",
     "provide_valid_company_name": "Pateikite galiojantį įmonės / organizacijos pavadinimą.",
     "provide_valid_license_hash": "Įveskite galiojantį licencijos patvirtinimo kodą.",
     "tenant_create_error": "Kuriant įmonės pultą įvyko klaida: {error}",
-    "tenant_created_success": "Jūsų „{tenantName}“ įmonės pagalbos pultas ir 14 dienų bandomieji raktai sėkmingai sukurti.",
+    "tenant_created_success": "Jūsų „{tenantName}“ įmonės pagalbos pultas ir 7 dienų bandomieji raktai sėkmingai sukurti.",
     "user_verified_success": "Kaip naudotojas prisijungėte prie „{tenantName}“ įmonės pagalbos pulto."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Darbo erdvė:",
     "export_field_created_at": "Sukurta:",
     "export_field_tenant_id": "Įmonės ID:",
-    "export_trial_header": "14 DIENŲ NEMOKAMO BANDOMOJO LAIKOTARPIO PRIEIGOS RAKTAI",
+    "export_trial_header": "7 DIENŲ NEMOKAMO BANDOMOJO LAIKOTARPIO PRIEIGOS RAKTAI",
     "export_admin_key_section": "[1 ADMINISTRATORIAUS PRIEIGOS RAKTAS]",
     "export_user_keys_section": "[10 NAUDOTOJO PRIEIGOS RAKTŲ]",
     "export_security_notice_title": "SVARBUS SAUGOS PRANEŠIMAS:",

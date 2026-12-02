@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "ダウンロード",
     "image": "画像",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "はい"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "ライセンスとサブスクリプション",
       "subtitle": "有効な認可とプラン",
       "loading_status": "ライセンスステータスを照会中...",
-      "trial_14_days_default": "14日間トライアル",
+      "trial_14_days_default": "7日間トライアル",
       "status_free_trial": "無料トライアル",
       "status_top_tier": "最上位プラン",
       "status_active_plan": "有効なプラン",
@@ -842,7 +843,7 @@
       "word_placeholder": "単語..."
     },
     "genesis_success": {
-      "trial_badge": "14日間無料トライアル",
+      "trial_badge": "7日間無料トライアル",
       "trial_body": "トライアル用に管理者アクセスキー1個とユーザーアクセスキー10個が端末上でローカル生成されました。",
       "bundle_admin_key_item": "• 管理者アクセスキー 1個: {keyPrefix}...",
       "bundle_user_keys_item": "• ユーザーアクセスキー 10個: 生成・保存済み",
@@ -940,8 +941,8 @@
       "protocol_label": "プロトコル",
       "protocol_value": "Cloudflare D1 HTTPS • ゼロ個人データ • E2EE",
       "license_title": "ライセンスとクォータ",
-      "license_subtitle": "14日間トライアル、シート数、プラン",
-      "trial_14_days_pill": "14日間トライアル",
+      "license_subtitle": "7日間トライアル、シート数、プラン",
+      "trial_14_days_pill": "7日間トライアル",
       "operator_seat_label": "管理者シート",
       "customer_quota_label": "顧客クォータ",
       "extra_licenses_header": "アドオンライセンス",
@@ -1092,7 +1093,7 @@
         "subtitle": "音声通話、ライブ無線、およびレシートダウンロードの設定",
         "voice_label": "音声通話を有効にする",
         "voice_desc": "音声通話の着信ハンドシェイク通知を受け入れる",
-        "ptt_label": "ライブ無線 (プッシュトゥトーク) を有効化",
+        "ptt_label": "チケット内プッシュトゥトーク",
         "ptt_desc": "チケット内で迅速なプッシュトゥトーク音声通信を使用する",
         "receipt_label": "レシートの自動ダウンロード",
         "receipt_desc": "クローズされたチケットの暗号完全性レシートをデバイスに保存する",
@@ -1100,7 +1101,9 @@
         "rd_label": "リモートデスクトップを有効化",
         "rd_desc": "あなたの承認のもとでサポート担当者がリモートデスクトップ接続を確立することを許可する",
         "pii_label": "デバイス上の機密データ自動マスキング",
-        "pii_desc": "決済カード、国民ID、IBAN、秘密鍵はデバイスから送信される前に自動的にマスキングされます (GDPR/KVKK準拠)。"
+        "pii_desc": "決済カード、国民ID、IBAN、秘密鍵はデバイスから送信される前に自動的にマスキングされます。",
+        "radio_label": "無線ブロードキャスト",
+        "radio_desc": "社内無線アナウンスの聴取と放送への参加を有効にする"
       },
       "actions": {
         "save": "設定を保存",
@@ -1125,6 +1128,14 @@
         "mask_identity": "国民ID・パスポート",
         "mask_iban": "銀行口座番号 (IBAN / SWIFT)",
         "mask_secrets": "アクセスキーとシークレット"
+      },
+      "common": {
+        "user_control_title": "ユーザー制御",
+        "user_control_desc": "ユーザーが個人設定でこの機能のオン・オフを切り替えられるようにします。",
+        "user_initiate_short": "ユーザーの開始を許可",
+        "live_license_title": "WhiteDesk Liveライセンスが必要です",
+        "live_license_confirm_desc": "この機能にはWhiteDesk Liveライセンスが必要です。ライセンス画面を表示しますか？",
+        "live_license_operator_desc": "この機能にはWhiteDesk Liveライセンスが必要です。組織の管理者にお問い合わせください。"
       }
     },
     "cert_export_dialog_title": "{orgName} 組織公開鍵 (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "プロフィールリカバリキーが無効であるか認識されません。",
     "invalid_qr_code": "無効なWhiteDesk QRコードです。サポートされている認証キーまたは参加キーが見つかりませんでした。",
     "invalid_user_hash": "ユーザーハッシュが無効であるか認識されません。",
-    "operator_hash_trial_expired": "この管理者ハッシュの14日間トライアル期間は終了しました。",
+    "operator_hash_trial_expired": "この管理者ハッシュの7日間トライアル期間は終了しました。",
     "operator_join_success": "「{tenantName}」サポートチームに参加しました。管理者ID ({alias}) が有効化されました。",
     "org_key_not_found": "組織キーが見つかりません。管理者から提供された有効な org_pub キーを入力してください。",
     "profile_passkey_restored": "「{tenantName}」の {roleLabel} IDが正常に読み込まれ、有効化されました。",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "グローバル管理者 (WhiteCosmos)",
     "role_user_with_org": "ユーザー ({orgId})",
     "user_connected_to_desk": "「{tenantName}」エンタープライズサポートデスクに正常に接続しました。すぐにチケットを作成できます。",
-    "user_hash_expired": "このユーザーハッシュの14日間の有効期限が切れました。",
+    "user_hash_expired": "このユーザーハッシュの7日間の有効期限が切れました。",
     "user_join_request_sent": "「{enterpriseName}」ヘルプデスクへの参加リクエストが管理者に送信されました。承認されるとチケットを送信できます。"
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "この使い切りアクセスキーは既に使用されているため無効です。",
     "access_key_quota_exhausted": "このアクセスキーの使用クォータは上限に達しました。",
-    "access_key_trial_expired": "このアクセスキーの14日間トライアル期間は終了しました。",
+    "access_key_trial_expired": "このアクセスキーの7日間トライアル期間は終了しました。",
     "admin_verified_success": "「{tenantName}」サポート運用チームに参加しました。管理者ID ({alias}) が有効化されました。",
     "feature_10_blind_access": "ブラインドアクセストークン 10個",
     "feature_1_admin_recovery": "管理者リカバリトークン 1個",
     "feature_sovereign_whitechain": "主権型 WhiteChain インフラストラクチャ",
-    "feature_trial_14_days": "14日間の評価期間",
+    "feature_trial_14_days": "7日間の評価期間",
     "founder_verified_success": "TheWhite 創設者 (**) IDが正常に検証されました。すべての創設者権限が有効です。",
     "global_admin_hash_failed": "グローバル管理者検証ダイジェストの生成に失敗しました。",
     "global_admin_verified_success": "「{tenantName}」グローバル管理者 (WhiteCosmos) 権限が有効化されました。管理コンソールにリダイレクトしています。",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "ライセンスのアップグレード中にエラーが発生しました: {error}",
     "plan_core_package": "COREプラン",
     "plan_live_package": "LIVEプラン",
-    "plan_trial_14_days": "14日間トライアル",
+    "plan_trial_14_days": "7日間トライアル",
     "provide_valid_access_key": "有効なアクセスキーを入力してください。",
     "provide_valid_company_name": "有効な企業名 / 組織名を入力してください。",
     "provide_valid_license_hash": "有効なライセンス検証コードを入力してください。",
     "tenant_create_error": "エンタープライズデスクの作成中にエラーが発生しました: {error}",
-    "tenant_created_success": "「{tenantName}」エンタープライズサポートデスクと14日間トライアルキーが正常に作成されました。",
+    "tenant_created_success": "「{tenantName}」エンタープライズサポートデスクと7日間トライアルキーが正常に作成されました。",
     "user_verified_success": "ユーザーとして「{tenantName}」エンタープライズサポートデスクに接続しました。"
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "ワークスペース:",
     "export_field_created_at": "作成日時:",
     "export_field_tenant_id": "企業ID:",
-    "export_trial_header": "14日間無料トライアルアクセスキー",
+    "export_trial_header": "7日間無料トライアルアクセスキー",
     "export_admin_key_section": "[管理者アクセスキー 1個]",
     "export_user_keys_section": "[ユーザーアクセスキー 10個]",
     "export_security_notice_title": "重要なセキュリティに関する注意事項:",

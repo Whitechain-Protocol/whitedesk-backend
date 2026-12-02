@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Télécharger",
     "image": "Image",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Oui"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Licence et abonnement",
       "subtitle": "Autorisation et forfait actifs",
       "loading_status": "Interrogation du statut de la licence...",
-      "trial_14_days_default": "Essai de 14 jours",
+      "trial_14_days_default": "Essai de 7 jours",
       "status_free_trial": "Essai gratuit",
       "status_top_tier": "Forfait supérieur",
       "status_active_plan": "Forfait actif",
@@ -842,7 +843,7 @@
       "word_placeholder": "Mot..."
     },
     "genesis_success": {
-      "trial_badge": "Essai gratuit de 14 jours",
+      "trial_badge": "Essai gratuit de 7 jours",
       "trial_body": "1 clé d'accès Administrateur et 10 clés d'accès Utilisateur ont été générées localement sur votre appareil pour la période d'essai.",
       "bundle_admin_key_item": "• 1 Clé d'accès Administrateur: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Clés d'accès Utilisateur: Préparées et enregistrées",
@@ -940,8 +941,8 @@
       "protocol_label": "Protocole",
       "protocol_value": "Cloudflare D1 HTTPS • Zéro donnée personnelle • E2EE",
       "license_title": "Licence et quotas",
-      "license_subtitle": "Essai de 14 jours, postes et forfaits",
-      "trial_14_days_pill": "Essai de 14 jours",
+      "license_subtitle": "Essai de 7 jours, postes et forfaits",
+      "trial_14_days_pill": "Essai de 7 jours",
       "operator_seat_label": "Poste Administrateur",
       "customer_quota_label": "Quota Clients",
       "extra_licenses_header": "Licences complémentaires",
@@ -1092,7 +1093,7 @@
         "subtitle": "Préférences d'appel vocal, de radio en direct et de téléchargement des reçus",
         "voice_label": "Activer les appels vocaux",
         "voice_desc": "Accepter les notifications de négociation d'appels vocaux entrants",
-        "ptt_label": "Radio en direct (Appuyer-pour-parler) activée",
+        "ptt_label": "Appuyer-pour-parler dans le ticket",
         "ptt_desc": "Utiliser la communication vocale rapide appuyer-pour-parler dans les tickets",
         "receipt_label": "Téléchargement automatique du reçu",
         "receipt_desc": "Enregistrer sur l'appareil le reçu d'intégrité cryptographique pour les tickets clôturés",
@@ -1100,7 +1101,9 @@
         "rd_label": "Bureau à distance activé",
         "rd_desc": "Autoriser le spécialiste d'assistance à établir une connexion de bureau à distance avec votre approbation",
         "pii_label": "Occultation automatique des données sensibles sur l'appareil",
-        "pii_desc": "Les cartes de paiement, numéros d'identité nationale, IBAN et clés secrètes sont automatiquement masqués avant de quitter votre appareil (Conforme RGPD/KVKK)."
+        "pii_desc": "Les cartes de paiement, numéros d'identité nationale, IBAN et clés secrètes sont automatiquement masqués avant de quitter votre appareil.",
+        "radio_label": "Diffusion radio",
+        "radio_desc": "Écouter les annonces radio de l’entreprise et rejoindre les diffusions"
       },
       "actions": {
         "save": "Enregistrer les paramètres",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Identités nationales et passeports",
         "mask_iban": "Numéros de compte bancaire (IBAN / SWIFT)",
         "mask_secrets": "Clés d'accès et secrets"
+      },
+      "common": {
+        "user_control_title": "Contrôle utilisateur",
+        "user_control_desc": "Autoriser les utilisateurs à activer ou désactiver cette fonction dans leurs préférences.",
+        "user_initiate_short": "Autoriser l’utilisateur à lancer",
+        "live_license_title": "Licence WhiteDesk Live requise",
+        "live_license_confirm_desc": "La licence WhiteDesk Live est requise pour cette fonctionnalité. Voulez-vous ouvrir la section Licences ?",
+        "live_license_operator_desc": "La licence WhiteDesk Live est requise pour cette fonctionnalité. Veuillez contacter votre administrateur."
       }
     },
     "cert_export_dialog_title": "Clé publique de l'organisation {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Clé de récupération de profil invalide ou non reconnue.",
     "invalid_qr_code": "Code QR WhiteDesk invalide. Aucune clé d'autorisation ou d'adhésion prise en charge n'a été trouvée.",
     "invalid_user_hash": "Hachage d'utilisateur invalide ou non reconnu.",
-    "operator_hash_trial_expired": "La période d'essai de 14 jours de ce hachage d'administrateur a expiré.",
+    "operator_hash_trial_expired": "La période d'essai de 7 jours de ce hachage d'administrateur a expiré.",
     "operator_join_success": "Vous avez rejoint l'équipe d'assistance de '{tenantName}'. Votre identité d'administrateur ({alias}) a été activée.",
     "org_key_not_found": "Clé d'organisation introuvable. Veuillez saisir une clé org_pub valide fournie par votre administrateur.",
     "profile_passkey_restored": "Votre identité {roleLabel} '{tenantName}' a été chargée et activée avec succès.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Administrateur Global (WhiteCosmos)",
     "role_user_with_org": "Utilisateur ({orgId})",
     "user_connected_to_desk": "Connecté avec succès au centre d'assistance d'entreprise '{tenantName}'. Vous pouvez créer des tickets immédiatement.",
-    "user_hash_expired": "La période de validité de 14 jours de ce hachage d'utilisateur a expiré.",
+    "user_hash_expired": "La période de validité de 7 jours de ce hachage d'utilisateur a expiré.",
     "user_join_request_sent": "Votre demande pour rejoindre le centre d'assistance '{enterpriseName}' a été transmise aux administrateurs. Vous pourrez soumettre des tickets dès son approbation."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Cette clé d'accès à usage unique a déjà été utilisée et n'est plus valide.",
     "access_key_quota_exhausted": "Le quota d'utilisation de cette clé d'accès est épuisé.",
-    "access_key_trial_expired": "La période d'essai de 14 jours de cette clé d'accès a expiré.",
+    "access_key_trial_expired": "La période d'essai de 7 jours de cette clé d'accès a expiré.",
     "admin_verified_success": "Vous avez rejoint l'équipe des opérations d'assistance de '{tenantName}'. Votre identité d'administrateur ({alias}) est désormais active.",
     "feature_10_blind_access": "10 jetons d'accès anonyme (Blind ID)",
     "feature_1_admin_recovery": "1 jeton de récupération administrateur",
     "feature_sovereign_whitechain": "Infrastructure souveraine WhiteChain",
-    "feature_trial_14_days": "Période d'évaluation de 14 jours",
+    "feature_trial_14_days": "Période d'évaluation de 7 jours",
     "founder_verified_success": "Votre identité TheWhite le Fondateur (**) a été vérifiée avec succès. Tous les privilèges de fondateur sont actifs.",
     "global_admin_hash_failed": "Échec de la génération de l'empreinte de vérification Administrateur Global.",
     "global_admin_verified_success": "Vos privilèges d'Administrateur Global (WhiteCosmos) pour '{tenantName}' sont désormais actifs. Redirection vers la console de gestion.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Une erreur est survenue lors de la mise à niveau de la licence: {error}",
     "plan_core_package": "Forfait CORE",
     "plan_live_package": "Forfait LIVE",
-    "plan_trial_14_days": "Essai de 14 jours",
+    "plan_trial_14_days": "Essai de 7 jours",
     "provide_valid_access_key": "Veuillez fournir une clé d'accès valide.",
     "provide_valid_company_name": "Veuillez fournir un nom d'entreprise / de société valide.",
     "provide_valid_license_hash": "Veuillez saisir un code de vérification de licence valide.",
     "tenant_create_error": "Une erreur est survenue lors de la création de l'espace d'entreprise: {error}",
-    "tenant_created_success": "Votre centre d'assistance d'entreprise '{tenantName}' et vos clés d'essai de 14 jours ont été créés avec succès.",
+    "tenant_created_success": "Votre centre d'assistance d'entreprise '{tenantName}' et vos clés d'essai de 7 jours ont été créés avec succès.",
     "user_verified_success": "Vous êtes connecté au centre d'assistance d'entreprise '{tenantName}' en tant qu'utilisateur."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Espace de travail:",
     "export_field_created_at": "Créé le:",
     "export_field_tenant_id": "ID de l'entreprise:",
-    "export_trial_header": "CLÉS D'ACCÈS D'ESSAI GRATUIT DE 14 JOURS",
+    "export_trial_header": "CLÉS D'ACCÈS D'ESSAI GRATUIT DE 7 JOURS",
     "export_admin_key_section": "[1 CLÉ D'ACCÈS ADMINISTRATEUR]",
     "export_user_keys_section": "[10 CLÉS D'ACCÈS UTILISATEUR]",
     "export_security_notice_title": "AVIS DE SÉCURITÉ IMPORTANT:",

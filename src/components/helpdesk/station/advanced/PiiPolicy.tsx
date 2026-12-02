@@ -18,10 +18,28 @@ export const PiiPolicy: React.FC<PiiPolicyProps> = ({
   const { t } = useTranslation();
   const pii = config.piiRedaction || {
     enabled: true,
+    allowUserToggle: true,
     maskCards: true,
     maskIdentity: true,
     maskIban: true,
     maskSecrets: true,
+  };
+  const allowUserControl = pii.allowUserToggle ?? true;
+
+  const handleToggleUserControl = (val: boolean) => {
+    onChange((prev) => ({
+      ...prev,
+      piiRedaction: {
+        ...(prev.piiRedaction || {
+          enabled: true,
+          maskCards: true,
+          maskIdentity: true,
+          maskIban: true,
+          maskSecrets: true,
+        }),
+        allowUserToggle: val,
+      },
+    }));
   };
 
   const handleTogglePii = (val: boolean) => {
@@ -134,6 +152,23 @@ export const PiiPolicy: React.FC<PiiPolicyProps> = ({
               {t('settings.advanced_features.pii_redaction.mask_secrets')}
             </Text>
           </TouchableOpacity>
+
+          <View style={styles.subRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.subRowTitle}>
+                {t('settings.advanced_features.common.user_control_title')}
+              </Text>
+              <Text style={styles.subRowDesc}>
+                {t('settings.advanced_features.common.user_control_desc')}
+              </Text>
+            </View>
+            <Switch
+              value={allowUserControl}
+              onValueChange={handleToggleUserControl}
+              trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+              thumbColor={allowUserControl ? '#3B82F6' : '#FFFFFF'}
+            />
+          </View>
         </View>
       )}
     </View>
@@ -208,5 +243,23 @@ const styles = StyleSheet.create({
     color: '#334155',
     flex: 1,
     lineHeight: 16,
+  },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 8,
+  },
+  subRowTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  subRowDesc: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+    lineHeight: 15,
   },
 });

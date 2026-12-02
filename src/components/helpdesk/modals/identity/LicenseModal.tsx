@@ -223,7 +223,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
                     <Text style={styles.activeChipText}>
                       {!isTrial
                         ? t('license.modal.status_active')
-                        : t('license.modal.trial_days_remaining', { days: activeLicense?.trialDaysRemaining ?? 14 })}
+                        : t('license.modal.trial_days_remaining', { days: activeLicense?.trialDaysRemaining ?? 7 })}
                     </Text>
                   </View>
                 </View>

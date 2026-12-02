@@ -16,9 +16,10 @@ export const ResolutionProofPolicy: React.FC<ResolutionProofPolicyProps> = ({
   onChange,
 }) => {
   const { t } = useTranslation();
+  const allowUserControl = config.proofOfIntegrity.allowUserToggle ?? true;
 
   const handleToggleProofOfIntegrity = (val: boolean) => {
-    onChange(prev => ({
+    onChange((prev) => ({
       ...prev,
       proofOfIntegrity: {
         ...prev.proofOfIntegrity,
@@ -28,11 +29,21 @@ export const ResolutionProofPolicy: React.FC<ResolutionProofPolicyProps> = ({
   };
 
   const handleToggleAutoDownload = () => {
-    onChange(prev => ({
+    onChange((prev) => ({
       ...prev,
       proofOfIntegrity: {
         ...prev.proofOfIntegrity,
         autoDownloadReceipt: !prev.proofOfIntegrity.autoDownloadReceipt,
+      },
+    }));
+  };
+
+  const handleToggleUserControl = (val: boolean) => {
+    onChange((prev) => ({
+      ...prev,
+      proofOfIntegrity: {
+        ...prev.proofOfIntegrity,
+        allowUserToggle: val,
       },
     }));
   };
@@ -60,25 +71,46 @@ export const ResolutionProofPolicy: React.FC<ResolutionProofPolicyProps> = ({
       </View>
 
       {config.proofOfIntegrity.enabled && (
-        <TouchableOpacity
-          style={styles.checkboxRow}
-          onPress={handleToggleAutoDownload}
-          activeOpacity={0.7}
-        >
-          <View
-            style={[
-              styles.checkboxBox,
-              config.proofOfIntegrity.autoDownloadReceipt && styles.checkboxBoxActive,
-            ]}
+        <>
+          <TouchableOpacity
+            style={styles.checkboxRow}
+            onPress={handleToggleAutoDownload}
+            activeOpacity={0.7}
           >
-            {config.proofOfIntegrity.autoDownloadReceipt && (
-              <Check size={13} color="#FFFFFF" strokeWidth={3} />
-            )}
-          </View>
-          <Text style={styles.checkboxText}>
-            {t('settings.advanced_features.proof_of_integrity.auto_download_label')}
-          </Text>
-        </TouchableOpacity>
+            <View
+              style={[
+                styles.checkboxBox,
+                config.proofOfIntegrity.autoDownloadReceipt && styles.checkboxBoxActive,
+              ]}
+            >
+              {config.proofOfIntegrity.autoDownloadReceipt && (
+                <Check size={13} color="#FFFFFF" strokeWidth={3} />
+              )}
+            </View>
+            <Text style={styles.checkboxText}>
+              {t('settings.advanced_features.proof_of_integrity.auto_download_label')}
+            </Text>
+          </TouchableOpacity>
+
+          {config.proofOfIntegrity.autoDownloadReceipt && (
+            <View style={styles.subRow}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={styles.subRowTitle}>
+                  {t('settings.advanced_features.common.user_control_title')}
+                </Text>
+                <Text style={styles.subRowDesc}>
+                  {t('settings.advanced_features.common.user_control_desc')}
+                </Text>
+              </View>
+              <Switch
+                value={allowUserControl}
+                onValueChange={handleToggleUserControl}
+                trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+                thumbColor={allowUserControl ? '#3B82F6' : '#FFFFFF'}
+              />
+            </View>
+          )}
+        </>
       )}
     </View>
   );
@@ -149,5 +181,23 @@ const styles = StyleSheet.create({
     color: '#334155',
     flex: 1,
     lineHeight: 16,
+  },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 8,
+  },
+  subRowTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  subRowDesc: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+    lineHeight: 15,
   },
 });

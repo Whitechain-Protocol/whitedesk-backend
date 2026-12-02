@@ -32,52 +32,58 @@ export type RemoteDesktopScope = 'in_app' | 'selected_window' | 'full_screen';
 
 export interface AdvancedFeaturesConfig {
   voiceCall: {
-    enabled: boolean;              // Varsayılan: false
+    enabled: boolean;
     policy: 'mutual_consent' | 'always_allow_vip' | 'disabled';
-    allowUserInitiate?: boolean;   // Kullanıcı sesli görüşme başlatabilir
+    allowUserInitiate?: boolean;   // Kullanıcı başlatabilsin
+    allowUserToggle?: boolean;     // Kullanıcı kontrolü
   };
   pushToTalk: {
     enabled: boolean;              // Bilet İçi Bas-Konuş
     radioEnabled?: boolean;        // Telsiz Yayını
-    allowUserPtt?: boolean;        // Kullanıcı bas konuş başlatabilir
-    allowGroupBroadcast?: boolean; // Grup üyeleri yayın başlatabilir
+    allowUserPtt?: boolean;        // Kullanıcı başlatabilsin (Bilet İçi Bas-Konuş)
+    allowUserPttToggle?: boolean;  // Kullanıcı kontrolü (Bilet İçi Bas-Konuş)
+    allowGroupBroadcast?: boolean; // Kullanıcı başlatabilsin (Telsiz Yayını)
+    allowUserRadioToggle?: boolean;// Kullanıcı kontrolü (Telsiz Yayını)
     allowedOrgs: string[];         // Yalnızca yetkilendirilmiş birim/org kimlikleri
     maxBurstSeconds: number;       // Varsayılan: 15 saniye
   };
   remoteDesktop?: {
-    enabled: boolean;              // Bilet İçi Uzak Masaüstü & Lazer İşaretçi
+    enabled: boolean;              // Bilet İçi Uzak Masaüstü
     allowFullScreen?: boolean;     // Pencere / Sistem geneli paylaşımına izin ver
+    allowUserToggle?: boolean;     // Kullanıcı kontrolü
   };
   selfDestruct: {
-    enabled: boolean;              // Varsayılan: false
-    retentionAfterResolvedHours: 24 | 72 | 168 | 0; // 0 = yalnızca elle silme
-    escalationSlaHours?: number;   // Geriye dönük uyumluluk
+    enabled: boolean;
+    retentionAfterResolvedHours: 24 | 72 | 168 | 0;
+    escalationSlaHours?: number;
   };
   escalation: {
-    enabled: boolean;              // Varsayılan: false
-    slaHours: number;              // Yanıt gelmezse tırmanma süresi (Saat, varsayılan: 4)
-    slaMinutes?: number;           // Dakika bazlı SLA süresi (örn. 15, 30, 60, 120 dk)
+    enabled: boolean;
+    slaHours: number;
+    slaMinutes?: number;
   };
   proofOfIntegrity: {
-    enabled: boolean;              // Varsayılan: true (Doğuştan açık güvenlik)
-    autoDownloadReceipt: boolean;  // Bilet kapanınca PDF/JSON makbuz üretilsin mi?
+    enabled: boolean;
+    autoDownloadReceipt: boolean;
+    allowUserToggle?: boolean;     // Kullanıcı kontrolü
   };
   closure?: {
-    requireUserConfirmation: boolean; // Kullanıcı teyidi zorunlu olsun mu?
-    autoCloseHours: number;           // Çözüldükten sonra otomatik kapanma süresi (Saat)
+    requireUserConfirmation: boolean;
+    autoCloseHours: number;
   };
   rating?: {
-    enabled: boolean;                 // Operatör yıldız puanlama aktif mi?
-    allowInstantRating: boolean;      // Soğuma süresi beklemeden hemen değerlendirilsin mi?
+    enabled: boolean;
+    allowInstantRating: boolean;
   };
   piiRedaction?: {
-    enabled: boolean;                 // Cihaz içi otomatik PII maskeleme zorunlu mu?
-    maskCards: boolean;               // Kredi/Banka Kartları (Luhn)
-    maskIdentity: boolean;            // T.C. Kimlik Numarası
-    maskIban: boolean;                // IBAN Numaraları
-    maskSecrets: boolean;             // API Anahtarı, JWT ve Gizli Tokenlar
+    enabled: boolean;
+    allowUserToggle?: boolean;     // Kullanıcı kontrolü
+    maskCards: boolean;
+    maskIdentity: boolean;
+    maskIban: boolean;
+    maskSecrets: boolean;
   };
-  buttonThemeId?: number;             // Kurumsal ana ekran buton teması ID'si (1 - 15)
+  buttonThemeId?: number;
 }
 
 export const DEFAULT_ADVANCED_FEATURES_CONFIG: AdvancedFeaturesConfig = {
@@ -85,6 +91,7 @@ export const DEFAULT_ADVANCED_FEATURES_CONFIG: AdvancedFeaturesConfig = {
     enabled: true,
     policy: 'mutual_consent',
     allowUserInitiate: true,
+    allowUserToggle: true,
   },
   pushToTalk: {
     enabled: true,
@@ -92,11 +99,14 @@ export const DEFAULT_ADVANCED_FEATURES_CONFIG: AdvancedFeaturesConfig = {
     allowedOrgs: [],
     maxBurstSeconds: 15,
     allowUserPtt: true,
-    allowGroupBroadcast: false,
+    allowUserPttToggle: true,
+    allowGroupBroadcast: true,
+    allowUserRadioToggle: true,
   },
   remoteDesktop: {
     enabled: true,
     allowFullScreen: true,
+    allowUserToggle: true,
   },
   selfDestruct: {
     enabled: false,
@@ -109,10 +119,12 @@ export const DEFAULT_ADVANCED_FEATURES_CONFIG: AdvancedFeaturesConfig = {
   },
   proofOfIntegrity: {
     enabled: true,
-    autoDownloadReceipt: false,
+    autoDownloadReceipt: true,
+    allowUserToggle: true,
   },
   piiRedaction: {
     enabled: true,
+    allowUserToggle: true,
     maskCards: true,
     maskIdentity: true,
     maskIban: true,
@@ -124,6 +136,7 @@ export const DEFAULT_ADVANCED_FEATURES_CONFIG: AdvancedFeaturesConfig = {
 export interface UserAdvancedPreferences {
   voiceCallEnabled: boolean;
   pushToTalkEnabled: boolean;
+  radioBroadcastEnabled?: boolean;
   remoteDesktopEnabled?: boolean;
   remoteDesktopScope?: RemoteDesktopScope;
   autoDownloadReceipt: boolean;
@@ -133,9 +146,10 @@ export interface UserAdvancedPreferences {
 export const DEFAULT_USER_ADVANCED_PREFERENCES: UserAdvancedPreferences = {
   voiceCallEnabled: true,
   pushToTalkEnabled: true,
+  radioBroadcastEnabled: true,
   remoteDesktopEnabled: true,
   remoteDesktopScope: 'in_app',
-  autoDownloadReceipt: false,
+  autoDownloadReceipt: true,
   piiRedactionEnabled: true,
 };
 

@@ -7,6 +7,7 @@ import { NotificationService } from '../../../services/notificationService';
 import { WhiteDeskCrypto } from '../../../services/cryptoService';
 import { i18nService } from '../../../services/i18nService';
 import { BRAND } from '../../../config/brand';
+import { resolveTicketDetailActions } from '../../../services/helpdesk/featurePolicyResolver';
 
 export interface UseHelpDeskVoiceProps {
   ownWhiteId: string;
@@ -29,6 +30,7 @@ export interface UseHelpDeskVoiceProps {
   advancedFeaturesConfig?: any;
   userAdvancedPrefs?: any;
   ticketClientPrefs?: any;
+  hasLiveLicense?: boolean;
 }
 
 export function useHelpDeskVoice({
@@ -51,7 +53,7 @@ export function useHelpDeskVoice({
   setConfirmSheet,
   advancedFeaturesConfig,
   userAdvancedPrefs,
-  ticketClientPrefs,
+  hasLiveLicense = true,
 }: UseHelpDeskVoiceProps) {
 
 
@@ -580,27 +582,19 @@ export function useHelpDeskVoice({
     }
   }, [callSession?.state, callSession?.role, callSession?.failureReason, isAdmin, language]);
 
-  const effectiveVoiceCall = useMemo(() => {
-    const tenantEnabled = Boolean(advancedFeaturesConfig?.voiceCall?.enabled) &&
-      advancedFeaturesConfig?.voiceCall?.policy !== 'disabled';
-    if (!tenantEnabled) return false;
+  const resolvedDetailActions = useMemo(
+    () =>
+      resolveTicketDetailActions({
+        config: advancedFeaturesConfig,
+        hasLive: hasLiveLicense,
+        isAdmin,
+        ownPrefs: userAdvancedPrefs,
+      }),
+    [advancedFeaturesConfig, hasLiveLicense, isAdmin, userAdvancedPrefs]
+  );
 
-    if (userAdvancedPrefs?.voiceCallEnabled === false) return false;
-    if (ticketClientPrefs?.voiceCallEnabled === false) return false;
-
-    return true;
-  }, [advancedFeaturesConfig?.voiceCall, userAdvancedPrefs?.voiceCallEnabled, ticketClientPrefs?.voiceCallEnabled]);
-
-  const effectivePushToTalk = useMemo(() => {
-    const tenantEnabled = Boolean(advancedFeaturesConfig?.pushToTalk?.enabled);
-    if (!tenantEnabled) return false;
-
-    if (isAdmin) {
-      return ticketClientPrefs?.pushToTalkEnabled !== false;
-    } else {
-      return userAdvancedPrefs?.pushToTalkEnabled !== false;
-    }
-  }, [advancedFeaturesConfig?.pushToTalk, isAdmin, ticketClientPrefs?.pushToTalkEnabled, userAdvancedPrefs?.pushToTalkEnabled]);
+  const effectiveVoiceCall = resolvedDetailActions.showVoiceCall;
+  const effectivePushToTalk = resolvedDetailActions.showPushToTalk;
 
   return {
     callSession,

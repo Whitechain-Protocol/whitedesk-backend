@@ -32,7 +32,8 @@
     "dp": "dp",
     "download": "Unduh",
     "image": "Gambar",
-    "default_speed": "1.0x"
+    "default_speed": "1.0x",
+    "yes": "Ya"
   },
   "profile": {
     "modal": {
@@ -718,7 +719,7 @@
       "title": "Lisensi & Langganan",
       "subtitle": "Otorisasi & Paket Aktif",
       "loading_status": "Menanyakan status lisensi...",
-      "trial_14_days_default": "Uji Coba 14 Hari",
+      "trial_14_days_default": "Uji Coba 7 Hari",
       "status_free_trial": "Uji Coba Gratis",
       "status_top_tier": "Paket Tingkat Tertinggi",
       "status_active_plan": "Paket Aktif",
@@ -842,7 +843,7 @@
       "word_placeholder": "Kata..."
     },
     "genesis_success": {
-      "trial_badge": "Uji Coba Gratis 14 Hari",
+      "trial_badge": "Uji Coba Gratis 7 Hari",
       "trial_body": "1 Kunci Akses Administrator dan 10 Kunci Akses Pengguna telah dibuat secara lokal di perangkat Anda untuk masa uji coba.",
       "bundle_admin_key_item": "• 1 Kunci Akses Administrator: {keyPrefix}...",
       "bundle_user_keys_item": "• 10 Kunci Akses Pengguna: Disiapkan dan disimpan",
@@ -940,8 +941,8 @@
       "protocol_label": "Protokol",
       "protocol_value": "Cloudflare D1 HTTPS • Tanpa Data Pribadi • E2EE",
       "license_title": "Lisensi & Kuota",
-      "license_subtitle": "Uji coba 14 hari, kursi, dan paket",
-      "trial_14_days_pill": "Uji Coba 14 Hari",
+      "license_subtitle": "Uji coba 7 hari, kursi, dan paket",
+      "trial_14_days_pill": "Uji Coba 7 Hari",
       "operator_seat_label": "Kursi Admin",
       "customer_quota_label": "Kuota Pelanggan",
       "extra_licenses_header": "Lisensi Tambahan",
@@ -1092,7 +1093,7 @@
         "subtitle": "Preferensi panggilan suara, radio langsung, dan pengunduhan tanda terima",
         "voice_label": "Aktifkan Panggilan Suara",
         "voice_desc": "Terima notifikasi jabat tangan panggilan suara masuk",
-        "ptt_label": "Radio Langsung (Tekan-untuk-Bicara) Diaktifkan",
+        "ptt_label": "Tekan-untuk-Bicara Dalam Tiket",
         "ptt_desc": "Gunakan komunikasi suara tekan-untuk-bicara cepat di dalam tiket",
         "receipt_label": "Unduh Tanda Terima Otomatis",
         "receipt_desc": "Simpan tanda terima integritas kriptografis ke perangkat untuk tiket yang ditutup",
@@ -1100,7 +1101,9 @@
         "rd_label": "Desktop Jarak Jauh Diaktifkan",
         "rd_desc": "Izinkan spesialis dukungan membuat koneksi desktop jarak jauh dengan persetujuan Anda",
         "pii_label": "Penyamaran Otomatis Data Sensitif di Perangkat",
-        "pii_desc": "Kartu pembayaran, nomor identitas nasional, IBAN, dan kunci rahasia disamarkan secara otomatis sebelum meninggalkan perangkat Anda (Sesuai GDPR/KVKK)."
+        "pii_desc": "Kartu pembayaran, nomor identitas nasional, IBAN, dan kunci rahasia disamarkan secara otomatis sebelum meninggalkan perangkat Anda.",
+        "radio_label": "Siaran Radio",
+        "radio_desc": "Dengarkan pengumuman radio perusahaan dan bergabung dalam siaran"
       },
       "actions": {
         "save": "Simpan Pengaturan",
@@ -1125,6 +1128,14 @@
         "mask_identity": "Identitas Nasional & Paspor",
         "mask_iban": "Nomor Rekening Bank (IBAN / SWIFT)",
         "mask_secrets": "Kunci Akses & Rahasia"
+      },
+      "common": {
+        "user_control_title": "Kontrol pengguna",
+        "user_control_desc": "Izinkan pengguna mengaktifkan atau menonaktifkan fitur ini di preferensi mereka.",
+        "user_initiate_short": "Izinkan pengguna memulai",
+        "live_license_title": "Lisensi WhiteDesk Live Diperlukan",
+        "live_license_confirm_desc": "Lisensi WhiteDesk Live diperlukan untuk fitur ini. Apakah Anda ingin melihat bagian Lisensi?",
+        "live_license_operator_desc": "Lisensi WhiteDesk Live diperlukan untuk fitur ini. Silakan hubungi administrator organisasi Anda."
       }
     },
     "cert_export_dialog_title": "Kunci Publik Organisasi {orgName} (org_pub)",
@@ -1518,7 +1529,7 @@
     "invalid_profile_recovery_key": "Kunci Pemulihan Profil tidak valid atau tidak dikenali.",
     "invalid_qr_code": "Kode QR WhiteDesk tidak valid. Tidak ditemukan kunci otorisasi atau bergabung yang didukung.",
     "invalid_user_hash": "Hash pengguna tidak valid atau tidak dikenali.",
-    "operator_hash_trial_expired": "Masa uji coba 14 hari untuk hash admin ini telah berakhir.",
+    "operator_hash_trial_expired": "Masa uji coba 7 hari untuk hash admin ini telah berakhir.",
     "operator_join_success": "Anda telah bergabung dengan tim dukungan '{tenantName}'. Identitas Admin ({alias}) Anda telah diaktifkan.",
     "org_key_not_found": "Kunci organisasi tidak ditemukan. Silakan masukkan kunci org_pub valid yang diberikan oleh administrator Anda.",
     "profile_passkey_restored": "Identitas {roleLabel} '{tenantName}' Anda telah berhasil dimuat dan diaktifkan.",
@@ -1530,7 +1541,7 @@
     "role_global_admin": "Admin Global (WhiteCosmos)",
     "role_user_with_org": "Pengguna ({orgId})",
     "user_connected_to_desk": "Berhasil terhubung ke meja dukungan perusahaan '{tenantName}'. Anda dapat langsung membuat tiket.",
-    "user_hash_expired": "Masa berlaku 14 hari untuk hash pengguna ini telah berakhir.",
+    "user_hash_expired": "Masa berlaku 7 hari untuk hash pengguna ini telah berakhir.",
     "user_join_request_sent": "Permintaan Anda untuk bergabung dengan meja bantuan '{enterpriseName}' telah dikirimkan ke administrator. Anda dapat mengirim tiket setelah disetujui."
   },
   "diagnostics": {
@@ -1580,12 +1591,12 @@
   "license_service": {
     "access_key_already_used": "Kunci akses sekali pakai ini sudah pernah digunakan dan tidak berlaku lagi.",
     "access_key_quota_exhausted": "Kuota penggunaan untuk kunci akses ini telah habis.",
-    "access_key_trial_expired": "Masa uji coba 14 hari untuk kunci akses ini telah berakhir.",
+    "access_key_trial_expired": "Masa uji coba 7 hari untuk kunci akses ini telah berakhir.",
     "admin_verified_success": "Anda telah bergabung dengan tim operasi dukungan '{tenantName}'. Identitas admin ({alias}) Anda kini aktif.",
     "feature_10_blind_access": "10 Token Akses Buta",
     "feature_1_admin_recovery": "1 Token Pemulihan Admin",
     "feature_sovereign_whitechain": "Infrastruktur WhiteChain Berdaulat",
-    "feature_trial_14_days": "Periode Evaluasi 14 Hari",
+    "feature_trial_14_days": "Periode Evaluasi 7 Hari",
     "founder_verified_success": "Identitas Pendiri TheWhite (**) Anda telah berhasil diverifikasi. Hak istimewa pendiri penuh kini aktif.",
     "global_admin_hash_failed": "Gagal membuat intisari verifikasi Admin Global.",
     "global_admin_verified_success": "Hak istimewa Administrator Global (WhiteCosmos) '{tenantName}' Anda kini aktif. Mengalihkan ke konsol manajemen.",
@@ -1596,12 +1607,12 @@
     "license_upgrade_error": "Terjadi kesalahan saat meningkatkan lisensi: {error}",
     "plan_core_package": "Paket CORE",
     "plan_live_package": "Paket LIVE",
-    "plan_trial_14_days": "Uji Coba 14 Hari",
+    "plan_trial_14_days": "Uji Coba 7 Hari",
     "provide_valid_access_key": "Silakan berikan kunci akses yang valid.",
     "provide_valid_company_name": "Silakan berikan nama perusahaan / instansi yang valid.",
     "provide_valid_license_hash": "Silakan masukkan kode verifikasi lisensi yang valid.",
     "tenant_create_error": "Terjadi kesalahan saat membuat meja perusahaan: {error}",
-    "tenant_created_success": "Meja dukungan perusahaan '{tenantName}' dan kunci uji coba 14 hari Anda telah berhasil dibuat.",
+    "tenant_created_success": "Meja dukungan perusahaan '{tenantName}' dan kunci uji coba 7 hari Anda telah berhasil dibuat.",
     "user_verified_success": "Anda telah terhubung ke meja dukungan perusahaan '{tenantName}' sebagai pengguna."
   },
   "pii": {
@@ -1730,7 +1741,7 @@
     "export_field_workspace": "Ruang Kerja:",
     "export_field_created_at": "Dibuat Pada:",
     "export_field_tenant_id": "ID Perusahaan:",
-    "export_trial_header": "KUNCI AKSES UJI COBA GRATIS 14 HARI",
+    "export_trial_header": "KUNCI AKSES UJI COBA GRATIS 7 HARI",
     "export_admin_key_section": "[1 KUNCI AKSES ADMIN]",
     "export_user_keys_section": "[10 KUNCI AKSES PENGGUNA]",
     "export_security_notice_title": "PEMBERITAHUAN KEAMANAN PENTING:",

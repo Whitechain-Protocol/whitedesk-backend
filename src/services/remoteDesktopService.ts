@@ -10,6 +10,8 @@ import { i18nService } from './i18nService';
 import { WhiteDeskCrypto } from '../whitedesk-sdk';
 import { InWhiteRingtone } from '../../modules/inwhite-ringtone';
 import { NotificationService } from './notificationService';
+import { helpDeskLicenseService } from './helpdesk/helpDeskLicenseService';
+import { resolveUserPreferenceLocks } from './helpdesk/featurePolicyResolver';
 
 export interface RemoteDesktopSession {
   ticketId: string;
@@ -588,7 +590,7 @@ class RemoteDesktopService {
   public async receiveIncomingInvite(
     ticketId: string,
     adminAlias: string,
-    userRemoteDesktopEnabled: boolean = true,
+    userRemoteDesktopEnabled?: boolean,
     inviteTs?: number
   ): Promise<void> {
     if (!ticketId) return;
@@ -623,7 +625,20 @@ class RemoteDesktopService {
 
     const roomName = this.getRoomName(ticketId);
 
-    if (!userRemoteDesktopEnabled) {
+    let effectiveRdEnabled = userRemoteDesktopEnabled;
+    if (effectiveRdEnabled === undefined) {
+      try {
+        const [advCfg, uPrefs] = await Promise.all([
+          helpDeskLicenseService.getAdvancedFeaturesConfig(),
+          helpDeskLicenseService.getUserAdvancedPreferences(),
+        ]);
+        effectiveRdEnabled = resolveUserPreferenceLocks(advCfg, uPrefs, true).remoteDesktop.value;
+      } catch {
+        effectiveRdEnabled = true;
+      }
+    }
+
+    if (!effectiveRdEnabled) {
       this.handledTicketTimestamps.set(cleanIncoming, Date.now());
       await apiClient.publishFastSignal(roomName, 'callee', 'reject', '', 'rd_disabled_by_user');
       return;

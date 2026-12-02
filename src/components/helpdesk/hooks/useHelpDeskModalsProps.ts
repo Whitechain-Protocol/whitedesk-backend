@@ -101,6 +101,8 @@ export interface UseHelpDeskModalsPropsOptions {
   appsList?: any[];
   selectedTenantBlindId?: string;
   onSelectTenant?: (blindId: string) => void;
+  hasLiveLicense?: boolean;
+  onRefreshLicense?: () => Promise<void> | void;
 }
 
 export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): HelpDeskModalsContainerProps {
@@ -296,6 +298,52 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
   const [workStatusModalVisible, setWorkStatusModalVisible] = useState(false);
   const [licenseModalVisible, setLicenseModalVisible] = useState(false);
 
+  const handleRequireLiveLicense = useCallback(() => {
+    const canManageLicense =
+      isMasterAdmin || isFounder || adminRole === 'global_admin' || adminRole === 'founder';
+
+    if (canManageLicense) {
+      setConfirmSheet({
+        visible: true,
+        title: i18nService.t('settings.advanced_features.common.live_license_title'),
+        description: i18nService.t('settings.advanced_features.common.live_license_confirm_desc'),
+        cancelText: i18nService.t('common.cancel'),
+        actionText: i18nService.t('common.yes'),
+        actionColor: '#2563EB',
+        onCancel: () => setConfirmSheet((prev: any) => ({ ...prev, visible: false })),
+        onAction: () => {
+          setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
+          setAdminScreenType(null);
+          setLicenseModalVisible(true);
+        },
+      });
+    } else {
+      setConfirmSheet({
+        visible: true,
+        title: i18nService.t('settings.advanced_features.common.live_license_title'),
+        description: i18nService.t('settings.advanced_features.common.live_license_operator_desc'),
+        actionText: i18nService.t('common.ok'),
+        actionColor: '#2563EB',
+        onCancel: undefined,
+        onAction: () => setConfirmSheet((prev: any) => ({ ...prev, visible: false })),
+      });
+    }
+  }, [adminRole, isFounder, isMasterAdmin, setAdminScreenType, setConfirmSheet]);
+
+  const handleLicenseModalClosed = useCallback(async () => {
+    try {
+      await options.onRefreshLicense?.();
+      const targetId =
+        activeEnterpriseBlindId && activeEnterpriseBlindId !== 'all'
+          ? activeEnterpriseBlindId
+          : 'default';
+      const freshCfg = await helpDeskService.getAdvancedFeaturesConfig(targetId);
+      if (freshCfg) {
+        setAdvancedFeaturesConfig(freshCfg);
+      }
+    } catch {}
+  }, [activeEnterpriseBlindId, options, setAdvancedFeaturesConfig]);
+
   const presentGraceOrExpiredSheet = useCallback(async (lic: TenantLicenseData | null) => {
     if (!lic || licenseModalVisible) return;
 
@@ -478,6 +526,9 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
     advancedFeaturesConfig,
     onSaveAdvancedConfig: handleSaveAdvancedConfig,
     savingAdvancedConfig,
+    hasLiveLicense: options.hasLiveLicense ?? true,
+    onRequireLiveLicense: handleRequireLiveLicense,
+    onLicenseModalClosed: handleLicenseModalClosed,
 
     selectedAdminId: station.selectedAdminId,
     setSelectedAdminId: (id: string | null) => station.setSelectedAdminId(id || ''),
