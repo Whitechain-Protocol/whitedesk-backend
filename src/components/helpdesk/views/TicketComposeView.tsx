@@ -18,11 +18,11 @@ import {
   Paperclip,
   FileText,
   FileSpreadsheet,
+  FileImage,
+  FileAudio,
+  FileVideo,
   Presentation,
-  Music,
-  Video,
   FileArchive,
-  FileCode,
   File as FileIcon,
   Send,
   X,
@@ -95,33 +95,35 @@ interface TicketComposeViewProps {
   onOpenMainMenu?: () => void;
 }
 
-const renderCompactFileIcon = (category: FileCategory) => {
-  const s = { marginRight: 4, flexShrink: 0 } as const;
+// M3 MIME Tinted Ek Kutusu Standardı · Köşe 10px · Dolgu %3.0 · Kenarlık %9.5 · Metin #1E293B
+type MimeTint = { color: string; rgb: string; Icon: React.ComponentType<any> };
+const getMimeTint = (category: FileCategory): MimeTint => {
   switch (category) {
-    case 'diagnostic':
-      return <Activity size={11} color="#0D9488" style={s} />;
-    case 'image':
-      return <ImageIcon size={11} color="#4F46E5" style={s} />;
     case 'pdf':
-      return <FileText size={11} color="#DC2626" style={s} />;
+      return { color: '#EF4444', rgb: '239, 68, 68', Icon: FileText };
+    case 'image':
+      return { color: '#0284C7', rgb: '2, 132, 199', Icon: FileImage };
     case 'word':
-      return <FileText size={11} color="#2563EB" style={s} />;
+      return { color: '#2563EB', rgb: '37, 99, 235', Icon: FileText };
     case 'excel':
-      return <FileSpreadsheet size={11} color="#16A34A" style={s} />;
+      return { color: '#10B981', rgb: '16, 185, 129', Icon: FileSpreadsheet };
     case 'powerpoint':
-      return <Presentation size={11} color="#EA580C" style={s} />;
+      return { color: '#F97316', rgb: '249, 115, 22', Icon: Presentation };
     case 'audio':
-      return <Music size={11} color="#9333EA" style={s} />;
+      return { color: '#8B5CF6', rgb: '139, 92, 246', Icon: FileAudio };
     case 'video':
-      return <Video size={11} color="#E11D48" style={s} />;
+      return { color: '#EC4899', rgb: '236, 72, 153', Icon: FileVideo };
     case 'archive':
-      return <FileArchive size={11} color="#D97706" style={s} />;
-    case 'code':
-      return <FileCode size={11} color="#475569" style={s} />;
+      return { color: '#D97706', rgb: '100, 116, 139', Icon: FileArchive };
+    case 'diagnostic':
+      return { color: '#0D9488', rgb: '13, 148, 136', Icon: Activity };
     default:
-      return <FileIcon size={11} color="#64748B" style={s} />;
+      return { color: '#64748B', rgb: '100, 116, 139', Icon: FileIcon };
   }
 };
+const MIME_CHIP_GAP = 5;
+const mimeChipWidth = (stripWidth: number) =>
+  stripWidth > 0 ? Math.max(56, (stripWidth - 5 - MIME_CHIP_GAP * 3) / 4) : 72;
 
 export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
   safeTop,
@@ -182,12 +184,9 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
     [attachedFiles, attachedFile]
   );
 
-  // Dynamic compact sizing so 2-3 attachments fit side-by-side simultaneously on a single row
-  const chipTextMaxWidth =
-    effectiveAttachedFiles.length >= 3 ? 66 : effectiveAttachedFiles.length === 2 ? 108 : 165;
-  const chipPadH = effectiveAttachedFiles.length >= 3 ? 7 : 9;
+  // M3 MIME Tinted 4-chip horizontal strip sizing
+  const stagedChipW = mimeChipWidth(stagedMetrics.cw);
   const hasMoreRight =
-    effectiveAttachedFiles.length >= 3 &&
     stagedMetrics.sw > stagedMetrics.cw + 4 &&
     stagedMetrics.sx + stagedMetrics.cw < stagedMetrics.sw - 4;
 
@@ -637,16 +636,25 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
                   >
                     {effectiveAttachedFiles.map((file, fIdx) => {
                       const fileCat = getFileCategory(file.name, file.mimeType, file.data, (file as any).type);
+                      const tint = getMimeTint(fileCat);
+                      const TintIcon = tint.Icon;
                       return (
                         <View
                           key={`compose_att_${fIdx}`}
-                          style={[styles.m3StagedPill, { paddingHorizontal: chipPadH }]}
+                          style={[
+                            styles.mimeChip,
+                            {
+                              width: stagedChipW,
+                              backgroundColor: `rgba(${tint.rgb}, 0.030)`,
+                              borderColor: `rgba(${tint.rgb}, 0.095)`,
+                            },
+                          ]}
                         >
-                          {renderCompactFileIcon(fileCat)}
+                          <TintIcon size={14} color={tint.color} strokeWidth={2} />
                           <Text
-                            style={[styles.m3StagedPillText, { maxWidth: chipTextMaxWidth }]}
+                            style={styles.mimeChipName}
                             numberOfLines={1}
-                            ellipsizeMode="middle"
+                            ellipsizeMode="tail"
                           >
                             {file.name}
                           </Text>
@@ -659,9 +667,9 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
                               }
                             }}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            style={{ marginLeft: 4 }}
+                            style={styles.mimeChipCloseBadge}
                           >
-                            <X size={12} color="#2563EB" strokeWidth={2.4} />
+                            <X size={8} color="#64748B" strokeWidth={2.8} />
                           </TouchableOpacity>
                         </View>
                       );
@@ -672,13 +680,13 @@ export const TicketComposeView: React.FC<TicketComposeViewProps> = ({
                       style={styles.stagedMoreIndicator}
                       onPress={() =>
                         stagedScrollRef.current?.scrollTo({
-                          x: stagedMetrics.sx + Math.max(80, Math.round(stagedMetrics.cw * 0.65)),
+                          x: stagedMetrics.sx + Math.max(80, Math.round(stagedMetrics.cw * 0.75)),
                           animated: true,
                         })
                       }
                       activeOpacity={0.7}
                     >
-                      <MoreHorizontal size={14} color="#64748B" strokeWidth={2.2} />
+                      <MoreHorizontal size={13} color="#64748B" strokeWidth={2.4} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -1049,35 +1057,66 @@ const styles = StyleSheet.create({
   stagedRowWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 8,
+    width: '100%',
   },
   m3StagedRowContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: MIME_CHIP_GAP,
+    paddingTop: 6,
+    paddingRight: 5,
+    paddingBottom: 2,
+    paddingLeft: 0,
   },
-  m3StagedPill: {
+  mimeChip: {
+    position: 'relative',
+    height: 32,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 4.5,
-    borderRadius: 999,
-    backgroundColor: '#EFF6FF',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    paddingHorizontal: 6,
+    gap: 4,
+    flexShrink: 0,
   },
-  m3StagedPillText: {
+  mimeChipName: {
     fontSize: 10.5,
     fontWeight: '500',
-    color: '#1E3A8A',
+    color: '#1E293B',
+    flex: 1,
+    minWidth: 0,
   },
-  stagedMoreIndicator: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#F1F5F9',
+  mimeChipCloseBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -4,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 4,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  stagedMoreIndicator: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginTop: 4,
   },
   newTicketAttachRow: {
     flexDirection: 'row',

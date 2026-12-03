@@ -41,6 +41,9 @@ import {
   User,
   Plus,
   FileSpreadsheet,
+  FileImage,
+  FileAudio,
+  FileVideo,
   Presentation,
   Music,
   Video,
@@ -58,6 +61,36 @@ import { formatDisplayBlindId } from '../utils/helpdeskFormatters';
 import { remoteDesktopService, RemoteDesktopSession } from '../../../services/remoteDesktopService';
 import { i18nService } from '../../../services/i18nService';
 import { TenantLogo } from '../../TenantLogo';
+
+// M3 MIME Tinted Ek Kutusu Standardı · Köşe 10px · Dolgu %3.0 · Kenarlık %9.5 · Metin #1E293B
+type MimeTint = { color: string; rgb: string; Icon: React.ComponentType<any> };
+const getMimeTint = (category: FileCategory): MimeTint => {
+  switch (category) {
+    case 'pdf':
+      return { color: '#EF4444', rgb: '239, 68, 68', Icon: FileText };
+    case 'image':
+      return { color: '#0284C7', rgb: '2, 132, 199', Icon: FileImage };
+    case 'word':
+      return { color: '#2563EB', rgb: '37, 99, 235', Icon: FileText };
+    case 'excel':
+      return { color: '#10B981', rgb: '16, 185, 129', Icon: FileSpreadsheet };
+    case 'powerpoint':
+      return { color: '#F97316', rgb: '249, 115, 22', Icon: Presentation };
+    case 'audio':
+      return { color: '#8B5CF6', rgb: '139, 92, 246', Icon: FileAudio };
+    case 'video':
+      return { color: '#EC4899', rgb: '236, 72, 153', Icon: FileVideo };
+    case 'archive':
+      return { color: '#D97706', rgb: '100, 116, 139', Icon: FileArchive };
+    case 'diagnostic':
+      return { color: '#0D9488', rgb: '13, 148, 136', Icon: Activity };
+    default:
+      return { color: '#64748B', rgb: '100, 116, 139', Icon: FileIcon };
+  }
+};
+const MIME_CHIP_GAP = 5;
+const mimeChipWidth = (stripWidth: number) =>
+  stripWidth > 0 ? Math.max(56, (stripWidth - 5 - MIME_CHIP_GAP * 3) / 4) : 72;
 
 interface TicketDetailViewProps {
   safeTop: number;
@@ -460,10 +493,8 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
   );
 
   const totalStagedItems = effectiveAttachedFiles.length + (attachDiagnostics ? 1 : 0);
-  const stagedTextMaxW = totalStagedItems >= 3 ? 66 : totalStagedItems === 2 ? 108 : 165;
-  const stagedPadH = totalStagedItems >= 3 ? 7 : 9;
+  const stagedChipW = mimeChipWidth(stagedMetrics.cw);
   const stagedHasMoreRight =
-    totalStagedItems >= 3 &&
     stagedMetrics.sw > stagedMetrics.cw + 4 &&
     stagedMetrics.sx + stagedMetrics.cw < stagedMetrics.sw - 4;
 
@@ -894,14 +925,13 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
               }
 
               const msgAttachments: AttachedFile[] = parsedAttachmentsByMsgId.get(msg.id) || [];
-              const attChipMaxW =
-                msgAttachments.length >= 3 ? 68 : msgAttachments.length === 2 ? 105 : 175;
               const mMetrics = msgAttScrollMetrics[msg.id];
-              const msgHasMoreRight =
-                msgAttachments.length >= 3 &&
+              const msgChipW = mimeChipWidth(mMetrics?.cw || 0);
+              const msgHasMoreRight = Boolean(
                 mMetrics &&
                 mMetrics.sw > mMetrics.cw + 4 &&
-                mMetrics.sx + mMetrics.cw < mMetrics.sw - 4;
+                mMetrics.sx + mMetrics.cw < mMetrics.sw - 4
+              );
 
               return (
                 <View
@@ -937,6 +967,7 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                     style={[
                       styles.m3BubbleBase,
                       isMine ? styles.m3BubbleMine : styles.m3BubbleOther,
+                      msgAttachments.length > 0 && { width: '86%' },
                       isEditingThis && styles.m3BubbleEditing,
                     ]}
                   >
@@ -1064,9 +1095,9 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                       );
                     })()}
 
-                    {/* Compact Horizontal Attachments Row (2-3 side-by-side simultaneously) */}
+                    {/* M3 MIME Tinted Ek Kutuları (Okuma Modu · 4 kutu görünür + kaydırma) */}
                     {msgAttachments.length > 0 && (
-                      <View style={styles.msgAttRowShell}>
+                      <View style={styles.mimeStripRow}>
                         <ScrollView
                           ref={(r) => {
                             msgAttScrollRefs.current[msg.id] = r;
@@ -1074,7 +1105,8 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                           horizontal={true}
                           nestedScrollEnabled={true}
                           showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={styles.msgAttScrollContent}
+                          style={{ flex: 1 }}
+                          contentContainerStyle={styles.mimeStripContent}
                           onLayout={(e) => {
                             const cw = e.nativeEvent.layout.width;
                             setMsgAttScrollMetrics((prev) => ({
@@ -1105,10 +1137,19 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                               (att as any).type
                             );
                             const isImg = fileCategory === 'image';
+                            const tint = getMimeTint(fileCategory);
+                            const TintIcon = tint.Icon;
                             return (
                               <TouchableOpacity
                                 key={`msg_att_${msg.id}_${attIdx}`}
-                                style={styles.m3DocChip}
+                                style={[
+                                  styles.mimeChip,
+                                  {
+                                    width: msgChipW,
+                                    backgroundColor: `rgba(${tint.rgb}, 0.030)`,
+                                    borderColor: `rgba(${tint.rgb}, 0.095)`,
+                                  },
+                                ]}
                                 onPress={() => {
                                   if (fileCategory === 'diagnostic') {
                                     onInspectDiagnostics?.(selectedTicket, att);
@@ -1131,12 +1172,8 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                                 }}
                                 activeOpacity={0.72}
                               >
-                                {renderAttachmentIcon(fileCategory, 12)}
-                                <Text
-                                  style={[styles.m3DocChipName, { maxWidth: attChipMaxW }]}
-                                  numberOfLines={1}
-                                  ellipsizeMode="middle"
-                                >
+                                <TintIcon size={14} color={tint.color} strokeWidth={2} />
+                                <Text style={styles.mimeChipName} numberOfLines={1} ellipsizeMode="tail">
                                   {att.name ||
                                     (isImg
                                       ? getLabel('helpdesk.image_numbered', { index: attIdx + 1 })
@@ -1149,14 +1186,15 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
 
                         {msgHasMoreRight && (
                           <TouchableOpacity
-                            style={styles.attMoreDotsBtn}
+                            style={styles.mimeMoreBtn}
                             onPress={() => {
-                              const nextX = (msgAttScrollMetrics[msg.id]?.sx || 0) + 140;
+                              const m = msgAttScrollMetrics[msg.id];
+                              const nextX = (m?.sx || 0) + (m?.cw || 200) * 0.75;
                               msgAttScrollRefs.current[msg.id]?.scrollTo({ x: nextX, animated: true });
                             }}
                             activeOpacity={0.75}
                           >
-                            <MoreHorizontal size={12} color="#2563EB" strokeWidth={2.4} />
+                            <MoreHorizontal size={13} color="#64748B" strokeWidth={2.4} />
                           </TouchableOpacity>
                         )}
                       </View>
@@ -1293,16 +1331,16 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                 </View>
               )}
 
-              {/* Compact Staged Attachments Row (2-3 side-by-side simultaneously) */}
+              {/* M3 MIME Tinted Ek Kutuları (Yazma Modu · × kaldırma rozetli) */}
               {totalStagedItems > 0 && (
-                <View style={styles.stagedRowContainer}>
+                <View style={[styles.mimeStripRow, { marginTop: 0, marginBottom: 6 }]}>
                   <ScrollView
                     ref={stagedScrollRef}
                     horizontal={true}
                     showsHorizontalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                     style={{ flex: 1 }}
-                    contentContainerStyle={styles.stagedScrollContent}
+                    contentContainerStyle={styles.mimeStripContent}
                     onLayout={(e) => {
                       const cw = e.nativeEvent.layout.width;
                       setStagedMetrics((prev) => ({ ...prev, cw }));
@@ -1323,17 +1361,22 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                         file.data,
                         (file as any).type
                       );
+                      const tint = getMimeTint(fileCat);
+                      const TintIcon = tint.Icon;
                       return (
                         <View
                           key={`dock_att_${fIdx}`}
-                          style={[styles.stagedCompactPill, { paddingHorizontal: stagedPadH }]}
+                          style={[
+                            styles.mimeChip,
+                            {
+                              width: stagedChipW,
+                              backgroundColor: `rgba(${tint.rgb}, 0.030)`,
+                              borderColor: `rgba(${tint.rgb}, 0.095)`,
+                            },
+                          ]}
                         >
-                          {renderAttachmentIcon(fileCat, 11)}
-                          <Text
-                            style={[styles.stagedCompactPillText, { maxWidth: stagedTextMaxW }]}
-                            numberOfLines={1}
-                            ellipsizeMode="middle"
-                          >
+                          <TintIcon size={14} color={tint.color} strokeWidth={2} />
+                          <Text style={styles.mimeChipName} numberOfLines={1} ellipsizeMode="tail">
                             {file.name}
                           </Text>
                           <TouchableOpacity
@@ -1344,57 +1387,55 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                                 setAttachedFile(null);
                               }
                             }}
-                            style={styles.stagedRemoveHit}
-                            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                            style={styles.mimeChipCloseBadge}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           >
-                            <X size={12} color="#64748B" strokeWidth={2.3} />
+                            <X size={8} color="#64748B" strokeWidth={2.8} />
                           </TouchableOpacity>
                         </View>
                       );
                     })}
 
-                    {attachDiagnostics && setAttachDiagnostics && (
-                      <View
-                        style={[
-                          styles.stagedCompactPill,
-                          {
-                            paddingHorizontal: stagedPadH,
-                            backgroundColor: '#F0FDF4',
-                            borderColor: '#BBF7D0',
-                          },
-                        ]}
-                      >
-                        <Activity size={11} color="#0D9488" style={{ marginRight: 4 }} />
-                        <Text
+                    {attachDiagnostics && setAttachDiagnostics && (() => {
+                      const tint = getMimeTint('diagnostic');
+                      const TintIcon = tint.Icon;
+                      return (
+                        <View
                           style={[
-                            styles.stagedCompactPillText,
-                            { maxWidth: stagedTextMaxW, color: '#065F46' },
+                            styles.mimeChip,
+                            {
+                              width: stagedChipW,
+                              backgroundColor: `rgba(${tint.rgb}, 0.030)`,
+                              borderColor: `rgba(${tint.rgb}, 0.095)`,
+                            },
                           ]}
-                          numberOfLines={1}
                         >
-                          {getLabel('diagnostics.title')}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => setAttachDiagnostics(false)}
-                          style={styles.stagedRemoveHit}
-                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                        >
-                          <X size={12} color="#059669" strokeWidth={2.3} />
-                        </TouchableOpacity>
-                      </View>
-                    )}
+                          <TintIcon size={14} color={tint.color} strokeWidth={2} />
+                          <Text style={styles.mimeChipName} numberOfLines={1} ellipsizeMode="tail">
+                            {getLabel('diagnostics.title')}
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() => setAttachDiagnostics(false)}
+                            style={styles.mimeChipCloseBadge}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          >
+                            <X size={8} color="#64748B" strokeWidth={2.8} />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })()}
                   </ScrollView>
 
                   {stagedHasMoreRight && (
                     <TouchableOpacity
-                      style={styles.attMoreDotsBtn}
+                      style={styles.mimeMoreBtn}
                       onPress={() => {
-                        const nextX = stagedMetrics.sx + 140;
+                        const nextX = stagedMetrics.sx + (stagedMetrics.cw || 200) * 0.75;
                         stagedScrollRef.current?.scrollTo({ x: nextX, animated: true });
                       }}
                       activeOpacity={0.75}
                     >
-                      <MoreHorizontal size={12} color="#2563EB" strokeWidth={2.4} />
+                      <MoreHorizontal size={13} color="#64748B" strokeWidth={2.4} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -2108,43 +2149,69 @@ const styles = StyleSheet.create({
     color: '#1E293B',
     fontWeight: '500',
   },
-  msgAttRowShell: {
+  mimeStripRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 7,
-    gap: 5,
+    gap: 6,
+    width: '100%',
+    marginTop: 5,
   },
-  msgAttScrollContent: {
+  mimeStripContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingRight: 2,
+    gap: MIME_CHIP_GAP,
+    paddingTop: 6,
+    paddingRight: 5,
+    paddingBottom: 2,
+    paddingLeft: 0,
   },
-  m3DocChip: {
+  mimeChip: {
+    position: 'relative',
+    height: 32,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 4.5,
+    paddingHorizontal: 6,
+    gap: 4,
+    flexShrink: 0,
   },
-  m3DocChipName: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#334155',
+  mimeChipName: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    color: '#1E293B',
+    flex: 1,
+    minWidth: 0,
   },
-  attMoreDotsBtn: {
+  mimeChipCloseBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -4,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  mimeMoreBtn: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    marginTop: 4,
   },
   mobAttachGridTray: {
     flexDirection: 'row',
