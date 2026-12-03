@@ -145,7 +145,7 @@ export function useHelpDeskConsoleData({
       const sortedAdmins = [...uniqueAdmins].sort((a, b) => {
         const getRank = (adm: AdminEntry) => {
           if (adm.role === 'founder' || adm.role === 'master' || (adm.alias && adm.alias.toLowerCase().trim() === 'thewhite')) return 0;
-          if (adm.role === 'global_admin' || (adm.alias && (adm.alias.toLowerCase().includes('whitecosmos') || adm.alias.toLowerCase().includes('global admin')))) return 1;
+          if (adm.role === 'global_admin' || (adm.alias && (adm.alias.toLowerCase().includes('whitecosmos') || adm.alias.toLowerCase().includes('global admin') || adm.alias.toLowerCase().includes('küresel yönetici') || adm.alias.toLowerCase().includes('genel yönetici')))) return 1;
           return 2;
         };
         const rankDiff = getRank(a) - getRank(b);

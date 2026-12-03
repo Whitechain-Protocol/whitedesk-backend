@@ -310,12 +310,12 @@ export default function UnifiedAuthScreen({ navigation }: any) {
         }
       }
 
-      // 4. Cihazı bu kuruluşun Global Yöneticisi (WhiteCosmos) olarak mühürle
+      // 4. Cihazı bu kuruluşun Küresel Yöneticisi olarak mühürle
       await helpDeskService.bindGlobalAdminLocally({
         ownWhiteId: vault.whiteId,
         enterpriseBlindId: entBlindId,
         enterpriseName: tenantName,
-        alias: 'WhiteCosmos',
+        alias: t('provisioning.role_global_admin'),
       });
 
       // EKRAN 4'e geç

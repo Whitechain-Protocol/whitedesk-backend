@@ -918,6 +918,9 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                   lowerAlias === getLabel('helpdesk.support_fallback').toLowerCase() ||
                   lowerAlias.includes('thewhite') ||
                   lowerAlias.includes('whitecosmos') ||
+                  lowerAlias.includes('global admin') ||
+                  lowerAlias.includes('küresel yönetici') ||
+                  lowerAlias.includes('genel yönetici') ||
                   lowerAlias.startsWith('planet-') ||
                   rawAlias.startsWith('blind_') ||
                   rawAlias.length >= 30;

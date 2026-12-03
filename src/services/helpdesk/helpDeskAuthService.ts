@@ -223,7 +223,7 @@ export const helpDeskAuthService = {
     enterpriseName: string;
     alias?: string;
   }): Promise<void> {
-    const alias = params.alias || BRAND.whitecosmos;
+    const alias = params.alias || i18nService.t('provisioning.role_global_admin');
     const adminBlindId = WhiteDeskCrypto.generateBlindId(params.ownWhiteId);
     await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, 'global_admin');
     await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID, params.enterpriseBlindId);
@@ -458,14 +458,15 @@ export const helpDeskAuthService = {
             AND white_id != ${escapeSqlString(adminBlindId)};
         `);
 
+        const defaultGaAlias = i18nService.t('provisioning.role_global_admin');
         await executeSql(`
           INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, alias, role, is_active, created_at)
-          VALUES (${escapeSqlString(adminBlindId)}, ${escapeSqlString(adminBlindId)}, ${escapeSqlString(targetTenantBlind)}, 'WhiteCosmos', 'global_admin', TRUE, ${now})
+          VALUES (${escapeSqlString(adminBlindId)}, ${escapeSqlString(adminBlindId)}, ${escapeSqlString(targetTenantBlind)}, ${escapeSqlString(defaultGaAlias)}, 'global_admin', TRUE, ${now})
           ON CONFLICT (white_id) DO UPDATE SET 
             blind_id = EXCLUDED.blind_id,
             enterprise_blind_id = EXCLUDED.enterprise_blind_id,
             role = 'global_admin',
-            alias = 'WhiteCosmos',
+            alias = ${escapeSqlString(defaultGaAlias)},
             is_active = TRUE;
         `);
 
@@ -478,7 +479,7 @@ export const helpDeskAuthService = {
             ${escapeSqlString(tenantName)},
             ${escapeSqlString(adminBlindId)},
             ${escapeSqlString(adminBlindId)},
-            'WhiteCosmos',
+            ${escapeSqlString(defaultGaAlias)},
             'approved',
             ${now},
             ${now},
@@ -502,7 +503,7 @@ export const helpDeskAuthService = {
         await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME, tenantName);
         await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME, tenantName);
         await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_WHITE_ID, adminBlindId);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, 'WhiteCosmos');
+        await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, defaultGaAlias);
 
         try {
           const { NotificationService } = require('../notificationService');
@@ -653,7 +654,7 @@ export const helpDeskAuthService = {
         const matchedRole = (String(adm.role || 'admin') as 'founder' | 'global_admin' | 'admin');
         const targetTenantBlind = String(adm.enterprise_blind_id || 'default');
         const matchedOrgId = String(adm.org_id || 'merkez');
-        const matchedAlias = String(adm.alias || (matchedRole === 'founder' ? 'TheWhite' : matchedRole === 'global_admin' ? 'WhiteCosmos' : 'Admin'));
+        const matchedAlias = String(adm.alias || (matchedRole === 'founder' ? i18nService.t('auth_service.role_founder') : matchedRole === 'global_admin' ? i18nService.t('provisioning.role_global_admin') : i18nService.t('helpdesk.admin_role_short')));
 
         const entRows = await executeSql(
           `SELECT name FROM whitedesk_enterprises WHERE enterprise_blind_id = ${escapeSqlString(targetTenantBlind)} LIMIT 1;`
@@ -729,7 +730,7 @@ export const helpDeskAuthService = {
         const isFounderTenant = Boolean(ent.is_founder_tenant) || enterpriseName.toLowerCase().includes('thewhite');
 
         const targetRole = isFounderTenant ? 'founder' : 'global_admin';
-        const alias = isFounderTenant ? 'TheWhite' : 'WhiteCosmos';
+        const alias = isFounderTenant ? i18nService.t('auth_service.role_founder') : i18nService.t('provisioning.role_global_admin');
 
         await executeSql(`
           INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, alias, role, is_active, created_at)
@@ -1205,7 +1206,7 @@ export const helpDeskAuthService = {
         await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_WHITE_ID, myBlindId);
         await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, fAlias);
       } else if (roleType === 'global_admin') {
-        const gaAlias = preservedAlias || 'WhiteCosmos';
+        const gaAlias = preservedAlias || i18nService.t('provisioning.role_global_admin');
         await executeSql(`
           INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, alias, role, is_active, created_at)
           VALUES (${escapeSqlString(myBlindId)}, ${escapeSqlString(myBlindId)}, ${escapeSqlString(targetTenantBlind)}, ${escapeSqlString(gaAlias)}, 'global_admin', TRUE, ${now})
@@ -1465,10 +1466,11 @@ export const helpDeskAuthService = {
       WHERE enterprise_blind_id = ${escapeSqlString(tenantBlindId)} AND role = 'global_admin';
     `);
 
+    const gaDefaultAlias = i18nService.t('provisioning.role_global_admin');
     await executeSql(`
       INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, alias, role, is_active, created_at)
-      VALUES (${escapeSqlString(blindId)}, ${escapeSqlString(blindId)}, ${escapeSqlString(tenantBlindId)}, 'WhiteCosmos', 'global_admin', TRUE, ${now})
-      ON CONFLICT (white_id) DO UPDATE SET blind_id = EXCLUDED.blind_id, role = 'global_admin', alias = 'WhiteCosmos', is_active = TRUE;
+      VALUES (${escapeSqlString(blindId)}, ${escapeSqlString(blindId)}, ${escapeSqlString(tenantBlindId)}, ${escapeSqlString(gaDefaultAlias)}, 'global_admin', TRUE, ${now})
+      ON CONFLICT (white_id) DO UPDATE SET blind_id = EXCLUDED.blind_id, role = 'global_admin', alias = ${escapeSqlString(gaDefaultAlias)}, is_active = TRUE;
     `);
 
     return true;
@@ -1500,7 +1502,7 @@ export const helpDeskAuthService = {
   async promoteUserToAdmin(userWhiteId: string, tenantBlindId: string, role: 'admin' | 'global_admin' = 'admin'): Promise<boolean> {
     const now = Date.now();
     const blindId = WhiteDeskCrypto.generateBlindId(userWhiteId);
-    const alias = role === 'global_admin' ? 'WhiteCosmos' : (await generateCosmoAlias('admin'));
+    const alias = role === 'global_admin' ? i18nService.t('provisioning.role_global_admin') : (await generateCosmoAlias('admin'));
 
     await executeSql(`
       INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, alias, role, is_active, created_at)

@@ -57,25 +57,25 @@ export async function executeSql(query: string): Promise<any[]> {
 
 /**
  * Role'e göre alias üretir:
- *   founder / master (ilk) → 'TheWhite'   (Kurucu / Lisansör)
- *   global_admin           → 'WhiteCosmos' (Kiracı Global Admin)
- *   operator / admin       → 'Planet-1', 'Planet-2' … (Destek Operatörleri)
+ *   founder / master (ilk) → 'Founder'      (Kurucu)
+ *   global_admin           → 'Global Admin' (Küresel Yönetici)
+ *   operator / admin       → 'Planet-1', 'Planet-2' … (Yöneticiler)
  */
 export async function generateCosmoAlias(role: string = 'admin'): Promise<string> {
   try {
     if (role === 'founder' || role === 'master') {
-      return 'TheWhite';
+      return 'Founder';
     }
     if (role === 'global_admin') {
-      return 'WhiteCosmos';
+      return 'Global Admin';
     }
 
     const opRows = await executeSql(`SELECT COUNT(*) as cnt FROM whitedesk_admins WHERE role != 'founder' AND role != 'global_admin' AND role != 'master';`);
     const opCount = Number(opRows[0]?.cnt || 0);
     return `Planet-${opCount + 1}`;
   } catch {
-    if (role === 'founder') return 'TheWhite';
-    if (role === 'global_admin') return 'WhiteCosmos';
+    if (role === 'founder') return 'Founder';
+    if (role === 'global_admin') return 'Global Admin';
     return `Planet-${Math.floor(Math.random() * 9) + 1}`;
   }
 }

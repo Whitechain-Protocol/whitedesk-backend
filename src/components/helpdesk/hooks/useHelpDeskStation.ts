@@ -8,8 +8,8 @@ import { i18nService } from '../../../services/i18nService';
 import { CustomFieldDef, CatalogItem } from '../types';
 
 export const COSMIC_PREFIXES = [
-  'Planet', 'WhiteCosmos', 'Orbit', 'Nebula', 'Pulsar', 'Nova', 'Comet', 'Titan',
-  'Atlas', 'Kronos', 'Aurora', 'Zenith', 'Vortex', 'Quasar', 'Solaris', 'Vega'
+  'Planet', 'Orbit', 'Nebula', 'Pulsar', 'Nova', 'Comet', 'Titan',
+  'Atlas', 'Kronos', 'Aurora', 'Zenith', 'Vortex', 'Quasar', 'Solaris', 'Vega', 'Orion'
 ];
 
 export interface UseHelpDeskStationProps {
