@@ -67,10 +67,12 @@ uygulama_planlari/
 wdrun.html
 wdrun*
 scripts/wdrun-server.js
+scripts/wdrun-server.mjs
 scripts/wd.js
 scripts/generate_permanent_admin_qrs.js
 scripts/reset-trial.js
 scripts/clean_secure_store.py
+tenants/
 
 
 
