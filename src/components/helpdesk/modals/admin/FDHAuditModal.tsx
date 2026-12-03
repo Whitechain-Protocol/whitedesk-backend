@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   StyleSheet,
   View,
@@ -28,10 +28,19 @@ import {
   RefreshCw,
   X,
   FileText,
+  FileImage,
+  FileSpreadsheet,
+  FileAudio,
+  FileVideo,
+  FileArchive,
+  Presentation,
+  Activity,
+  File as FileIcon,
+  MoreHorizontal,
   Building,
   Lock,
-  Share2,
 } from 'lucide-react-native';
+import { getFileCategory, FileCategory } from '../../utils/fileMimeUtils';
 import {
   fdhQueryService,
   FDHUnifiedTicket,
@@ -41,6 +50,35 @@ import {
   FDHPostgresConfig,
 } from '../../../../services/harvest/fdhQueryService';
 import { i18nService, useTranslation } from '../../../../services/i18nService';
+
+type MimeTint = { color: string; rgb: string; Icon: React.ComponentType<any> };
+const getMimeTint = (category: FileCategory): MimeTint => {
+  switch (category) {
+    case 'pdf':
+      return { color: '#EF4444', rgb: '239, 68, 68', Icon: FileText };
+    case 'image':
+      return { color: '#0284C7', rgb: '2, 132, 199', Icon: FileImage };
+    case 'word':
+      return { color: '#2563EB', rgb: '37, 99, 235', Icon: FileText };
+    case 'excel':
+      return { color: '#10B981', rgb: '16, 185, 129', Icon: FileSpreadsheet };
+    case 'powerpoint':
+      return { color: '#F97316', rgb: '249, 115, 22', Icon: Presentation };
+    case 'audio':
+      return { color: '#8B5CF6', rgb: '139, 92, 246', Icon: FileAudio };
+    case 'video':
+      return { color: '#EC4899', rgb: '236, 72, 153', Icon: FileVideo };
+    case 'archive':
+      return { color: '#D97706', rgb: '100, 116, 139', Icon: FileArchive };
+    case 'diagnostic':
+      return { color: '#0D9488', rgb: '13, 148, 136', Icon: Activity };
+    default:
+      return { color: '#64748B', rgb: '100, 116, 139', Icon: FileIcon };
+  }
+};
+const MIME_CHIP_GAP = 5;
+const mimeChipWidth = (stripWidth: number) =>
+  stripWidth > 0 ? Math.max(56, (stripWidth - 5 - MIME_CHIP_GAP * 3) / 4) : 72;
 
 export interface FDHAuditModalProps {
   visible: boolean;
@@ -56,6 +94,8 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
   defaultStoragePath,
 }) => {
   const { t } = useTranslation();
+  const attScrollRefs = useRef<Record<string, ScrollView | null>>({});
+  const [attMetrics, setAttMetrics] = useState<Record<string, { cw: number; sw: number; sx: number }>>({});
   // Source Selection
   const [sourceType, setSourceType] = useState<'sqlite' | 'postgres'>('sqlite');
 
@@ -315,22 +355,104 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
 
                         <Text style={styles.msgContent}>{msg.content}</Text>
 
-                        {/* Attachments */}
-                        {msg.attachmentName ? (
-                          <TouchableOpacity
-                            style={styles.attachmentBox}
-                            onPress={() => {
-                              const p = `${localPath}/attachments/${inspectedTicket.id}/${msg.attachmentName}`;
-                              fdhQueryService.openOrShareAttachment(p);
-                            }}
-                          >
-                            <Paperclip size={14} color="#2563EB" />
-                            <Text style={styles.attachmentName} numberOfLines={1}>
-                              {msg.attachmentName}
-                            </Text>
-                            <Share2 size={12} color="#64748B" />
-                          </TouchableOpacity>
-                        ) : null}
+                        {/* M3 MIME Tinted Ek Kutuları (Okuma Modu · Tek Satır + ... Kaydırma) */}
+                        {(() => {
+                          const rawAtts: Array<{ name: string; mimeType?: string; type?: string }> = [];
+                          const anyMsg = msg as any;
+                          if (Array.isArray(anyMsg.attachments) && anyMsg.attachments.length > 0) {
+                            anyMsg.attachments.forEach((a: any) => {
+                              if (a?.name) rawAtts.push({ name: a.name, mimeType: a.mimeType, type: a.type });
+                            });
+                          } else if (msg.attachmentName) {
+                            rawAtts.push({ name: msg.attachmentName });
+                          }
+                          if (rawAtts.length === 0) return null;
+                          const msgKey = String(msg.id || index);
+                          const mMetrics = attMetrics[msgKey];
+                          const chipW = mimeChipWidth(mMetrics?.cw || 0);
+                          const hasMoreRight = Boolean(
+                            mMetrics &&
+                            mMetrics.sw > mMetrics.cw + 4 &&
+                            mMetrics.sx + mMetrics.cw < mMetrics.sw - 4
+                          );
+                          return (
+                            <View style={styles.mimeStripRow}>
+                              <ScrollView
+                                ref={(r) => {
+                                  attScrollRefs.current[msgKey] = r;
+                                }}
+                                horizontal={true}
+                                nestedScrollEnabled={true}
+                                showsHorizontalScrollIndicator={false}
+                                style={{ flex: 1 }}
+                                contentContainerStyle={styles.mimeStripContent}
+                                onLayout={(e) => {
+                                  const cw = e.nativeEvent.layout.width;
+                                  setAttMetrics((prev) => ({
+                                    ...prev,
+                                    [msgKey]: { cw, sw: prev[msgKey]?.sw || 0, sx: prev[msgKey]?.sx || 0 },
+                                  }));
+                                }}
+                                onContentSizeChange={(sw) => {
+                                  setAttMetrics((prev) => ({
+                                    ...prev,
+                                    [msgKey]: { cw: prev[msgKey]?.cw || 0, sw, sx: prev[msgKey]?.sx || 0 },
+                                  }));
+                                }}
+                                onScroll={(e) => {
+                                  const sx = e.nativeEvent.contentOffset.x;
+                                  setAttMetrics((prev) => ({
+                                    ...prev,
+                                    [msgKey]: { cw: prev[msgKey]?.cw || 0, sw: prev[msgKey]?.sw || 0, sx },
+                                  }));
+                                }}
+                                scrollEventThrottle={16}
+                              >
+                                {rawAtts.map((att, attIdx) => {
+                                  const cat = getFileCategory(att.name, att.mimeType, undefined, att.type);
+                                  const tint = getMimeTint(cat);
+                                  const TintIcon = tint.Icon;
+                                  return (
+                                    <TouchableOpacity
+                                      key={`fdh_att_${msgKey}_${attIdx}`}
+                                      style={[
+                                        styles.mimeChip,
+                                        {
+                                          width: chipW,
+                                          backgroundColor: `rgba(${tint.rgb}, 0.030)`,
+                                          borderColor: `rgba(${tint.rgb}, 0.095)`,
+                                        },
+                                      ]}
+                                      onPress={() => {
+                                        const p = `${localPath}/attachments/${inspectedTicket.id}/${att.name}`;
+                                        fdhQueryService.openOrShareAttachment(p);
+                                      }}
+                                      activeOpacity={0.72}
+                                    >
+                                      <TintIcon size={14} color={tint.color} strokeWidth={2} />
+                                      <Text style={styles.mimeChipName} numberOfLines={1} ellipsizeMode="tail">
+                                        {att.name}
+                                      </Text>
+                                    </TouchableOpacity>
+                                  );
+                                })}
+                              </ScrollView>
+                              {hasMoreRight && (
+                                <TouchableOpacity
+                                  style={styles.mimeMoreBtn}
+                                  onPress={() => {
+                                    const m = attMetrics[msgKey];
+                                    const nextX = (m?.sx || 0) + (m?.cw || 200) * 0.75;
+                                    attScrollRefs.current[msgKey]?.scrollTo({ x: nextX, animated: true });
+                                  }}
+                                  activeOpacity={0.75}
+                                >
+                                  <MoreHorizontal size={13} color="#64748B" strokeWidth={2.4} />
+                                </TouchableOpacity>
+                              )}
+                            </View>
+                          );
+                        })()}
                       </View>
                     );
                   })
@@ -1141,22 +1263,51 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     lineHeight: 18,
   },
-  attachmentBox: {
+  mimeStripRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 6,
-    padding: 8,
-    marginTop: 8,
     gap: 6,
+    width: '100%',
+    marginTop: 5,
   },
-  attachmentName: {
-    flex: 1,
-    fontSize: 12,
-    color: '#2563EB',
+  mimeStripContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: MIME_CHIP_GAP,
+    paddingTop: 6,
+    paddingRight: 5,
+    paddingBottom: 2,
+    paddingLeft: 0,
+  },
+  mimeChip: {
+    position: 'relative',
+    height: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    gap: 4,
+    flexShrink: 0,
+  },
+  mimeChipName: {
+    fontSize: 10.5,
     fontWeight: '500',
+    color: '#1E293B',
+    flex: 1,
+    minWidth: 0,
+  },
+  mimeMoreBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginTop: 4,
   },
   emptyMessages: {
     alignItems: 'center',
