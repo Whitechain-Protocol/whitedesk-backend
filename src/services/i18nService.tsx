@@ -3,77 +3,8 @@ import { Platform, NativeModules } from 'react-native';
 import { SafeSecureStore } from './storageService';
 import translations from '../locales';
 import { getLocalizedLanguageName } from '../locales/languageNames';
-export { getLocalizedLanguageName };
-
-export interface LanguageOption {
-  code: string;
-  name: string;
-  nativeName: string;
-  rtl?: boolean;
-}
-
-export const SUPPORTED_LANGUAGES: LanguageOption[] = [
-  { code: 'en', name: 'English', nativeName: 'English' },
-  { code: 'tr', name: 'Turkish', nativeName: 'Türkçe' },
-  { code: 'it', name: 'Italian', nativeName: 'Italiano' },
-  { code: 'de', name: 'German', nativeName: 'Deutsch' },
-  { code: 'fr', name: 'French', nativeName: 'Français' },
-  { code: 'es', name: 'Spanish', nativeName: 'Español' },
-  { code: 'pt', name: 'Portuguese', nativeName: 'Português' },
-  { code: 'nl', name: 'Dutch', nativeName: 'Nederlands' },
-  { code: 'sv', name: 'Swedish', nativeName: 'Svenska' },
-  { code: 'no', name: 'Norwegian', nativeName: 'Norsk' },
-  { code: 'fi', name: 'Finnish', nativeName: 'Suomi' },
-  { code: 'pl', name: 'Polish', nativeName: 'Polski' },
-  { code: 'cs', name: 'Czech', nativeName: 'Čeština' },
-  { code: 'hu', name: 'Hungarian', nativeName: 'Magyar' },
-  { code: 'ro', name: 'Romanian', nativeName: 'Română' },
-  { code: 'et', name: 'Estonian', nativeName: 'Eesti' },
-  { code: 'lv', name: 'Latvian', nativeName: 'Latviešu' },
-  { code: 'lt', name: 'Lithuanian', nativeName: 'Lietuvių' },
-  { code: 'uk', name: 'Ukrainian', nativeName: 'Українська' },
-  { code: 'ru', name: 'Russian', nativeName: 'Русский' },
-  { code: 'ar', name: 'Arabic', nativeName: 'العربية', rtl: true },
-  { code: 'fa', name: 'Persian', nativeName: 'فارسی', rtl: true },
-  { code: 'he', name: 'Hebrew', nativeName: 'עברית', rtl: true },
-  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
-  { code: 'ur', name: 'Urdu', nativeName: 'اردو', rtl: true },
-  { code: 'id', name: 'Indonesian', nativeName: 'Bahasa Indonesia' },
-  { code: 'ja', name: 'Japanese', nativeName: '日本語' },
-  { code: 'ko', name: 'Korean', nativeName: '한국어' },
-  { code: 'my', name: 'Burmese', nativeName: 'မြန်မာဘာသာ' },
-  { code: 'th', name: 'Thai', nativeName: 'ภาษาไทย' },
-  { code: 'vi', name: 'Vietnamese', nativeName: 'Tiếng Việt' },
-  { code: 'zh', name: 'Chinese', nativeName: '简体中文' },
-  { code: 'zh-CN', name: 'Chinese (Simplified)', nativeName: '简体中文' },
-  { code: 'zh-TW', name: 'Chinese (Traditional)', nativeName: '繁體中文' },
-  { code: 'zh-HK', name: 'Chinese (Traditional, Hong Kong)', nativeName: '繁體中文（香港）' },
-  { code: 'zh-SG', name: 'Chinese (Simplified, Singapore)', nativeName: '简体中文（新加坡）' },
-  { code: 'da', name: 'Danish', nativeName: 'Dansk' },
-  { code: 'el', name: 'Greek', nativeName: 'Ελληνικά' },
-  { code: 'tl', name: 'Tagalog', nativeName: 'Tagalog' },
-  { code: 'ms', name: 'Malay', nativeName: 'Bahasa Melayu' },
-  { code: 'sk', name: 'Slovak', nativeName: 'Slovenčina' },
-  { code: 'bg', name: 'Bulgarian', nativeName: 'Български' },
-  { code: 'hr', name: 'Croatian', nativeName: 'Hrvatski' },
-  { code: 'sr', name: 'Serbian', nativeName: 'Српски' },
-  { code: 'sl', name: 'Slovenian', nativeName: 'Slovenščina' },
-  { code: 'kk', name: 'Kazakh', nativeName: 'Қазақ тілі' },
-  { code: 'az', name: 'Azerbaijani', nativeName: 'Azərbaycan dili' },
-  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা' },
-  { code: 'ka', name: 'Georgian', nativeName: 'ქართული' },
-  { code: 'uz', name: 'Uzbek', nativeName: 'Oʻzbek tili' },
-  { code: 'ca', name: 'Catalan', nativeName: 'Català' },
-  { code: 'eu', name: 'Basque', nativeName: 'Euskara' },
-  { code: 'is', name: 'Icelandic', nativeName: 'Íslenska' },
-  { code: 'sw', name: 'Swahili', nativeName: 'Kiswahili' },
-  { code: 'am', name: 'Amharic', nativeName: 'አማርኛ' },
-  { code: 'ha', name: 'Hausa', nativeName: 'Hausa' },
-  { code: 'ky', name: 'Kyrgyz', nativeName: 'Кыргызча' },
-  { code: 'mn', name: 'Mongolian', nativeName: 'Монгол хэл' },
-  { code: 'sq', name: 'Albanian', nativeName: 'Shqip' },
-  { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்' },
-];
+import { LanguageOption, SUPPORTED_LANGUAGES, RTL_LANGUAGE_CODES, isRtlLanguage } from '../i18n/languages';
+export { getLocalizedLanguageName, LanguageOption, SUPPORTED_LANGUAGES, RTL_LANGUAGE_CODES, isRtlLanguage };
 
 interface I18nContextType {
   language: string;

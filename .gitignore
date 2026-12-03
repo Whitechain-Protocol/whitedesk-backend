@@ -73,3 +73,5 @@ scripts/reset-trial.js
 scripts/clean_secure_store.py
 
 
+
+scripts/i18n-diff.json

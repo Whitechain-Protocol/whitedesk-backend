@@ -1,0 +1,83 @@
+{
+  "standard": "Microsoft Language Portal / Microsoft Terminology Collection (Enterprise IT & Mobile UI)",
+  "coreTerms": {
+    "common.cancel": {
+      "en": ["Cancel"],
+      "tr": ["İptal"],
+      "de": ["Abbrechen"],
+      "fr": ["Annuler"],
+      "es": ["Cancelar"],
+      "it": ["Annulla"],
+      "pt": ["Cancelar"],
+      "nl": ["Annuleren"],
+      "ru": ["Отмена", "Отменить"],
+      "ar": ["إلغاء", "إلغاء الأمر"],
+      "ja": ["キャンセル"],
+      "ko": ["취소"],
+      "zh": ["取消"],
+      "zh-CN": ["取消"],
+      "zh-TW": ["取消"]
+    },
+    "common.save": {
+      "en": ["Save"],
+      "tr": ["Kaydet"],
+      "de": ["Speichern"],
+      "fr": ["Enregistrer"],
+      "es": ["Guardar"],
+      "it": ["Salva"],
+      "pt": ["Salvar", "Guardar"],
+      "nl": ["Opslaan"],
+      "ru": ["Сохранить"],
+      "ar": ["حفظ"],
+      "ja": ["保存"],
+      "ko": ["저장"],
+      "zh": ["保存"],
+      "zh-CN": ["保存"],
+      "zh-TW": ["儲存", "保存"]
+    },
+    "common.delete": {
+      "en": ["Delete"],
+      "tr": ["Sil"],
+      "de": ["Löschen"],
+      "fr": ["Supprimer"],
+      "es": ["Eliminar"],
+      "it": ["Elimina"],
+      "pt": ["Excluir", "Eliminar"],
+      "nl": ["Verwijderen"],
+      "ru": ["Удалить"],
+      "ar": ["حذف"],
+      "ja": ["削除"],
+      "ko": ["삭제"],
+      "zh": ["删除"],
+      "zh-CN": ["删除"],
+      "zh-TW": ["刪除"]
+    },
+    "common.close": {
+      "en": ["Close"],
+      "tr": ["Kapat"],
+      "de": ["Schließen"],
+      "fr": ["Fermer"],
+      "es": ["Cerrar"],
+      "it": ["Chiudi"],
+      "pt": ["Fechar"],
+      "nl": ["Sluiten"],
+      "ru": ["Закрыть"],
+      "ar": ["إغلاق"],
+      "ja": ["閉じる"],
+      "ko": ["닫기"],
+      "zh": ["关闭"],
+      "zh-CN": ["关闭"],
+      "zh-TW": ["關閉"]
+    }
+  },
+  "forbiddenTurkishLeaksInForeignLocales": [
+    "Lütfen",
+    "İptal",
+    "Kaydet",
+    "Hata oluştu",
+    "Tamam",
+    "Kapat",
+    "Yönetici",
+    "Kullanıcı"
+  ]
+}
