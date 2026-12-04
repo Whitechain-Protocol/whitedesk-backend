@@ -1,47 +1,16 @@
-// @ts-ignore
-import CryptoJS from 'crypto-js';
-import * as Crypto from 'expo-crypto';
-import ReactNativeBlobUtil from 'react-native-blob-util';
-import { SafeSecureStore } from './storageService';
-import type { 
-  HelpDeskCategory, 
-  OrgEntry, 
-  AppCatEntry, 
+import type {
+  HelpDeskCategory,
+  OrgEntry,
+  AppCatEntry,
   TenantEntry,
-  TenantLicenseData
+  TenantLicenseData,
 } from './helpDeskService';
 import {
   AdvancedFeaturesConfig,
   DEFAULT_ADVANCED_FEATURES_CONFIG,
 } from '../components/helpdesk/types';
-
-// Polyfill CryptoJS.lib.WordArray.random for Hermes using expo-crypto SecureRandom
-try {
-  CryptoJS.lib.WordArray.random = function (nBytes: number) {
-    try {
-      const bytes = Crypto.getRandomBytes(nBytes);
-      const words: number[] = [];
-      for (let i = 0; i < nBytes; i += 4) {
-        words.push(
-          ((bytes[i] || 0) << 24) |
-          ((bytes[i + 1] || 0) << 16) |
-          ((bytes[i + 2] || 0) << 8) |
-          ((bytes[i + 3] || 0) << 0)
-        );
-      }
-      return CryptoJS.lib.WordArray.create(words, nBytes);
-    } catch {
-      const words: number[] = [];
-      for (let i = 0; i < nBytes; i += 4) {
-        words.push((Math.random() * 0x100000000) >>> 0);
-      }
-      return CryptoJS.lib.WordArray.create(words, nBytes);
-    }
-  };
-} catch {}
-
-const VAULT_KEY_ALIAS = 'whitedesk_keystore_master_aes_key';
-const CONFIG_VAULT_FILE = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_vault_config.enc`;
+import { configVaultDb } from './vaultEngine/configDb';
+import { ensureLegacyVaultsMigrated } from './vaultEngine/vaultMigration';
 
 export interface TenantMetaVault {
   name?: string;
@@ -76,29 +45,20 @@ const DEFAULT_CONFIG: SystemVaultConfig = {
 };
 
 class KeystoreConfigVault {
-  private masterKey: string | null = null;
   private inMemoryCache: SystemVaultConfig | null = null;
+  private readyPromise: Promise<void> | null = null;
 
-  private async getMasterKey(): Promise<string> {
-    if (this.masterKey) return this.masterKey;
-
-    let key = await SafeSecureStore.getItemAsync(VAULT_KEY_ALIAS);
-    if (!key) {
-      try {
-        const randBytes = await Crypto.getRandomBytesAsync(32);
-        key = Array.from(randBytes).map(b => b.toString(16).padStart(2, '0')).join('');
-      } catch {
-        key = Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-      }
-      await SafeSecureStore.setItemAsync(VAULT_KEY_ALIAS, key);
-    }
-    const resolvedKey: string = key ? key : 'whitedesk_vault_key_fixed_256';
-    this.masterKey = resolvedKey;
-    return resolvedKey;
+  private async ensureReady(): Promise<void> {
+    if (this.readyPromise) return this.readyPromise;
+    this.readyPromise = (async () => {
+      await ensureLegacyVaultsMigrated();
+      await configVaultDb.ensureOpen();
+    })();
+    return this.readyPromise;
   }
 
   /**
-   * 0ms Instant Local Read: Decrypts all tenant and system configurations from local Keystore vault.
+   * Instant Local Read from isolated WAL SQLite config vault (`vaults/config/config.db`).
    */
   async getConfig(): Promise<SystemVaultConfig> {
     if (this.inMemoryCache) {
@@ -106,25 +66,12 @@ class KeystoreConfigVault {
     }
 
     try {
-      const exists = await ReactNativeBlobUtil.fs.exists(CONFIG_VAULT_FILE);
-      if (exists) {
-        const ciphertext = await ReactNativeBlobUtil.fs.readFile(CONFIG_VAULT_FILE, 'utf8');
-        if (ciphertext && ciphertext.trim()) {
-          const key = await this.getMasterKey();
-          const decryptedBytes = CryptoJS.AES.decrypt(ciphertext.trim(), key);
-          const decryptedJson = decryptedBytes.toString(CryptoJS.enc.Utf8);
-          if (decryptedJson) {
-            const parsed = JSON.parse(decryptedJson);
-            if (parsed && typeof parsed === 'object') {
-              const loaded: SystemVaultConfig = { ...DEFAULT_CONFIG, ...parsed };
-              this.inMemoryCache = loaded;
-              return loaded;
-            }
-          }
-        }
-      }
+      await this.ensureReady();
+      const loaded = await configVaultDb.loadFullSnapshot();
+      this.inMemoryCache = { ...DEFAULT_CONFIG, ...loaded };
+      return this.inMemoryCache;
     } catch (err) {
-      console.warn('[KeystoreConfigVault] Error reading encrypted config vault:', err);
+      console.warn('[KeystoreConfigVault] Error reading SQLite config vault:', err);
     }
 
     const fallback: SystemVaultConfig = { ...DEFAULT_CONFIG };
@@ -133,120 +80,218 @@ class KeystoreConfigVault {
   }
 
   /**
-   * Encrypts and persists configuration to sandboxed filesystem.
+   * Persists full configuration snapshot into isolated SQLite tables (`vaults/config/config.db`).
    */
   async saveConfig(config: SystemVaultConfig): Promise<void> {
     this.inMemoryCache = config;
     try {
-      const key = await this.getMasterKey();
-      const rawJson = JSON.stringify(config);
-      const ciphertext = CryptoJS.AES.encrypt(rawJson, key).toString();
-      await ReactNativeBlobUtil.fs.writeFile(CONFIG_VAULT_FILE, ciphertext, 'utf8');
+      await this.ensureReady();
+      await configVaultDb.saveFullSnapshot(config);
     } catch (err) {
-      console.warn('[KeystoreConfigVault] Error saving encrypted config vault:', err);
+      console.warn('[KeystoreConfigVault] Error saving SQLite config vault:', err);
     }
   }
 
   // --- TENANT META ---
   async getTenantMeta(tenantId: string = 'default'): Promise<TenantMetaVault> {
-    const config = await this.getConfig();
-    return config.tenantsMeta[tenantId] || {
-      enterpriseBlindId: tenantId,
-      logoAlign: 'left',
-      advancedConfig: DEFAULT_ADVANCED_FEATURES_CONFIG,
-    };
+    if (this.inMemoryCache?.tenantsMeta[tenantId]) {
+      return this.inMemoryCache.tenantsMeta[tenantId];
+    }
+    try {
+      await this.ensureReady();
+      const meta = await configVaultDb.getTenantMeta(tenantId);
+      if (this.inMemoryCache) {
+        this.inMemoryCache.tenantsMeta[tenantId] = meta;
+      }
+      return meta;
+    } catch {
+      return {
+        enterpriseBlindId: tenantId,
+        logoAlign: 'left',
+        advancedConfig: DEFAULT_ADVANCED_FEATURES_CONFIG,
+      };
+    }
   }
 
   async setTenantMeta(tenantId: string = 'default', meta: Partial<TenantMetaVault>): Promise<void> {
-    const config = await this.getConfig();
-    const existing = config.tenantsMeta[tenantId] || {};
-    config.tenantsMeta[tenantId] = {
-      ...existing,
-      ...meta,
-      updatedAt: Date.now(),
-    };
-    await this.saveConfig(config);
+    await this.ensureReady();
+    const merged = await configVaultDb.setTenantMeta(tenantId, meta);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.tenantsMeta[tenantId] = merged;
+    }
   }
 
   // --- CATEGORIES ---
   async getCategories(tenantId: string = 'all'): Promise<HelpDeskCategory[]> {
-    const config = await this.getConfig();
-    return config.categories[tenantId] || config.categories['all'] || [];
+    if (this.inMemoryCache?.categories[tenantId]) {
+      return this.inMemoryCache.categories[tenantId];
+    }
+    await this.ensureReady();
+    const list = await configVaultDb.getCategories(tenantId);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.categories[tenantId] = list;
+    }
+    return list;
   }
 
   async setCategories(tenantId: string = 'all', categories: HelpDeskCategory[]): Promise<void> {
-    const config = await this.getConfig();
-    config.categories[tenantId] = categories;
-    await this.saveConfig(config);
+    await this.ensureReady();
+    await configVaultDb.setCategories(tenantId, categories);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.categories[tenantId] = categories;
+    }
   }
 
   // --- ORGS ---
   async getOrgs(tenantId: string = 'all'): Promise<OrgEntry[]> {
-    const config = await this.getConfig();
-    return config.orgs[tenantId] || config.orgs['all'] || [];
+    if (this.inMemoryCache?.orgs[tenantId]) {
+      return this.inMemoryCache.orgs[tenantId];
+    }
+    await this.ensureReady();
+    const list = await configVaultDb.getOrgs(tenantId);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.orgs[tenantId] = list;
+    }
+    return list;
   }
 
   async setOrgs(tenantId: string = 'all', orgs: OrgEntry[]): Promise<void> {
-    const config = await this.getConfig();
-    config.orgs[tenantId] = orgs;
-    await this.saveConfig(config);
+    await this.ensureReady();
+    await configVaultDb.setOrgs(tenantId, orgs);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.orgs[tenantId] = orgs;
+    }
   }
 
   // --- APPS ---
   async getApps(tenantId: string = 'all'): Promise<AppCatEntry[]> {
-    const config = await this.getConfig();
-    return config.apps[tenantId] || config.apps['all'] || [];
+    if (this.inMemoryCache?.apps[tenantId]) {
+      return this.inMemoryCache.apps[tenantId];
+    }
+    await this.ensureReady();
+    const list = await configVaultDb.getApps(tenantId);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.apps[tenantId] = list;
+    }
+    return list;
   }
 
   async setApps(tenantId: string = 'all', apps: AppCatEntry[]): Promise<void> {
-    const config = await this.getConfig();
-    config.apps[tenantId] = apps;
-    await this.saveConfig(config);
+    await this.ensureReady();
+    await configVaultDb.setApps(tenantId, apps);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.apps[tenantId] = apps;
+    }
   }
 
   // --- ALL TENANTS ---
   async getAllTenants(): Promise<TenantEntry[]> {
-    const config = await this.getConfig();
-    return config.allTenants || [];
+    if (this.inMemoryCache?.allTenants && this.inMemoryCache.allTenants.length > 0) {
+      return this.inMemoryCache.allTenants;
+    }
+    await this.ensureReady();
+    const list = await configVaultDb.getAllTenants();
+    if (this.inMemoryCache) {
+      this.inMemoryCache.allTenants = list;
+    }
+    return list;
   }
 
   async setAllTenants(tenants: TenantEntry[]): Promise<void> {
-    const config = await this.getConfig();
-    config.allTenants = tenants;
-    await this.saveConfig(config);
+    await this.ensureReady();
+    await configVaultDb.setAllTenants(tenants);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.allTenants = tenants;
+    }
   }
 
-  // --- TENANT LICENSE (0ms Instant Read + Grace Period & Warning Intervals) ---
+  // --- TENANT LICENSE (0ms Instant Read + Row-level SQLite Persistence) ---
   async getTenantLicense(tenantId: string = 'default'): Promise<TenantLicenseData | null> {
-    const config = await this.getConfig();
-    const meta = config.tenantsMeta[tenantId] || config.tenantsMeta['default'];
-    return meta?.license || null;
+    const cached = this.inMemoryCache?.tenantsMeta[tenantId]?.license;
+    if (cached) return cached;
+    await this.ensureReady();
+    const loaded = await configVaultDb.getTenantLicense(tenantId);
+    if (loaded && this.inMemoryCache) {
+      const existing = this.inMemoryCache.tenantsMeta[tenantId] || { enterpriseBlindId: tenantId };
+      this.inMemoryCache.tenantsMeta[tenantId] = {
+        ...existing,
+        license: loaded,
+      };
+    }
+    return loaded;
   }
 
   async setTenantLicense(tenantId: string = 'default', license: TenantLicenseData): Promise<void> {
-    const config = await this.getConfig();
-    const existing = config.tenantsMeta[tenantId] || { enterpriseBlindId: tenantId };
-    config.tenantsMeta[tenantId] = {
-      ...existing,
-      license: {
-        ...license,
+    await this.ensureReady();
+    await configVaultDb.setTenantLicense(tenantId, license);
+    if (this.inMemoryCache) {
+      const existing = this.inMemoryCache.tenantsMeta[tenantId] || { enterpriseBlindId: tenantId };
+      this.inMemoryCache.tenantsMeta[tenantId] = {
+        ...existing,
+        license: { ...license, updatedAt: Date.now() },
         updatedAt: Date.now(),
-      },
-      updatedAt: Date.now(),
+      };
+    }
+  }
+
+  /**
+   * 0ms synchronous lookup of tenant attachment limits from warm RAM / config.db cache.
+   * Defaults safely to Trial tier (25 MB / 2 attachments) when uncached or expired.
+   */
+  getTenantAttachmentLimitsSync(tenantId: string = 'default'): {
+    fileTransferLimitMb: number;
+    noAttachmentLimit: number;
+    maxBytes: number;
+    planId: string;
+  } {
+    const cleanId = (tenantId || 'default').trim();
+    const lic = this.inMemoryCache?.tenantsMeta[cleanId]?.license;
+    if (!lic || lic.status === 'expired' || lic.isGraceExpired) {
+      return {
+        fileTransferLimitMb: 25,
+        noAttachmentLimit: 2,
+        maxBytes: 25 * 1024 * 1024,
+        planId: lic?.planId || 'trial',
+      };
+    }
+    const plan = (lic.planId || 'trial').toLowerCase();
+    const defaultMb = plan === 'live' ? 120 : plan === 'core' ? 60 : 25;
+    const defaultCount = plan === 'live' ? 10 : plan === 'core' ? 5 : 2;
+    const limitMb =
+      typeof lic.fileTransferLimitMb === 'number' && lic.fileTransferLimitMb > 0
+        ? lic.fileTransferLimitMb
+        : defaultMb;
+    const maxCount =
+      typeof lic.noAttachmentLimit === 'number' && lic.noAttachmentLimit > 0
+        ? lic.noAttachmentLimit
+        : defaultCount;
+    return {
+      fileTransferLimitMb: limitMb,
+      noAttachmentLimit: maxCount,
+      maxBytes: limitMb * 1024 * 1024,
+      planId: plan,
     };
-    await this.saveConfig(config);
   }
 
   // --- LICENSE PLANS ---
   async getLicensePlans(): Promise<any[]> {
-    const config = await this.getConfig();
-    return config.licensePlans || [];
+    if (this.inMemoryCache?.licensePlans && this.inMemoryCache.licensePlans.length > 0) {
+      return this.inMemoryCache.licensePlans;
+    }
+    await this.ensureReady();
+    const plans = await configVaultDb.getLicensePlans();
+    if (this.inMemoryCache) {
+      this.inMemoryCache.licensePlans = plans;
+    }
+    return plans;
   }
 
   async setLicensePlans(plans: any[]): Promise<void> {
-    const config = await this.getConfig();
-    config.licensePlans = plans;
-    await this.saveConfig(config);
+    await this.ensureReady();
+    await configVaultDb.setLicensePlans(plans);
+    if (this.inMemoryCache) {
+      this.inMemoryCache.licensePlans = plans;
+    }
   }
 }
 

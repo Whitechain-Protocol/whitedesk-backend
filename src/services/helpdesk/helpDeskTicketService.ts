@@ -416,15 +416,26 @@ export const helpDeskTicketService = {
 
         const effectiveR2Recipient = isDiscussion ? (finalEnterpriseBlindId || 'default') : targetRecipientBlindId;
         let attachmentR2Key: string | null = null;
+        let attachmentTotalBytes = 0;
+        const attachmentCount = Array.isArray(attachmentsList) && attachmentsList.length > 0
+          ? attachmentsList.length
+          : (attachment?.data ? 1 : 0);
         if (attachment?.data) {
           console.log(`[HelpDeskTicketService] Encrypting & offloading attachment to Cloudflare R2 (AES-256-GCM)...`);
           const r2Upload = await apiClient.uploadRelayAttachmentBase64(
             attachment.data,
             'application/octet-stream',
-            { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient }
+            { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient },
+            {
+              ticketId,
+              msgId: firstMsg.id,
+              tenantBlindId: finalEnterpriseBlindId || 'default',
+              attachmentCount,
+            }
           );
           if (r2Upload.success && r2Upload.r2_key) {
             attachmentR2Key = r2Upload.r2_key;
+            attachmentTotalBytes = Number(r2Upload.total_size || 0);
             console.log(`[HelpDeskTicketService] Encrypted attachment uploaded to R2 successfully:`, attachmentR2Key);
           } else {
             console.warn('[HelpDeskTicketService] R2 attachment upload warning:', r2Upload.error);
@@ -501,6 +512,10 @@ export const helpDeskTicketService = {
               key_envelopes: keyEnvelopes,
               pending_admins: pendingAdminsList,
               attachment_r2_key: attachmentR2Key,
+              tenant_blind_id: finalEnterpriseBlindId || 'default',
+              attachment_count: attachmentCount,
+              attachment_total_bytes: attachmentTotalBytes,
+              client_platform: 'mobile',
               expires_at: calculatedExpiresAt,
             });
           } catch (fanErr) {
@@ -514,6 +529,10 @@ export const helpDeskTicketService = {
             sender_blind_id: blindId,
             encrypted_payload: relayPayload,
             attachment_r2_key: attachmentR2Key,
+            tenant_blind_id: finalEnterpriseBlindId || 'default',
+            attachment_count: attachmentCount,
+            attachment_total_bytes: attachmentTotalBytes,
+            client_platform: 'mobile',
           });
           console.log(`[HelpDeskTicketService] Ticket relay response:`, relayRes);
 
@@ -750,15 +769,26 @@ export const helpDeskTicketService = {
 
         const effectiveR2Recipient = target?.is_discussion ? (target.enterprise_blind_id || 'default') : targetBlindId;
         let attachmentR2Key: string | null = null;
+        let replyAttachmentTotalBytes = 0;
+        const replyAttachmentCount = Array.isArray(attachmentsList) && attachmentsList.length > 0
+          ? attachmentsList.length
+          : (attachment?.data ? 1 : 0);
         if (attachment?.data) {
           console.log(`[HelpDeskTicketService] Encrypting & offloading reply attachment to Cloudflare R2 (AES-256-GCM)...`);
           const r2Upload = await apiClient.uploadRelayAttachmentBase64(
             attachment.data,
             'application/octet-stream',
-            { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient }
+            { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient },
+            {
+              ticketId,
+              msgId: newEntry.id,
+              tenantBlindId: target?.enterprise_blind_id || 'default',
+              attachmentCount: replyAttachmentCount,
+            }
           );
           if (r2Upload.success && r2Upload.r2_key) {
             attachmentR2Key = r2Upload.r2_key;
+            replyAttachmentTotalBytes = Number(r2Upload.total_size || 0);
             console.log(`[HelpDeskTicketService] Encrypted reply attachment uploaded to R2:`, attachmentR2Key);
           } else {
             console.warn('[HelpDeskTicketService] R2 reply attachment upload warning:', r2Upload.error);
@@ -837,6 +867,10 @@ export const helpDeskTicketService = {
               encrypted_payload: enrichedDiscussionPayload,
               pending_admins: pendingAdminsList,
               attachment_r2_key: attachmentR2Key,
+              tenant_blind_id: target.enterprise_blind_id || 'default',
+              attachment_count: replyAttachmentCount,
+              attachment_total_bytes: replyAttachmentTotalBytes,
+              client_platform: 'mobile',
               expires_at: calculatedExpiresAt,
             });
           } catch (fanErr) {
@@ -849,6 +883,10 @@ export const helpDeskTicketService = {
             sender_blind_id: blindId,
             encrypted_payload: relayPayload,
             attachment_r2_key: attachmentR2Key,
+            tenant_blind_id: target?.enterprise_blind_id || 'default',
+            attachment_count: replyAttachmentCount,
+            attachment_total_bytes: replyAttachmentTotalBytes,
+            client_platform: 'mobile',
           });
         }
 

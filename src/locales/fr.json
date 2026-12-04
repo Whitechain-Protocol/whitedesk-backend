@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Le transfert de ticket est indisponible lorsque la saisie du nom complet est désactivée.",
     "err_transfer_disabled_title": "Transfert indisponible",
     "grantAuthority": "Autoriser",
-    "integrity_receipt_dialog_title": "Reçu d'intégrité cryptographique (.json)",
+    "integrity_receipt_dialog_title": "Reçu d'intégrité cryptographique",
     "invalid_code_title": "Code invalide",
     "license_file_customer_note1": "En vérifiant cette clé dans la section Mise à niveau de licence,",
     "license_file_customer_note2": "vous pouvez activer immédiatement votre quota de 25 utilisateurs clients.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Masquage automatique des données sensibles sur l'appareil",
       "card6_body": "Les numéros de carte bancaire, numéros d'identité nationale, coordonnées bancaires (IBAN) ou mots de passe saisis dans la zone de message sont détectés par des filtres de sécurité locaux avant de quitter votre appareil. Les données sensibles ne sont jamais envoyées au serveur en texte clair ; elles sont automatiquement masquées par des astérisques sur votre appareil pour protéger votre vie privée.",
       "card7_title": "7. Appels vocaux dans le ticket et Appuyer-pour-parler",
-      "card7_body": "Vous pouvez utiliser deux canaux de communication vocale en temps réel pendant les sessions d'assistance :\n\n• Appel vocal en direct chiffré : Appuyez sur l'icône téléphone en haut à droite de l'écran du ticket pour lancer un appel vocal direct avec le spécialiste. Une fois accepté, une ligne audio directe chiffrée de pair-à-pair est établie entre les appareils.\n• Appuyer-pour-parler (PTT) : Maintenez enfoncée l'icône microphone dans la barre supérieure pour enregistrer et envoyer jusqu'à 15 secondes d'audio. Dès que vous relâchez votre doigt, l'audio est chiffré et transmis au spécialiste. Faites glisser votre doigt sur le côté pour annuler avant de relâcher.\n• Destruction audio sans trace : Les séquences audio appuyer-pour-parler transmises ne sont jamais stockées sur aucun serveur. Dès la fin de la lecture, l'enregistrement audio est définitivement détruit de la mémoire vive et du disque de l'appareil.",
+      "card7_body": "Vous pouvez utiliser deux canaux de communication vocale en temps réel pendant les sessions d'assistance\n\n• Appel vocal en direct chiffré Appuyez sur l'icône téléphone en haut à droite de l'écran du ticket pour lancer un appel vocal direct avec le spécialiste. Une fois accepté, une ligne audio directe chiffrée de pair-à-pair est établie entre les appareils.\n• Appuyer-pour-parler Maintenez enfoncée l'icône microphone dans la barre supérieure pour enregistrer et envoyer jusqu'à 15 secondes d'audio. Dès que vous relâchez votre doigt, l'audio est chiffré et transmis au spécialiste. Faites glisser votre doigt sur le côté pour annuler avant de relâcher.\n• Destruction audio sans trace Les séquences audio appuyer-pour-parler transmises ne sont jamais stockées sur aucun serveur. Dès la fin de la lecture, l'enregistrement audio est définitivement détruit de la mémoire vive et du disque de l'appareil.",
       "card8_title": "8. Assistance Bureau à distance",
       "card8_body": "Aucun logiciel d'accès à distance tiers n'est nécessaire pour le dépannage technique. Après approbation mutuelle, le spécialiste peut établir une session de bureau à distance en direct sur votre appareil et effectuer directement les réparations techniques. Les champs de mot de passe et d'informations personnelles sont automatiquement masqués en noir sur l'écran du spécialiste.",
       "card9_title": "9. Joindre les diagnostics système et d'erreurs",
@@ -432,7 +432,7 @@
       "card12_body": "Une fois votre demande résolue, vous pouvez évaluer l'assistance reçue de 1 à 5 étoiles et partager votre avis. Vous pouvez également utiliser l'icône de code QR sur l'écran d'accueil pour scanner en quelques secondes les codes QR d'appareil, d'inventaire ou de ticket avec votre appareil photo."
     },
     "diagnostics": {
-      "file_picker_desc": "Paquet de diagnostics système WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Paquet de diagnostics système WhiteDesk",
       "export_dialog_title": "Exporter les diagnostics système",
       "badge_navigation": "ÉCRAN",
       "badge_action": "ACTION",
@@ -512,14 +512,14 @@
       "card2_title": "2. Chiffrement de bout en bout (E2EE)",
       "card2_body": "Tous les tickets d'assistance, messages et pièces jointes (appareil photo, photos, PDF) sont chiffrés sur l'appareil client selon les normes AES-256-GCM et Curve25519 avant toute transmission. Les serveurs et bases de données ne relaient que des blocs de texte chiffré illisibles ; même les administrateurs des serveurs ne peuvent jamais consulter le contenu des messages.",
       "card3_title": "3. Sécurité vocale et radio en temps réel",
-      "card3_body": "Les appels vocaux s'effectuent avec un chiffrement de bout en bout directement sur un tunnel WebRTC P2P. Les séquences audio Appuyer-pour-parler (PTT) sont scellées exclusivement avec la clé du ticket et définitivement détruites de la mémoire vive et du stockage immédiatement après leur lecture sur l'appareil destinataire.",
+      "card3_body": "Les appels vocaux s'effectuent avec un chiffrement de bout en bout directement sur un tunnel WebRTC P2P. Les séquences audio Appuyer-pour-parler sont scellées exclusivement avec la clé du ticket et définitivement détruites de la mémoire vive et du stockage immédiatement après leur lecture sur l'appareil destinataire.",
       "card4_title": "4. Destruction des clés cryptographiques (Autodestruction)",
       "card4_body": "Les clés de session symétriques des tickets résolus et clôturés sont définitivement effacées (CryptoKey.destroy) du magasin de clés matériel sécurisé des appareils dès l'expiration de la période de conservation configurée (24 heures, 72 heures ou 7 jours). Les données expirées deviennent un bruit indéchiffrable.",
       "card5_title": "5. Preuve d'immuabilité (Reçus cryptographiques)",
       "card5_body": "Pour les tickets clôturés, une empreinte racine de Merkle est calculée à partir de la séquence chronologique de tous les hachages de messages. Scellé par les signatures numériques des parties, le reçu d'immuabilité .json constitue une preuve infalsifiable qui ne peut être modifiée unilatéralement ni par le fournisseur de service ni par l'utilisateur.",
       "card6_title": "6. Aucune publicité ni traqueur tiers",
       "card6_body": "WhiteDesk ne contient aucune bibliothèque publicitaire, aucun SDK d'analyse comportementale ni aucune intégration de courtier de données. L'application est 100 % conforme aux exigences de confidentialité du Google Play Store et de l'Apple App Store.",
-      "card7_title": "7. Suppression des données et droits des utilisateurs (RGPD / KVKK)",
+      "card7_title": "7. Suppression des données et droits des utilisateurs",
       "card7_body": "Les utilisateurs peuvent supprimer à tout moment toutes les clés cryptographiques locales de leur appareil en effaçant les données de l'application. Comme aucune donnée d'identité personnelle n'est détenue dans le système, la suppression est accomplie de manière cryptographique et instantanée."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Problème technique",
     "cat_fatura": "Licence et facturation",
     "cat_oneri": "Demande de fonctionnalité",
-    "cat_kurumsal": "Administration d'entreprise"
+    "cat_kurumsal": "Administration d'entreprise",
+    "attachmentLimitTitle": "Limite de pièces jointes dépassée",
+    "attachmentLimitDesc": "Les fichiers sélectionnés dépassent la limite autorisée pour les pièces jointes. Limite autorisée : {limitMb} Mo / {maxCount} pièces jointes. Réduisez le nombre de fichiers ou la taille totale pour continuer."
   },
   "license": {
     "grace_acknowledge_btn": "Compris",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Preuve d'intégrité (Reçu cryptographique)",
         "description": "Génère une empreinte mathématique de clôture mutuellement vérifiable sur les appareils des deux parties pour chaque ticket clôturé.",
-        "auto_download_label": "Télécharger automatiquement le reçu d'intégrité (.json) à la clôture du ticket"
+        "auto_download_label": "Télécharger automatiquement le reçu d'intégrité à la clôture du ticket"
       },
       "user_preferences": {
         "title": "Préférences avancées",

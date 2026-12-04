@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Sagsoverdragelse er ikke tilgængelig, når indtastning af fulde navn er deaktiveret.",
     "err_transfer_disabled_title": "Overdragelse ikke tilgængelig",
     "grantAuthority": "Godkend",
-    "integrity_receipt_dialog_title": "Kryptografisk integritetskvittering (.json)",
+    "integrity_receipt_dialog_title": "Kryptografisk integritetskvittering",
     "invalid_code_title": "Ugyldig kode",
     "license_file_customer_note1": "Ved at bekræfte denne nøgle under Licensopgradering",
     "license_file_customer_note2": "kan du straks aktivere din kundekvote på 25 brugere.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatisk maskering af følsomme data på enheden",
       "card6_body": "Betalingskortnumre, personnumre, bankkontooplysninger (IBAN) eller adgangskoder, der skrives i beskedfeltet, registreres af lokale sikkerhedsfiltre, før de forlader din enhed. Følsomme data sendes aldrig i klartekst til serveren; de maskeres automatisk med stjerner på din enhed for at beskytte dit privatliv.",
       "card7_title": "7. Stemmeopkald i sagen og tryk-og-tal",
-      "card7_body": "Du kan bruge to stemmekommunikationskanaler i realtid under supportsessioner:\n\n• Krypteret live-stemmeopkald: Tryk på telefonikonet øverst til højre på sagsskærmen for at starte et direkte stemmeopkald med specialisten. Når det accepteres, oprettes en direkte peer-to-peer-krypteret lydforbindelse mellem enhederne.\n• Tryk-og-tal (PTT): Tryk og hold mikrofonikonet på toplinjen nede for at optage og sende op til 15 sekunders lyd. Så snart du slipper fingeren, krypteres lyden og sendes til specialisten. Stryg fingeren væk for at annullere, før du slipper.\n• Sporfri lyddestruktion: Sendte tryk-og-tal-lydbeskeder gemmes aldrig på nogen server. Når afspilningen er færdig, makuleres lydoptagelsen permanent fra både enhedens hukommelse og disk.",
+      "card7_body": "Du kan bruge to stemmekommunikationskanaler i realtid under supportsessioner:\n\n• Krypteret live-stemmeopkald: Tryk på telefonikonet øverst til højre på sagsskærmen for at starte et direkte stemmeopkald med specialisten. Når det accepteres, oprettes en direkte peer-to-peer-krypteret lydforbindelse mellem enhederne.\n• Tryk-og-tal: Tryk og hold mikrofonikonet på toplinjen nede for at optage og sende op til 15 sekunders lyd. Så snart du slipper fingeren, krypteres lyden og sendes til specialisten. Stryg fingeren væk for at annullere, før du slipper.\n• Sporfri lyddestruktion: Sendte tryk-og-tal-lydbeskeder gemmes aldrig på nogen server. Når afspilningen er færdig, makuleres lydoptagelsen permanent fra både enhedens hukommelse og disk.",
       "card8_title": "8. Fjernskrivebordssupport",
       "card8_body": "Der kræves ingen tredjepartssoftware til fjernadgang ved teknisk fejlfinding. Efter gensidig godkendelse kan specialisten oprette en live-fjernskrivebordssession til din enhed og udføre tekniske reparationer direkte. Felter til adgangskoder og personlige oplysninger sløres automatisk på specialistens skærm.",
       "card9_title": "9. Vedhæftning af system- og fejldiagnostik",
@@ -432,7 +432,7 @@
       "card12_body": "Når din henvendelse er løst, kan du vurdere den support, du har modtaget, fra 1 til 5 stjerner og dele din feedback. Du kan også bruge QR-kodeikonet på startskærmen til at scanne QR-koder for enheder, inventar eller sager på få sekunder med dit kamera."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk-systemdiagnostikpakke (.txt / .json)",
+      "file_picker_desc": "WhiteDesk-systemdiagnostikpakke",
       "export_dialog_title": "Eksporter systemdiagnostik",
       "badge_navigation": "SKÆRM",
       "badge_action": "HANDLING",
@@ -512,14 +512,14 @@
       "card2_title": "2. End-to-end-kryptering (E2EE)",
       "card2_body": "Alle supportsager, beskeder og vedhæftede filer (kamera, fotos, PDF-filer) krypteres på klientenheden ved hjælp af AES-256-GCM- og Curve25519-standarder før afsendelse. Servere og databaser videresender kun ulæselige chiffertekstblokke; selv serveradministratorer kan aldrig se beskedindholdet.",
       "card3_title": "3. Realtidslyd- og radiosikkerhed",
-      "card3_body": "Stemmeopkald foregår end-to-end-krypteret direkte over en WebRTC P2P-tunnel. Tryk-og-tal (PTT)-lydbeskeder forsegles udelukkende med sagsnøglen og destrueres permanent fra RAM og lager umiddelbart efter afspilning på modtagerenheden.",
+      "card3_body": "Stemmeopkald foregår end-to-end-krypteret direkte over en WebRTC P2P-tunnel. Tryk-og-tal-lydbeskeder forsegles udelukkende med sagsnøglen og destrueres permanent fra RAM og lager umiddelbart efter afspilning på modtagerenheden.",
       "card4_title": "4. Kryptografisk nøgledestruktion (Selvdestruktion)",
       "card4_body": "Symmetriske sessionsnøgler for løste og lukkede sager slettes permanent (CryptoKey.destroy) fra enhedernes sikre hardwarenøglelager, når den konfigurerede opbevaringsperiode (24 timer, 72 timer eller 7 dage) udløber. Udløbne data omdannes til ulæselig støj.",
       "card5_title": "5. Bevis for uforanderlighed (Kryptografiske kvitteringer)",
       "card5_body": "For lukkede sager beregnes et Merkle-rodaftryk ud fra den kronologiske rækkefølge af alle besked-hashes. Forseglet med parternes digitale signaturer fungerer .json-uforanderlighedskvitteringen som manipulationssikker dokumentation, der ikke ensidigt kan ændres af hverken tjenesteudbyderen eller brugeren.",
       "card6_title": "6. Ingen reklamer eller tredjepartssporing",
       "card6_body": "WhiteDesk indeholder ingen reklamebiblioteker, SDK'er til analyse af brugeradfærd eller datamæglerintegrationer. Det overholder 100 % privatlivskravene i Google Play Store og Apple App Store.",
-      "card7_title": "7. Datasletning og brugerrettigheder (GDPR / KVKK)",
+      "card7_title": "7. Datasletning og brugerrettigheder",
       "card7_body": "Brugere kan til enhver tid slette alle lokale kryptografiske nøgler fra deres enhed ved at rydde applikationsdataene. Da der ikke opbevares personlige identitetsdata i systemet, gennemføres sletningen kryptografisk og øjeblikkeligt."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Teknisk problem",
     "cat_fatura": "Licens og fakturering",
     "cat_oneri": "Funktionsønske",
-    "cat_kurumsal": "Virksomhedsadministration"
+    "cat_kurumsal": "Virksomhedsadministration",
+    "attachmentLimitTitle": "Grænse for vedhæftede filer overskredet",
+    "attachmentLimitDesc": "De valgte filer overskrider den tilladte grænse for vedhæftede filer. Tilladt grænse: {limitMb} MB / {maxCount} vedhæftede filer. Reducer antallet af filer eller den samlede størrelse for at fortsætte."
   },
   "license": {
     "grace_acknowledge_btn": "Forstået",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Integritetsbevis (Kryptografisk kvittering)",
         "description": "Genererer et gensidigt verificerbart matematisk lukningsaftryk på begge parters enheder for hver lukket sag.",
-        "auto_download_label": "Hent automatisk integritetskvittering (.json), når sagen lukkes"
+        "auto_download_label": "Hent automatisk integritetskvittering, når sagen lukkes"
       },
       "user_preferences": {
         "title": "Avancerede præferencer",

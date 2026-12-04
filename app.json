@@ -31,7 +31,8 @@
         {
           "cameraPermission": "Grant camera access to scan WhiteDesk admin QR codes securely."
         }
-      ]
+      ],
+      "expo-sqlite"
     ]
   }
 }

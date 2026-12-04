@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Penyerahan tiket tidak tersedia saat entri nama lengkap dinonaktifkan.",
     "err_transfer_disabled_title": "Penyerahan Tidak Tersedia",
     "grantAuthority": "Otorisasi",
-    "integrity_receipt_dialog_title": "Tanda Terima Integritas Kriptografis (.json)",
+    "integrity_receipt_dialog_title": "Tanda Terima Integritas Kriptografis",
     "invalid_code_title": "Kode Tidak Valid",
     "license_file_customer_note1": "Dengan memverifikasi kunci ini di bagian Peningkatan Lisensi,",
     "license_file_customer_note2": "Anda dapat langsung mengaktifkan kuota pelanggan 25 pengguna Anda.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Penyamaran Otomatis Data Sensitif di Perangkat",
       "card6_body": "Nomor kartu kredit, nomor identitas nasional, detail rekening bank (IBAN), atau kata sandi yang diketik ke dalam kotak pesan dideteksi oleh filter keamanan lokal sebelum meninggalkan perangkat Anda. Data sensitif tidak pernah dikirim ke server dalam bentuk teks biasa; data tersebut secara otomatis disamarkan dengan tanda bintang di perangkat Anda untuk melindungi privasi Anda.",
       "card7_title": "7. Panggilan Suara Dalam Tiket & Tekan-untuk-Bicara",
-      "card7_body": "Anda dapat menggunakan dua saluran komunikasi suara waktu nyata selama sesi dukungan:\n\n• Panggilan Suara Langsung Terenkripsi: Ketuk ikon telepon di kanan atas layar tiket untuk memulai panggilan suara langsung dengan spesialis. Setelah diterima, saluran audio terenkripsi rekan-ke-rekan langsung terbentuk antarperangkat.\n• Tekan-untuk-Bicara (PTT): Tekan dan tahan ikon mikrofon di bilah atas untuk merekam dan mengirim audio hingga 15 detik. Begitu Anda melepaskan jari, audio dienkripsi dan dikirimkan ke spesialis. Geser jari Anda menjauh untuk membatalkan sebelum melepaskannya.\n• Penghancuran Audio Tanpa Jejak: Semburan audio tekan-untuk-bicara yang dikirimkan tidak pernah disimpan di server mana pun. Setelah pemutaran selesai, rekaman audio dihancurkan secara permanen dari memori dan diska perangkat.",
+      "card7_body": "Anda dapat menggunakan dua saluran komunikasi suara waktu nyata selama sesi dukungan:\n\n• Panggilan Suara Langsung Terenkripsi: Ketuk ikon telepon di kanan atas layar tiket untuk memulai panggilan suara langsung dengan spesialis. Setelah diterima, saluran audio terenkripsi rekan-ke-rekan langsung terbentuk antarperangkat.\n• Tekan-untuk-Bicara: Tekan dan tahan ikon mikrofon di bilah atas untuk merekam dan mengirim audio hingga 15 detik. Begitu Anda melepaskan jari, audio dienkripsi dan dikirimkan ke spesialis. Geser jari Anda menjauh untuk membatalkan sebelum melepaskannya.\n• Penghancuran Audio Tanpa Jejak: Semburan audio tekan-untuk-bicara yang dikirimkan tidak pernah disimpan di server mana pun. Setelah pemutaran selesai, rekaman audio dihancurkan secara permanen dari memori dan diska perangkat.",
       "card8_title": "8. Dukungan Desktop Jarak Jauh",
       "card8_body": "Tidak diperlukan perangkat lunak akses jarak jauh pihak ketiga untuk pemecahan masalah teknis. Atas persetujuan bersama, spesialis dapat membuat sesi desktop jarak jauh langsung ke perangkat Anda dan melakukan perbaikan teknis secara langsung. Kolom kata sandi dan informasi pribadi secara otomatis dihitamkan di layar spesialis.",
       "card9_title": "9. Melampirkan Diagnostik Sistem & Kesalahan",
@@ -432,7 +432,7 @@
       "card12_body": "Setelah permintaan Anda diselesaikan, Anda dapat menilai dukungan yang Anda terima dari 1 hingga 5 bintang dan membagikan masukan Anda. Anda juga dapat menggunakan ikon kode QR di layar utama untuk memindai kode QR perangkat, inventaris, atau tiket dalam hitungan detik dengan kamera Anda."
     },
     "diagnostics": {
-      "file_picker_desc": "Paket Diagnostik Sistem WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Paket Diagnostik Sistem WhiteDesk",
       "export_dialog_title": "Ekspor Diagnostik Sistem",
       "badge_navigation": "LAYAR",
       "badge_action": "TINDAKAN",
@@ -512,14 +512,14 @@
       "card2_title": "2. Enkripsi Ujung-ke-Ujung (E2EE)",
       "card2_body": "Semua tiket dukungan, pesan, dan lampiran berkas (kamera, foto, PDF) dienkripsi di perangkat klien menggunakan standar AES-256-GCM dan Curve25519 sebelum transmisi. Server dan basis data hanya meneruskan blok teks tersandi yang tidak dapat dibaca; bahkan administrator server tidak pernah dapat melihat isi pesan.",
       "card3_title": "3. Keamanan Suara & Radio Waktu Nyata",
-      "card3_body": "Panggilan suara berlangsung terenkripsi ujung-ke-ujung secara langsung melalui terowongan P2P WebRTC. Semburan audio Tekan-untuk-Bicara (PTT) disegel secara eksklusif dengan kunci tiket dan dihancurkan secara permanen dari RAM dan penyimpanan segera setelah diputar di perangkat penerima.",
+      "card3_body": "Panggilan suara berlangsung terenkripsi ujung-ke-ujung secara langsung melalui terowongan P2P WebRTC. Semburan audio Tekan-untuk-Bicara disegel secara eksklusif dengan kunci tiket dan dihancurkan secara permanen dari RAM dan penyimpanan segera setelah diputar di perangkat penerima.",
       "card4_title": "4. Penghancuran Kunci Kriptografi (Penghancuran Mandiri)",
       "card4_body": "Kunci sesi simetris dari tiket yang diselesaikan dan ditutup dihapus secara permanen (CryptoKey.destroy) dari penyimpanan kunci perangkat keras aman setelah periode penyimpanan yang dikonfigurasi (24 jam, 72 jam, atau 7 hari) berakhir. Data yang kedaluwarsa berubah menjadi derau yang tidak dapat didekripsi.",
       "card5_title": "5. Bukti Ketakterubahan (Tanda Terima Kriptografis)",
       "card5_body": "Untuk tiket yang ditutup, Intisari Akar Merkle dihitung dari urutan kronologis semua hash pesan. Disegel dengan tanda tangan digital para pihak, Tanda Terima Ketakterubahan .json berfungsi sebagai bukti anti-perusakan yang tidak dapat diubah secara sepihak baik oleh penyedia layanan maupun pengguna.",
       "card6_title": "6. Tanpa Iklan atau Pelacak Pihak Ketiga",
       "card6_body": "WhiteDesk tidak mengandung pustaka periklanan, SDK analitik perilaku pengguna, atau integrasi pialang data. Ini 100% mematuhi persyaratan privasi Google Play Store dan Apple App Store.",
-      "card7_title": "7. Penghapusan Data & Hak Pengguna (GDPR / KVKK)",
+      "card7_title": "7. Penghapusan Data & Hak Pengguna",
       "card7_body": "Pengguna dapat menghapus semua kunci kriptografi lokal dari perangkat mereka kapan saja dengan menghapus data aplikasi. Karena tidak ada data identitas pribadi yang disimpan di dalam sistem, penghapusan diselesaikan secara kriptografis dan seketika."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Masalah Teknis",
     "cat_fatura": "Lisensi & Penagihan",
     "cat_oneri": "Permintaan Fitur",
-    "cat_kurumsal": "Admin Perusahaan"
+    "cat_kurumsal": "Admin Perusahaan",
+    "attachmentLimitTitle": "Batas lampiran terlampaui",
+    "attachmentLimitDesc": "File yang dipilih melebihi batas lampiran yang diizinkan. Batas yang diizinkan: {limitMb} MB / {maxCount} lampiran. Kurangi jumlah file atau ukuran total untuk melanjutkan."
   },
   "license": {
     "grace_acknowledge_btn": "Mengerti",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Bukti Integritas (Tanda Terima Kriptografis)",
         "description": "Menghasilkan intisari penutupan matematis yang dapat diverifikasi bersama di perangkat kedua belah pihak untuk setiap tiket yang ditutup.",
-        "auto_download_label": "Unduh Tanda Terima Integritas (.json) secara otomatis saat tiket ditutup"
+        "auto_download_label": "Unduh Tanda Terima Integritas secara otomatis saat tiket ditutup"
       },
       "user_preferences": {
         "title": "Preferensi Lanjutan",

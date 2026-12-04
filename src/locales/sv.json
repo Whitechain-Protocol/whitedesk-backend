@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Ärendeöverlämning är inte tillgänglig när inmatning av fullständigt namn är inaktiverad.",
     "err_transfer_disabled_title": "Överlämning ej tillgänglig",
     "grantAuthority": "Auktorisera",
-    "integrity_receipt_dialog_title": "Kryptografiskt integritetskvitto (.json)",
+    "integrity_receipt_dialog_title": "Kryptografiskt integritetskvitto",
     "invalid_code_title": "Ogiltig kod",
     "license_file_customer_note1": "Genom att verifiera denna nyckel under Licensuppgradering,",
     "license_file_customer_note2": "kan du omedelbart aktivera din kundkvot för 25 användare.",
@@ -399,7 +399,7 @@
       "card13_title": "13. Federerad datainsamling (FDH) & FDH-granskningspanel",
       "card13_body": "• Var konfigureras det: Trepunktsmenyn > \"Federal Data Harvest\" och \"FDH-fråga\".\n• Parametrar: Val av målad administratör, användaromfång, fristående export till lokal databas.\n• Så fungerar det: För att hålla företagsdata suveräna utan att förlita sig på tredjepartsservrar skördas alla ärenden, privata viskningar och filbilagor till en lokal databas med ett enda tryck. Även offline kan hela arkivet filtreras och rapporteras via skärmen FDH-fråga.",
       "card14_title": "14. Licens- & prenumerationspanel",
-      "card14_body": "• Var konfigureras det: Trepunktsmenyn > \"Licens & prenumeration\" (visas uteslutande för den globala administratören; helt dold för andra användare).\n• Parametrar:\n  - Core-plan: Lokal AES-256-kryptering på enheten, totalsträckskryptering (E2EE), noll serverdata, federal data harvest, automatisk PII-maskering på enheten, skydd med blind identitet, bifogad system- och feldiagnostik, behörighetskö med dubbelt godkännande, mobil- och skrivbordsklienter, obegränsat antal administratörer och användare, kategori- och organisationshantering, fil- och skärmbildsbilagor, avancerad granskning och rapportering.\n  - Live-plan: Alla Core-funktioner plus fjärrskrivbord, röstsamtal i ärendet, Push-to-Talk (PTT) i ärendet och radiosändning.\n  - Faktureringsperiod: Månads- eller årsfakturering (20 % rabatt).",
+      "card14_body": "• Var konfigureras det: Trepunktsmenyn > \"Licens & prenumeration\" (visas uteslutande för den globala administratören; helt dold för andra användare).\n• Parametrar:\n - Core-plan: Lokal AES-256-kryptering på enheten, totalsträckskryptering (E2EE), noll serverdata, federal data harvest, automatisk PII-maskering på enheten, skydd med blind identitet, bifogad system- och feldiagnostik, behörighetskö med dubbelt godkännande, mobil- och skrivbordsklienter, obegränsat antal administratörer och användare, kategori- och organisationshantering, fil- och skärmbildsbilagor, avancerad granskning och rapportering.\n - Live-plan: Alla Core-funktioner plus fjärrskrivbord, röstsamtal i ärendet, Push-to-Talk i ärendet och radiosändning.\n - Faktureringsperiod: Månads- eller årsfakturering (20 % rabatt).",
       "card15_title": "15. Katastrofåterställning & migrering av hårdvaruenhet",
       "card15_body": "• Var konfigureras det: Via kommandot \"wdrun admin transfer\" i licensgivarens hanteringskonsol.\n• Parametrar: Befintligt företagsnamn och den nya enhetens identitet med publik nyckel.\n• Så fungerar det: Om en enhet förloras, skadas eller byts mot en ny telefon skickas den nya enhetens publika nyckel till licensgivaren. Genom denna överföring återkopplas alla historiska ärenden, avdelningar, inställningar och administratörsbehörigheter till den nya enheten utan dataförlust."
     },
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatisk maskering av känsliga data på enheten",
       "card6_body": "Kreditkortsnummer, personnummer, bankkontouppgifter (IBAN) eller lösenord som skrivs i meddelanderutan upptäcks av lokala säkerhetsfilter innan de lämnar din enhet. Känsliga data skickas aldrig i klartext till servern; de maskeras automatiskt med asterisker på din enhet för att skydda din integritet.",
       "card7_title": "7. Röstsamtal i ärendet & Push-to-Talk",
-      "card7_body": "Du kan använda två röstkommunikationskanaler i realtid under supportsessioner:\n\n• Krypterat direktröstsamtal: Tryck på telefonikonen uppe till höger på ärendeskärmen för att starta ett direkt röstsamtal med specialisten. När det har accepterats upprättas en direkt peer-to-peer-krypterad ljudlinje mellan enheterna.\n• Push-to-Talk (PTT): Tryck och håll in mikrofonikonen i det övre fältet för att spela in och skicka upp till 15 sekunders ljud. Så fort du släpper fingret krypteras ljudet och skickas till specialisten. Dra fingret åt sidan för att avbryta innan du släpper.\n• Ljudförstöring utan spår: Skickade Push-to-Talk (PTT)-ljudklipp lagras aldrig på någon server. När uppspelningen är klar förstörs ljudinspelningen permanent från både enhetens minne och disk.",
+      "card7_body": "Du kan använda två röstkommunikationskanaler i realtid under supportsessioner:\n\n• Krypterat direktröstsamtal: Tryck på telefonikonen uppe till höger på ärendeskärmen för att starta ett direkt röstsamtal med specialisten. När det har accepterats upprättas en direkt peer-to-peer-krypterad ljudlinje mellan enheterna.\n• Push-to-Talk: Tryck och håll in mikrofonikonen i det övre fältet för att spela in och skicka upp till 15 sekunders ljud. Så fort du släpper fingret krypteras ljudet och skickas till specialisten. Dra fingret åt sidan för att avbryta innan du släpper.\n• Ljudförstöring utan spår: Skickade Push-to-Talk-ljudklipp lagras aldrig på någon server. När uppspelningen är klar förstörs ljudinspelningen permanent från både enhetens minne och disk.",
       "card8_title": "8. Fjärrskrivbordssupport",
       "card8_body": "Ingen fjärråtkomstprogramvara från tredje part behövs för teknisk felsökning. Efter ömsesidigt godkännande kan specialisten upprätta en fjärrskrivbordssession i realtid till din enhet och utföra tekniska reparationer direkt. Lösenords- och personuppgiftsfält svärtas automatiskt ut på specialistens skärm.",
       "card9_title": "9. Bifoga system- & feldiagnostik",
@@ -432,7 +432,7 @@
       "card12_body": "När din begäran har lösts kan du betygsätta den support du fått från 1 till 5 stjärnor och dela din feedback. Du kan också använda QR-kodsikonen på startskärmen för att skanna QR-koder för enheter, inventarier eller ärenden på några sekunder med kameran."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk systemdiagnostikpaket (.txt / .json)",
+      "file_picker_desc": "WhiteDesk systemdiagnostikpaket",
       "export_dialog_title": "Exportera systemdiagnostik",
       "badge_navigation": "SKÄRM",
       "badge_action": "ÅTGÄRD",
@@ -512,14 +512,14 @@
       "card2_title": "2. Totalsträckskryptering (E2EE)",
       "card2_body": "Alla supportärenden, meddelanden och filbilagor (kamera, foton, PDF-filer) krypteras på klientenheten med standarderna AES-256-GCM och Curve25519 före sändning. Servrar och databaser vidarebefordrar endast oläsliga chiffertextblock; inte ens serveradministratörer kan någonsin se meddelandeinnehållet.",
       "card3_title": "3. Realtidsskydd för röst & radio",
-      "card3_body": "Röstsamtal sker totalsträckskrypterade direkt över en WebRTC P2P-tunnel. Push-to-Talk-ljudklipp (PTT) förseglas uteslutande med ärendenyckeln och raderas permanent från RAM-minne och lagring omedelbart efter uppspelning på den mottagande enheten.",
+      "card3_body": "Röstsamtal sker totalsträckskrypterade direkt över en WebRTC P2P-tunnel. Push-to-Talk-ljudklipp förseglas uteslutande med ärendenyckeln och raderas permanent från RAM-minne och lagring omedelbart efter uppspelning på den mottagande enheten.",
       "card4_title": "4. Kryptografisk nyckelförstöring (Självförstöring)",
       "card4_body": "Symmetriska sessionsnycklar för lösta och stängda ärenden raderas permanent (CryptoKey.destroy) från enheternas säkra hårdvarunyckellagring när den inställda lagringsperioden (24 timmar, 72 timmar eller 7 dagar) löper ut. Utgångna data förvandlas till oläsligt brus.",
       "card5_title": "5. Bevis på oföränderlighet (Kryptografiska kvitton)",
-      "card5_body": "För stängda ärenden beräknas ett Merkle-rotsammandrag utifrån den kronologiska följden av alla meddelandehashar. Förseglat med parternas digitala signaturer fungerar oföränderlighetskvittot (.json) som ett manipuleringssäkert bevis som inte ensidigt kan ändras av vare sig tjänsteleverantören eller användaren.",
+      "card5_body": "För stängda ärenden beräknas ett Merkle-rotsammandrag utifrån den kronologiska följden av alla meddelandehashar. Förseglat med parternas digitala signaturer fungerar oföränderlighetskvittot som ett manipuleringssäkert bevis som inte ensidigt kan ändras av vare sig tjänsteleverantören eller användaren.",
       "card6_title": "6. Inga annonser eller tredjepartsspårare",
       "card6_body": "WhiteDesk innehåller inga annonsbibliotek, SDK:er för beteendeanalys eller integrationer mot datamäklare. Appen är till 100 % förenlig med integritetskraven i Google Play Store och Apple App Store.",
-      "card7_title": "7. Dataradering & användarrättigheter (GDPR / KVKK)",
+      "card7_title": "7. Dataradering & användarrättigheter",
       "card7_body": "Användare kan när som helst radera alla lokala kryptografiska nycklar från sin enhet genom att rensa appdata. Eftersom inga personliga identitetsuppgifter lagras i systemet slutförs raderingen kryptografiskt och omedelbart."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Tekniskt problem",
     "cat_fatura": "Licens & fakturering",
     "cat_oneri": "Funktionsönskemål",
-    "cat_kurumsal": "Företagsadministration"
+    "cat_kurumsal": "Företagsadministration",
+    "attachmentLimitTitle": "Bifogningsgräns överskriden",
+    "attachmentLimitDesc": "De valda filerna överskrider den tillåtna bifogningsgränsen. Tillåten gräns: {limitMb} MB / {maxCount} bilagor. Minska antalet filer eller den totala storleken för att fortsätta."
   },
   "license": {
     "grace_acknowledge_btn": "Uppfattat",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Integritetsbevis (Kryptografiskt kvitto)",
         "description": "Genererar ett ömsesidigt verifierbart matematiskt stängningssammandrag på båda parters enheter för varje stängt ärende.",
-        "auto_download_label": "Ladda automatiskt ned integritetskvitto (.json) när ärendet stängs"
+        "auto_download_label": "Ladda automatiskt ned integritetskvitto när ärendet stängs"
       },
       "user_preferences": {
         "title": "Avancerade inställningar",

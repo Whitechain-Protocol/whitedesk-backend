@@ -1,48 +1,59 @@
-// @ts-ignore
-import CryptoJS from 'crypto-js';
-import * as Crypto from 'expo-crypto';
-import ReactNativeBlobUtil from 'react-native-blob-util';
-import { gcm } from '@noble/ciphers/aes.js';
-import { managedNonce, utf8ToBytes, bytesToUtf8, bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
-import { sha256 } from '@noble/hashes/sha2.js';
-import { SafeSecureStore } from './storageService';
 import type { HelpDeskTicket, HelpDeskMessage } from './helpDeskService';
+import { deskVaultDb, type AttachmentRowRecord } from './vaultEngine/deskDb';
+import { packfileStore, type PackSegmentRef } from './vaultEngine/packfileStore';
+import { base64ToBytes } from './vaultEngine/vaultKeys';
+import { ensureLegacyVaultsMigrated } from './vaultEngine/vaultMigration';
 
-const VAULT_V2_PREFIX = 'WDV2_GCM:';
+function isImageAttachment(name?: string | null, type?: string | null, mime?: string | null): boolean {
+  const n = (name || '').toLowerCase();
+  const m = (mime || '').toLowerCase();
+  return (
+    type === 'image' ||
+    m.startsWith('image/') ||
+    n.endsWith('.jpg') ||
+    n.endsWith('.jpeg') ||
+    n.endsWith('.png') ||
+    n.endsWith('.webp') ||
+    n.endsWith('.gif')
+  );
+}
 
-// Polyfill CryptoJS.lib.WordArray.random for Hermes using expo-crypto SecureRandom
-try {
-  CryptoJS.lib.WordArray.random = function (nBytes: number) {
-    try {
-      const bytes = Crypto.getRandomBytes(nBytes);
-      const words: number[] = [];
-      for (let i = 0; i < nBytes; i += 4) {
-        words.push(
-          ((bytes[i] || 0) << 24) |
-          ((bytes[i + 1] || 0) << 16) |
-          ((bytes[i + 2] || 0) << 8) |
-          ((bytes[i + 3] || 0) << 0)
-        );
-      }
-      return CryptoJS.lib.WordArray.create(words, nBytes);
-    } catch {
-      const words: number[] = [];
-      for (let i = 0; i < nBytes; i += 4) {
-        words.push((Math.random() * 0x100000000) >>> 0);
-      }
-      return CryptoJS.lib.WordArray.create(words, nBytes);
-    }
-  };
-} catch {}
-
-const VAULT_KEY_ALIAS = 'whitedesk_keystore_master_aes_key';
-const TICKETS_VAULT_FILE = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_vault_tickets.enc`;
+function guessMime(name?: string | null, type?: string | null): string {
+  const n = (name || '').toLowerCase();
+  if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.webp')) return 'image/webp';
+  if (n.endsWith('.gif')) return 'image/gif';
+  if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+  if (n.endsWith('.pdf')) return 'application/pdf';
+  if (type === 'image') return 'image/jpeg';
+  return 'application/octet-stream';
+}
 
 class KeystoreTicketVault {
-  private masterKey: string | null = null;
   private inMemoryTicketsCache: HelpDeskTicket[] | null = null;
   private inMemoryMessagesCache: Map<string, HelpDeskMessage[]> = new Map();
-  private isSanitizing: boolean = false;
+  private readyPromise: Promise<void> | null = null;
+
+  private async ensureReady(): Promise<void> {
+    if (this.readyPromise) return this.readyPromise;
+    this.readyPromise = (async () => {
+      await ensureLegacyVaultsMigrated();
+      await deskVaultDb.ensureOpen();
+    })();
+    return this.readyPromise;
+  }
+
+  /**
+   * Forces next read to refresh from SQLite `desk.db` (e.g., after native killed-state FCM sealing).
+   */
+  invalidateWarmCache(ticketId?: string): void {
+    this.inMemoryTicketsCache = null;
+    if (ticketId) {
+      this.inMemoryMessagesCache.delete(String(ticketId).trim());
+    } else {
+      this.inMemoryMessagesCache.clear();
+    }
+  }
 
   /**
    * 0.00ms synchronous warm RAM snapshot for instant UI rendering.
@@ -61,264 +72,201 @@ class KeystoreTicketVault {
   }
 
   /**
-   * Lazily loads or creates the 256-bit hardware-locked AES master key from SafeSecureStore.
+   * Synchronous < 3ms Zero-Knowledge TEMP FTS5 search across ticket subjects & all message bodies.
    */
-  private async getMasterKey(): Promise<string> {
-    if (this.masterKey) return this.masterKey;
-
-    let key = await SafeSecureStore.getItemAsync(VAULT_KEY_ALIAS);
-    if (!key) {
-      try {
-        const randBytes = await Crypto.getRandomBytesAsync(32);
-        key = Array.from(randBytes).map(b => b.toString(16).padStart(2, '0')).join('');
-      } catch {
-        key = Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-      }
-      await SafeSecureStore.setItemAsync(VAULT_KEY_ALIAS, key);
-    }
-    const resolvedKey: string = key ? key : 'whitedesk_vault_key_fixed_256';
-    this.masterKey = resolvedKey;
-    return resolvedKey;
+  searchTicketIdsFtsSync(query: string): Set<string> | null {
+    return deskVaultDb.searchTicketIdsFtsSync(query);
   }
 
   /**
-   * Cleans heavy base64 data from ticket headers so vault size remains tiny (<20KB).
+   * Cleans heavy base64 data from ticket headers so ticket rows stay compact.
    */
   private sanitizeTicketHeaders(tickets: HelpDeskTicket[]): HelpDeskTicket[] {
-    return tickets.map(t => {
-      const cleanAttachments = t.attachments ? t.attachments.map(a => {
-        return {
-          ...a,
-          data: '', // Never store multi-megabyte base64 strings in ticket summary headers
-        };
-      }) : undefined;
+    return tickets.map((t) => {
+      const cleanAttachments = t.attachments
+        ? t.attachments.map((a) => ({
+            ...a,
+            data: '',
+          }))
+        : undefined;
 
       return {
         ...t,
-        attachment_data: null, // Full attachments belong to messages, never headers
+        attachment_data: null,
         attachments: cleanAttachments,
       };
     });
   }
 
-  private encryptVaultJson(plainJson: string, masterKey: string): string {
-    const keyBytes = sha256(utf8ToBytes(masterKey));
-    const cipher = managedNonce(gcm)(keyBytes);
-    const encrypted = cipher.encrypt(utf8ToBytes(plainJson));
-    return VAULT_V2_PREFIX + bytesToHex(encrypted);
-  }
-
-  private decryptVaultJson(rawCipher: string, masterKey: string): { json: string | null; wasLegacy: boolean } {
-    const trimmed = (rawCipher || '').trim();
-    if (!trimmed) return { json: null, wasLegacy: false };
-    if (trimmed.startsWith(VAULT_V2_PREFIX)) {
-      const keyBytes = sha256(utf8ToBytes(masterKey));
-      const cipher = managedNonce(gcm)(keyBytes);
-      const decrypted = cipher.decrypt(hexToBytes(trimmed.slice(VAULT_V2_PREFIX.length)));
-      return { json: bytesToUtf8(decrypted), wasLegacy: false };
-    }
-    // Lossless legacy CryptoJS fallback (auto-migrated to AES-256-GCM on read)
-    const decryptedBytes = CryptoJS.AES.decrypt(trimmed, masterKey);
-    const decryptedJson = decryptedBytes.toString(CryptoJS.enc.Utf8);
-    return { json: decryptedJson || null, wasLegacy: true };
-  }
-
   /**
-   * 0ms Instant Local Read: Decrypts ticket headers from local encrypted Keystore vault.
+   * Reads all tickets from isolated WAL SQLite `vaults/desk/desk.db` (or warm RAM cache).
    */
-  async getTickets(): Promise<HelpDeskTicket[]> {
-    if (this.inMemoryTicketsCache) {
+  async getTickets(forceRefresh: boolean = false): Promise<HelpDeskTicket[]> {
+    if (!forceRefresh && this.inMemoryTicketsCache) {
       return [...this.inMemoryTicketsCache];
     }
 
     try {
-      const exists = await ReactNativeBlobUtil.fs.exists(TICKETS_VAULT_FILE);
-      if (exists) {
-        const ciphertext = await ReactNativeBlobUtil.fs.readFile(TICKETS_VAULT_FILE, 'utf8');
-        if (ciphertext && ciphertext.trim()) {
-          const key = await this.getMasterKey();
-          const { json: decryptedJson, wasLegacy } = this.decryptVaultJson(ciphertext, key);
-          if (decryptedJson) {
-            const parsed = JSON.parse(decryptedJson);
-            if (Array.isArray(parsed)) {
-              const sanitized = this.sanitizeTicketHeaders(parsed);
-              this.inMemoryTicketsCache = sanitized;
-              if (wasLegacy) {
-                void this.saveTickets(sanitized);
-              }
-              return [...sanitized];
-            }
-          }
-        }
-      }
+      await this.ensureReady();
+      const loaded = await deskVaultDb.getAllTickets();
+      const sanitized = this.sanitizeTicketHeaders(loaded);
+      this.inMemoryTicketsCache = sanitized;
+      return [...sanitized];
     } catch (err) {
-      console.warn('[KeystoreTicketVault] Failed to read encrypted ticket vault file:', err);
+      console.warn('[KeystoreTicketVault] Failed to read SQLite desk vault:', err);
+      this.inMemoryTicketsCache = [];
+      return [];
     }
-
-    // Secondary fallback: SafeSecureStore
-    try {
-      const raw = await SafeSecureStore.getItemAsync('whitedesk_local_tickets');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          const sanitized = this.sanitizeTicketHeaders(parsed);
-          this.inMemoryTicketsCache = sanitized;
-          return [...sanitized];
-        }
-      }
-    } catch {}
-
-    this.inMemoryTicketsCache = [];
-    return [];
   }
 
   /**
-   * Encrypts and seals the ticket array into the hardware-protected local vault.
-   * Strips all heavy base64 data to guarantee 0ms execution (<20KB payload).
+   * Persists ticket array into isolated WAL SQLite `vaults/desk/desk.db` + RAM TEMP FTS5.
    */
   async saveTickets(tickets: HelpDeskTicket[]): Promise<void> {
     const sanitized = this.sanitizeTicketHeaders(tickets);
     this.inMemoryTicketsCache = [...sanitized];
 
     try {
-      const key = await this.getMasterKey();
-      const json = JSON.stringify(sanitized);
-      const ciphertext = this.encryptVaultJson(json, key);
-      await ReactNativeBlobUtil.fs.writeFile(TICKETS_VAULT_FILE, ciphertext, 'utf8');
+      await this.ensureReady();
+      await deskVaultDb.saveTicketsBatch(sanitized);
     } catch (err) {
-      console.warn('[KeystoreTicketVault] Error writing encrypted tickets vault:', err);
+      console.warn('[KeystoreTicketVault] Error writing tickets to SQLite desk vault:', err);
     }
-
-    // Lightweight snapshot for fallback
-    try {
-      const lightweightSnapshot = sanitized.map(t => ({
-        id: t.id,
-        subject: t.subject,
-        status: t.status,
-        category: t.category,
-        user_white_id: t.user_white_id,
-        enterprise_blind_id: t.enterprise_blind_id,
-        created_at: t.created_at,
-        updated_at: t.updated_at,
-      }));
-      await SafeSecureStore.setItemAsync('whitedesk_local_tickets', JSON.stringify(lightweightSnapshot));
-    } catch {}
   }
 
   /**
-   * Inserts or updates a ticket in local Keystore.
+   * Inserts or updates a single ticket row in `vaults/desk/desk.db`.
    */
   async upsertTicket(ticket: HelpDeskTicket): Promise<void> {
+    await this.ensureReady();
     const list = await this.getTickets();
-    const idx = list.findIndex(t => t.id === ticket.id);
+    const idx = list.findIndex((t) => t.id === ticket.id);
+    const mergedTicket: HelpDeskTicket =
+      idx >= 0
+        ? {
+            ...list[idx],
+            ...ticket,
+            updated_at: Math.max(list[idx].updated_at || 0, ticket.updated_at || Date.now()),
+          }
+        : ticket;
+
+    const [sanitizedOne] = this.sanitizeTicketHeaders([mergedTicket]);
+    await deskVaultDb.upsertTicket(sanitizedOne);
+
     if (idx >= 0) {
-      list[idx] = { ...list[idx], ...ticket, updated_at: Math.max(list[idx].updated_at || 0, ticket.updated_at || Date.now()) };
+      list[idx] = sanitizedOne;
     } else {
-      list.unshift(ticket);
+      list.unshift(sanitizedOne);
     }
     list.sort((a, b) => (b.updated_at || b.created_at || 0) - (a.updated_at || a.created_at || 0));
-    await this.saveTickets(list);
+    this.inMemoryTicketsCache = [...list];
   }
 
   /**
-   * Deletes a ticket and its associated messages from local Keystore.
+   * Deletes a ticket, its messages, and marks packfile blocks/segments deleted (triggers >40% compaction).
    */
   async deleteTicket(ticketId: string): Promise<void> {
-    const list = await this.getTickets();
-    const filtered = list.filter(t => t.id !== ticketId);
-    await this.saveTickets(filtered);
-
-    // Evict warm RAM cache & delete message vault file + orphan attachment files
     const cleanId = String(ticketId).trim();
+    await this.ensureReady();
+    await deskVaultDb.deleteTicket(cleanId);
+
     this.inMemoryMessagesCache.delete(cleanId);
-    const msgFile = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_msgs_${cleanId}.enc`;
-    try {
-      if (await ReactNativeBlobUtil.fs.exists(msgFile)) {
-        await ReactNativeBlobUtil.fs.unlink(msgFile);
-      }
-      const docDir = ReactNativeBlobUtil.fs.dirs.DocumentDir;
-      const entries = await ReactNativeBlobUtil.fs.ls(docDir);
-      const attPrefix = `att_${cleanId}_`;
-      for (const name of entries) {
-        if (name.startsWith(attPrefix)) {
-          try { await ReactNativeBlobUtil.fs.unlink(`${docDir}/${name}`); } catch {}
-        }
-      }
-    } catch {}
-    await SafeSecureStore.deleteItemAsync(`whitedesk_local_msgs_${cleanId}`);
+    if (this.inMemoryTicketsCache) {
+      this.inMemoryTicketsCache = this.inMemoryTicketsCache.filter((t) => t.id !== cleanId);
+    }
   }
 
   /**
-   * Retrieves messages for a ticket from warm RAM cache (0.00ms) or local Keystore.
+   * Retrieves messages for a ticket from warm RAM cache or SQLite `desk.db`.
    */
-  async getMessages(ticketId: string): Promise<HelpDeskMessage[]> {
+  async getMessages(ticketId: string, forceRefresh: boolean = false): Promise<HelpDeskMessage[]> {
     const cleanId = String(ticketId).trim();
-    const warm = this.inMemoryMessagesCache.get(cleanId);
-    if (warm) {
-      return [...warm];
+    if (!forceRefresh) {
+      const warm = this.inMemoryMessagesCache.get(cleanId);
+      if (warm) {
+        return [...warm];
+      }
     }
 
-    const msgFile = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_msgs_${cleanId}.enc`;
-
     try {
-      if (await ReactNativeBlobUtil.fs.exists(msgFile)) {
-        const ciphertext = await ReactNativeBlobUtil.fs.readFile(msgFile, 'utf8');
-        if (ciphertext && ciphertext.trim()) {
-          const key = await this.getMasterKey();
-          const { json: decryptedJson, wasLegacy } = this.decryptVaultJson(ciphertext, key);
-          if (decryptedJson) {
-            const parsed = JSON.parse(decryptedJson);
-            if (Array.isArray(parsed)) {
-              this.inMemoryMessagesCache.set(cleanId, parsed);
-              if (wasLegacy) {
-                void this.saveMessages(cleanId, parsed);
-              }
-              return [...parsed];
-            }
-          }
-        }
-      }
-    } catch {}
-
-    return [];
+      await this.ensureReady();
+      const loaded = await deskVaultDb.getMessagesForTicket(cleanId);
+      this.inMemoryMessagesCache.set(cleanId, loaded);
+      return [...loaded];
+    } catch (err) {
+      console.warn(`[KeystoreTicketVault] Failed to read messages for ${cleanId}:`, err);
+      return [];
+    }
   }
 
   /**
-   * Encrypts and saves messages for a ticket into local Keystore.
-   * Large attachments are written directly to native disk files to keep encrypted JSON tiny (<5KB).
+   * Paginated message windowing (`ORDER BY created_at ASC`, default last 40 messages).
+   */
+  async getMessagesWindow(
+    ticketId: string,
+    limit: number = 40,
+    beforeCreatedAt?: number
+  ): Promise<HelpDeskMessage[]> {
+    const cleanId = String(ticketId).trim();
+    await this.ensureReady();
+    return deskVaultDb.getMessagesForTicket(cleanId, limit, beforeCreatedAt);
+  }
+
+  /**
+   * Offloads binary attachments (> 512 B) to encrypted 64 MB append-only `desk_pack_XXX.bin`,
+   * generates 240px `thumb_blob` for images, and seals messages into SQLite `desk.db` + TEMP FTS5.
    */
   async saveMessages(ticketId: string, messages: HelpDeskMessage[]): Promise<void> {
     const cleanId = String(ticketId).trim();
-    const msgFile = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_msgs_${cleanId}.enc`;
+    await this.ensureReady();
 
-    // Offload heavy attachments to native files so CryptoJS only handles tiny metadata
     const sanitizedMessages: HelpDeskMessage[] = [];
-    for (const msg of messages) {
-      const msgCopy = { ...msg };
+    const thumbBlobsByMsgId = new Map<string, Uint8Array>();
+    const newAttachments: AttachmentRowRecord[] = [];
+    const newSegments: PackSegmentRef[] = [];
 
-      // Single attachment offload: Decodes Base64 to true native binary on disk (skip UTF-8 JSON/diagnostics)
+    for (const msg of messages) {
+      const msgCopy: HelpDeskMessage = { ...msg };
+
+      // 1. Single attachment offload (> 512 B non-JSON/non-diagnostic -> desk_pack_XXX.bin)
       const isSingleJsonOrDiag =
         msgCopy.attachment_type === 'diagnostic' ||
         msgCopy.attachment_type === 'multi' ||
         msgCopy.attachment_name?.includes('diagnostics.whitedesk') ||
         msgCopy.attachment_data?.trim().startsWith('{') ||
         msgCopy.attachment_data?.trim().startsWith('[');
+
       if (msgCopy.attachment_data && msgCopy.attachment_data.length > 512 && !isSingleJsonOrDiag) {
         if (!msgCopy.attachment_data.startsWith('file://')) {
-          const rawExt = msgCopy.attachment_name?.split('.').pop()?.toLowerCase();
-          const ext = rawExt || (msgCopy.attachment_type === 'image' ? 'jpg' : 'dat');
-          const attFilePath = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/att_${cleanId}_${msgCopy.id}.${ext}`;
           try {
             const cleanBase64 = msgCopy.attachment_data.replace(/^data:[^;]+;base64,/, '').trim();
-            await ReactNativeBlobUtil.fs.writeFile(attFilePath, cleanBase64, 'base64');
-            msgCopy.attachment_data = `file://${attFilePath}`;
+            const rawBytes = base64ToBytes(cleanBase64);
+            if (rawBytes.length > 512) {
+              if (!thumbBlobsByMsgId.has(msgCopy.id) && isImageAttachment(msgCopy.attachment_name, msgCopy.attachment_type)) {
+                const thumb = await packfileStore.generateThumb240Blob(cleanBase64);
+                if (thumb) thumbBlobsByMsgId.set(msgCopy.id, thumb);
+              }
+              const packRes = await packfileStore.appendEncryptedAttachment(rawBytes, msgCopy.attachment_name);
+              msgCopy.attachment_data = packRes.uri;
+              newAttachments.push({
+                id: packRes.attId,
+                msg_id: msgCopy.id,
+                ticket_id: cleanId,
+                pack_id: packRes.packId,
+                byte_offset: packRes.byteOffset,
+                byte_length: packRes.byteLength,
+                mime_type: guessMime(msgCopy.attachment_name, msgCopy.attachment_type),
+                file_name: msgCopy.attachment_name || 'attachment.bin',
+              });
+              if (packRes.segments) newSegments.push(...packRes.segments);
+            }
           } catch (e) {
-            console.warn('[KeystoreTicketVault] Failed to offload attachment to file:', e);
+            console.warn('[KeystoreTicketVault] Failed to offload single attachment to packfile:', e);
           }
         }
       }
 
-      // Multiple attachments offload: Decodes Base64 to true native binary on disk (skip UTF-8 JSON/diagnostics)
+      // 2. Multiple attachments offload (> 512 B non-JSON/non-diagnostic -> desk_pack_XXX.bin)
       if (msgCopy.attachments && msgCopy.attachments.length > 0) {
         const offloadedList = [];
         for (let idx = 0; idx < msgCopy.attachments.length; idx++) {
@@ -328,16 +276,33 @@ class KeystoreTicketVault {
             a.name?.includes('diagnostics.whitedesk') ||
             a.data?.trim().startsWith('{') ||
             a.data?.trim().startsWith('[');
+
           if (a.data && a.data.length > 512 && !a.data.startsWith('file://') && !isItemJsonOrDiag) {
-            const rawExt = a.name?.split('.').pop()?.toLowerCase();
-            const ext = rawExt || (a.type === 'image' ? 'jpg' : 'dat');
-            const attFilePath = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/att_${cleanId}_${msgCopy.id}_${idx}.${ext}`;
             try {
               const cleanBase64 = a.data.replace(/^data:[^;]+;base64,/, '').trim();
-              await ReactNativeBlobUtil.fs.writeFile(attFilePath, cleanBase64, 'base64');
-              a.data = `file://${attFilePath}`;
+              const rawBytes = base64ToBytes(cleanBase64);
+              if (rawBytes.length > 512) {
+                const attMime = (a as any).mimeType as string | undefined;
+                if (!thumbBlobsByMsgId.has(msgCopy.id) && isImageAttachment(a.name, a.type, attMime)) {
+                  const thumb = await packfileStore.generateThumb240Blob(cleanBase64);
+                  if (thumb) thumbBlobsByMsgId.set(msgCopy.id, thumb);
+                }
+                const packRes = await packfileStore.appendEncryptedAttachment(rawBytes, a.name);
+                a.data = packRes.uri;
+                newAttachments.push({
+                  id: packRes.attId,
+                  msg_id: msgCopy.id,
+                  ticket_id: cleanId,
+                  pack_id: packRes.packId,
+                  byte_offset: packRes.byteOffset,
+                  byte_length: packRes.byteLength,
+                  mime_type: attMime || guessMime(a.name, a.type),
+                  file_name: a.name || 'attachment.bin',
+                });
+                if (packRes.segments) newSegments.push(...packRes.segments);
+              }
             } catch (e) {
-              console.warn('[KeystoreTicketVault] Failed to offload attachment item:', e);
+              console.warn('[KeystoreTicketVault] Failed to offload multi-attachment item to packfile:', e);
             }
           }
           offloadedList.push(a);
@@ -348,28 +313,34 @@ class KeystoreTicketVault {
       sanitizedMessages.push(msgCopy);
     }
 
-    // Update warm RAM cache immediately (0.00ms visibility for UI)
     this.inMemoryMessagesCache.set(cleanId, [...sanitizedMessages]);
 
     try {
-      const key = await this.getMasterKey();
-      const json = JSON.stringify(sanitizedMessages);
-      const ciphertext = this.encryptVaultJson(json, key);
-      await ReactNativeBlobUtil.fs.writeFile(msgFile, ciphertext, 'utf8');
+      await deskVaultDb.upsertMessages(
+        cleanId,
+        sanitizedMessages,
+        thumbBlobsByMsgId,
+        newAttachments,
+        newSegments
+      );
     } catch (err) {
-      console.warn(`[KeystoreTicketVault] Failed to write encrypted messages file for ${cleanId}:`, err);
+      console.warn(`[KeystoreTicketVault] Failed to persist messages to desk.db for ${cleanId}:`, err);
     }
   }
 
   /**
-   * Appends a message to a ticket in local Keystore.
+   * Appends a single message to a ticket in SQLite `desk.db` + Packfile.
    */
   async appendMessage(ticketId: string, message: HelpDeskMessage): Promise<void> {
-    const list = await this.getMessages(ticketId);
-    if (!list.some(m => m.id === message.id)) {
+    const cleanId = String(ticketId).trim();
+    const list = await this.getMessages(cleanId);
+    if (!list.some((m) => m.id === message.id)) {
       list.push(message);
       list.sort((a, b) => a.created_at - b.created_at);
-      await this.saveMessages(ticketId, list);
+      await this.saveMessages(cleanId, [message]);
+      // Keep full sorted warm cache in RAM
+      const updated = await deskVaultDb.getMessagesForTicket(cleanId);
+      this.inMemoryMessagesCache.set(cleanId, updated);
     }
   }
 }

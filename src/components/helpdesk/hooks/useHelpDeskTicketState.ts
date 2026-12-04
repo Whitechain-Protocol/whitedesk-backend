@@ -23,6 +23,9 @@ import { piiSanitizer } from '../../../services/piiSanitizer';
 import { diagnosticRecorder, DiagnosticPackage } from '../../../services/diagnosticRecorder';
 import { apiClient } from '../../../services/apiClient';
 import { keystoreTicketVault } from '../../../services/keystoreTicketVault';
+import { keystoreConfigVault } from '../../../services/keystoreConfigVault';
+import { relayClient } from '../../../services/relayClient';
+import { resolveAttachmentsRealTotalBytes } from './useHelpDeskAttachments';
 import { voiceCallService } from '../../../services/voiceCallService';
 import { i18nService } from '../../../services/i18nService';
 import { BRAND } from '../../../config/brand';
@@ -819,6 +822,45 @@ export function useHelpDeskTicketState({
           data: JSON.stringify(diagPackage),
         });
       }
+
+      // 0ms Pre-Send Tenant Attachment Limit Check (before encryption & R2 upload)
+      if (filesToProcess.length > 0) {
+        const targetTenantForLimit =
+          (isAdmin && isCreatingDiscussion && selectedTenantBlindId !== 'all'
+            ? selectedTenantBlindId
+            : activeEnterpriseBlindId) || 'default';
+        const limits = keystoreConfigVault.getTenantAttachmentLimitsSync(targetTenantForLimit);
+        const totalBytes = await resolveAttachmentsRealTotalBytes(filesToProcess);
+        if (filesToProcess.length > limits.noAttachmentLimit || totalBytes > limits.maxBytes) {
+          setSending(false);
+          Alert.alert(
+            i18nService.t('helpdesk.attachmentLimitTitle'),
+            i18nService.t('helpdesk.attachmentLimitDesc', {
+              limitMb: limits.fileTransferLimitMb,
+              maxCount: limits.noAttachmentLimit,
+            }),
+            [{ text: i18nService.t('common.ok') }]
+          );
+          void relayClient.reportSystemLog({
+            module: isAdmin && isCreatingDiscussion ? 'whitedesk.discussion' : 'whitedesk.ticket',
+            event_code: 'ATTACHMENT_LIMIT_EXCEEDED',
+            severity: 'warn',
+            platform: 'mobile',
+            actor_blind_id: ownWhiteId || null,
+            actor_role: adminRole || (isAdmin ? 'admin' : 'user'),
+            description: 'Client pre-send attachment limit exceeded on ticket/discussion creation.',
+            meta: {
+              plan_id: limits.planId,
+              limit_mb: limits.fileTransferLimitMb,
+              max_count: limits.noAttachmentLimit,
+              selected_count: filesToProcess.length,
+              total_bytes: totalBytes,
+            },
+          });
+          return;
+        }
+      }
+
       const fileToSend = formatAttachmentForSend(filesToProcess);
 
       if (isAdmin && isCreatingDiscussion) {
@@ -922,6 +964,44 @@ export function useHelpDeskTicketState({
         mimeType: 'application/x-whitedesk-diagnostics',
         data: JSON.stringify(diagPackage),
       });
+    }
+
+    // 0ms Pre-Send Tenant Attachment Limit Check on Reply (before encryption & R2 upload)
+    if (filesToProcess.length > 0) {
+      const targetTenantForLimit =
+        selectedTicket.enterprise_blind_id || activeEnterpriseBlindId || 'default';
+      const limits = keystoreConfigVault.getTenantAttachmentLimitsSync(targetTenantForLimit);
+      const totalBytes = await resolveAttachmentsRealTotalBytes(filesToProcess);
+      if (filesToProcess.length > limits.noAttachmentLimit || totalBytes > limits.maxBytes) {
+        Alert.alert(
+          i18nService.t('helpdesk.attachmentLimitTitle'),
+          i18nService.t('helpdesk.attachmentLimitDesc', {
+            limitMb: limits.fileTransferLimitMb,
+            maxCount: limits.noAttachmentLimit,
+          }),
+          [{ text: i18nService.t('common.ok') }]
+        );
+        void relayClient.reportSystemLog({
+          module: selectedTicket.is_discussion ? 'whitedesk.discussion' : 'whitedesk.ticket',
+          event_code: 'ATTACHMENT_LIMIT_EXCEEDED',
+          severity: 'warn',
+          platform: 'mobile',
+          actor_blind_id: ownWhiteId || null,
+          actor_role: adminRole || (isAdmin ? 'admin' : 'user'),
+          description: 'Client pre-send attachment limit exceeded on reply.',
+          meta: {
+            plan_id: limits.planId,
+            limit_mb: limits.fileTransferLimitMb,
+            max_count: limits.noAttachmentLimit,
+            selected_count: filesToProcess.length,
+            total_bytes: totalBytes,
+          },
+        });
+        return;
+      }
+    }
+
+    if (attachDiagnostics) {
       setAttachDiagnostics(false);
     }
     const fileToSend = formatAttachmentForSend(filesToProcess);

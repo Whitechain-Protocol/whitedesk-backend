@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Ticketoverdracht is niet beschikbaar wanneer invoer van de volledige naam is uitgeschakeld.",
     "err_transfer_disabled_title": "Overdracht niet beschikbaar",
     "grantAuthority": "Autoriseren",
-    "integrity_receipt_dialog_title": "Cryptografisch integriteitsbewijs (.json)",
+    "integrity_receipt_dialog_title": "Cryptografisch integriteitsbewijs",
     "invalid_code_title": "Ongeldige code",
     "license_file_customer_note1": "Door deze sleutel te verifiëren in het gedeelte Licentie-upgrade,",
     "license_file_customer_note2": "kunt u uw klantquotum van 25 gebruikers direct activeren.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatische maskering van gevoelige gegevens op het apparaat",
       "card6_body": "Creditcardnummers, nationale identiteitsnummers, bankrekeninggegevens (IBAN) of wachtwoorden die in het berichtvak worden getypt, worden door lokale beveiligingsfilters gedetecteerd voordat ze uw apparaat verlaten. Gevoelige gegevens worden nooit als platte tekst naar de server verzonden; ze worden op uw apparaat automatisch met sterretjes gemaskeerd om uw privacy te beschermen.",
       "card7_title": "7. Spraakoproepen in tickets & push-to-talk",
-      "card7_body": "Tijdens supportsessies kunt u twee realtime spraakcommunicatiekanalen gebruiken:\n\n• Versleutelde live spraakoproep: Tik rechtsboven op het ticketscherm op het telefoonpictogram om een directe spraakoproep met de specialist te starten. Zodra de oproep is geaccepteerd, wordt tussen de apparaten een directe, versleutelde peer-to-peer-audioverbinding opgezet.\n• Push-to-talk (PTT): Houd het microfoonpictogram in de bovenbalk ingedrukt om maximaal 15 seconden audio op te nemen en te verzenden. Zodra u uw vinger loslaat, wordt de audio versleuteld en naar de specialist verzonden. Schuif uw vinger weg om te annuleren voordat u loslaat.\n• Audiovernietiging zonder sporen: Verzonden push-to-talk-audiobursts worden nooit op een server opgeslagen. Zodra het afspelen is voltooid, wordt de audio-opname definitief vernietigd, zowel uit het geheugen als van de schijf van het apparaat.",
+      "card7_body": "Tijdens supportsessies kunt u twee realtime spraakcommunicatiekanalen gebruiken:\n\n• Versleutelde live spraakoproep: Tik rechtsboven op het ticketscherm op het telefoonpictogram om een directe spraakoproep met de specialist te starten. Zodra de oproep is geaccepteerd, wordt tussen de apparaten een directe, versleutelde peer-to-peer-audioverbinding opgezet.\n• Push-to-talk: Houd het microfoonpictogram in de bovenbalk ingedrukt om maximaal 15 seconden audio op te nemen en te verzenden. Zodra u uw vinger loslaat, wordt de audio versleuteld en naar de specialist verzonden. Schuif uw vinger weg om te annuleren voordat u loslaat.\n• Audiovernietiging zonder sporen: Verzonden push-to-talk-audiobursts worden nooit op een server opgeslagen. Zodra het afspelen is voltooid, wordt de audio-opname definitief vernietigd, zowel uit het geheugen als van de schijf van het apparaat.",
       "card8_title": "8. Remote Desktop-ondersteuning",
       "card8_body": "Voor technische probleemoplossing is geen externe toegangssoftware van derden nodig. Na wederzijdse goedkeuring kan de specialist een live Remote Desktop-sessie met uw apparaat opzetten en technische reparaties rechtstreeks uitvoeren. Wachtwoord- en persoonsgegevensvelden worden automatisch zwartgemaakt op het scherm van de specialist.",
       "card9_title": "9. Systeem- & foutdiagnostiek bijvoegen",
@@ -432,7 +432,7 @@
       "card12_body": "Zodra uw aanvraag is opgelost, kunt u de ontvangen ondersteuning beoordelen met 1 tot 5 sterren en uw feedback delen. U kunt ook het QR-codepictogram op het startscherm gebruiken om met uw camera in enkele seconden QR-codes van apparaten, inventaris of tickets te scannen."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk-systeemdiagnostiekpakket (.txt / .json)",
+      "file_picker_desc": "WhiteDesk-systeemdiagnostiekpakket",
       "export_dialog_title": "Systeemdiagnostiek exporteren",
       "badge_navigation": "SCHERM",
       "badge_action": "ACTIE",
@@ -512,14 +512,14 @@
       "card2_title": "2. End-to-end-versleuteling (E2EE)",
       "card2_body": "Alle supporttickets, berichten en bijlagen (camera, foto's, pdf's) worden vóór verzending op het clientapparaat versleuteld met de standaarden AES-256-GCM en Curve25519. Servers en databases geven alleen onleesbare ciphertext-blokken door; zelfs serverbeheerders kunnen de inhoud van berichten nooit inzien.",
       "card3_title": "3. Realtime spraak- & radiobeveiliging",
-      "card3_body": "Spraakoproepen verlopen end-to-end versleuteld, rechtstreeks via een WebRTC-P2P-tunnel. Push-to-talk-audiobursts (PTT) worden uitsluitend met de ticketsleutel verzegeld en direct na het afspelen op het ontvangende apparaat definitief uit RAM en opslag vernietigd.",
+      "card3_body": "Spraakoproepen verlopen end-to-end versleuteld, rechtstreeks via een WebRTC-P2P-tunnel. Push-to-talk-audiobursts worden uitsluitend met de ticketsleutel verzegeld en direct na het afspelen op het ontvangende apparaat definitief uit RAM en opslag vernietigd.",
       "card4_title": "4. Vernietiging van cryptografische sleutels (zelfvernietiging)",
       "card4_body": "Symmetrische sessiesleutels van opgeloste en gesloten tickets worden definitief gewist (CryptoKey.destroy) uit de beveiligde hardware-keystore van de apparaten zodra de ingestelde bewaartermijn (24 uur, 72 uur of 7 dagen) verloopt. Verlopen gegevens veranderen in onontcijferbare ruis.",
       "card5_title": "5. Bewijs van onveranderlijkheid (cryptografische bewijzen)",
       "card5_body": "Voor gesloten tickets wordt een Merkle Root Digest berekend uit de chronologische reeks van alle berichthashes. Het .json-onveranderlijkheidsbewijs, verzegeld met de digitale handtekeningen van de partijen, dient als manipulatiebestendig bewijs dat niet eenzijdig kan worden gewijzigd door de serviceprovider of de gebruiker.",
       "card6_title": "6. Geen advertenties of trackers van derden",
       "card6_body": "WhiteDesk bevat geen advertentiebibliotheken, SDK's voor gedragsanalyse van gebruikers of integraties met databrokers. Het voldoet voor 100% aan de privacyvereisten van de Google Play Store en de Apple App Store.",
-      "card7_title": "7. Gegevensverwijdering & gebruikersrechten (AVG / KVKK)",
+      "card7_title": "7. Gegevensverwijdering & gebruikersrechten",
       "card7_body": "Gebruikers kunnen op elk moment alle lokale cryptografische sleutels van hun apparaat verwijderen door de applicatiegegevens te wissen. Omdat er geen persoonlijke identiteitsgegevens in het systeem worden bewaard, wordt de verwijdering cryptografisch en onmiddellijk voltooid."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Technisch probleem",
     "cat_fatura": "Licentie & Facturatie",
     "cat_oneri": "Functieverzoek",
-    "cat_kurumsal": "Bedrijfsbeheerder"
+    "cat_kurumsal": "Bedrijfsbeheerder",
+    "attachmentLimitTitle": "Bijlagelimiet overschreden",
+    "attachmentLimitDesc": "De geselecteerde bestanden overschrijden de toegestane bijlagelimiet. Toegestane limiet: {limitMb} MB / {maxCount} bijlagen. Verminder het aantal bestanden of de totale grootte om door te gaan."
   },
   "license": {
     "grace_acknowledge_btn": "Begrepen",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Integriteitsbewijs (Cryptografisch ontvangstbewijs)",
         "description": "Genereert voor elk gesloten ticket op de apparaten van beide partijen een wederzijds verifieerbare wiskundige sluitingshash.",
-        "auto_download_label": "Integriteitsbewijs (.json) automatisch downloaden bij sluiten van ticket"
+        "auto_download_label": "Integriteitsbewijs automatisch downloaden bij sluiten van ticket"
       },
       "user_preferences": {
         "title": "Geavanceerde voorkeuren",

@@ -2,6 +2,7 @@ import ReactNativeBlobUtil from 'react-native-blob-util';
 import { apiClient, relayClient } from '../apiClient';
 import { keystoreTicketVault } from '../keystoreTicketVault';
 import { keystoreConfigVault } from '../keystoreConfigVault';
+import { vaultKeyManager } from '../vaultEngine/vaultKeys';
 import { remoteDesktopService } from '../remoteDesktopService';
 import { WhiteDeskCrypto } from '../../whitedesk-sdk';
 import { HelpDeskMessage, HelpDeskTicket } from './types';
@@ -32,9 +33,11 @@ export const helpDeskRelayService = {
       const recipientIdsToCheck = new Set<string>();
       recipientIdsToCheck.add(ownBlindId);
 
-      // Cihazdaki mevcut biletlerin oluşturan / atanan kimliklerini de alıcı listesine ekle (geçiş öncesi bilet yanıtlarını kaçırmamak için)
+      // Native killed-state FCM sealing may have written directly into vaults/desk/desk.db while app was closed.
+      // Refresh warm RAM cache from SQLite before processing foreground relay items.
+      keystoreTicketVault.invalidateWarmCache();
       try {
-        const localTickets = await keystoreTicketVault.getTickets();
+        const localTickets = await keystoreTicketVault.getTickets(true);
         for (const t of localTickets) {
           if (t.user_blind_id && !t.is_discussion) {
             const uBlind = WhiteDeskCrypto.generateBlindId(t.user_blind_id);
@@ -60,6 +63,7 @@ export const helpDeskRelayService = {
         isFounder = adminRole === 'founder' || (adminRole as string) === 'master';
         isAdmin = adminRole !== undefined && adminRole !== 'none';
         isPrivilegedMonitor = isFounder || adminRole === 'global_admin' || callerRole === 'global_admin' || callerRole === 'founder';
+        void vaultKeyManager.syncNativeAndroidDeskKey(isPrivilegedMonitor);
 
         if (isAdmin && delegate) {
           const adminEnt = await delegate.getAdminEnterprise(ownBlindId);

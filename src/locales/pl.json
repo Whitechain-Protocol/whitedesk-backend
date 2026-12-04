@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Przekazywanie zgłoszeń jest niedostępne, gdy wprowadzanie pełnego imienia i nazwiska jest wyłączone.",
     "err_transfer_disabled_title": "Przekazanie niedostępne",
     "grantAuthority": "Autoryzuj",
-    "integrity_receipt_dialog_title": "Kryptograficzne potwierdzenie integralności (.json)",
+    "integrity_receipt_dialog_title": "Kryptograficzne potwierdzenie integralności",
     "invalid_code_title": "Nieprawidłowy kod",
     "license_file_customer_note1": "Weryfikując ten klucz w sekcji Rozszerzenie licencji,",
     "license_file_customer_note2": "możesz natychmiast aktywować limit 25 klientów.",
@@ -399,7 +399,7 @@
       "card13_title": "13. Federalne Pobieranie Danych (FDH) i audyt FDH",
       "card13_body": "• Gdzie skonfigurować: Menu z 3 kropkami > „Federalne Pobieranie Danych” oraz „Audyt FDH”.\n• Parametry: Wybór docelowych administratorów, zakres użytkowników, autonomiczny eksport lokalnej bazy danych.\n• Jak to działa: Aby zachować suwerenność danych korporacyjnych bez polegania na serwerach zewnętrznych, wszystkie zgłoszenia, prywatne szepty i załączniki są pobierane do lokalnej bazy danych jednym dotknięciem. Nawet w trybie offline całe archiwum można filtrować i raportować na ekranie Audytu FDH.",
       "card14_title": "14. Licencja i subskrypcja",
-      "card14_body": "• Gdzie skonfigurować: Menu z 3 kropkami > „Licencja i subskrypcja” (Widoczne wyłącznie dla Administratora globalnego; całkowicie ukryte przed innymi użytkownikami).\n• Parametry:\n  - Plan Core: Lokalne szyfrowanie AES-256 na urządzeniu, szyfrowanie end-to-end, zero danych na serwerach, federalne pobieranie danych, automatyczne maskowanie danych wrażliwych na urządzeniu, ochrona ślepej tożsamości, załączanie diagnostyki systemu i błędów, kolejka autoryzacji z podwójnym zatwierdzaniem, klienci mobilni i komputerowi, nielimitowani administratorzy i użytkownicy, zarządzanie kategoriami i organizacją, załączniki plików i zrzutów ekranu, zaawansowany audyt i raportowanie.\n  - Plan Live: Wszystkie funkcje planu Core oraz pulpit zdalny, połączenia głosowe w zgłoszeniach, komunikacja Naciśnij i mów (PTT) w zgłoszeniach i transmisja radiowa.\n  - Cykl rozliczeniowy: Opcje rozliczeń miesięcznych lub rocznych (20% rabatu).",
+      "card14_body": "• Gdzie skonfigurować: Menu z 3 kropkami > „Licencja i subskrypcja” (Widoczne wyłącznie dla Administratora globalnego; całkowicie ukryte przed innymi użytkownikami).\n• Parametry:\n - Plan Core: Lokalne szyfrowanie AES-256 na urządzeniu, szyfrowanie end-to-end, zero danych na serwerach, federalne pobieranie danych, automatyczne maskowanie danych wrażliwych na urządzeniu, ochrona ślepej tożsamości, załączanie diagnostyki systemu i błędów, kolejka autoryzacji z podwójnym zatwierdzaniem, klienci mobilni i komputerowi, nielimitowani administratorzy i użytkownicy, zarządzanie kategoriami i organizacją, załączniki plików i zrzutów ekranu, zaawansowany audyt i raportowanie.\n - Plan Live: Wszystkie funkcje planu Core oraz pulpit zdalny, połączenia głosowe w zgłoszeniach, komunikacja Naciśnij i mów w zgłoszeniach i transmisja radiowa.\n - Cykl rozliczeniowy: Opcje rozliczeń miesięcznych lub rocznych (20% rabatu).",
       "card15_title": "15. Odzyskiwanie awaryjne i migracja urządzenia sprzętowego",
       "card15_body": "• Gdzie skonfigurować: Za pomocą polecenia „wdrun admin transfer” w konsoli zarządzania licencjodawcy.\n• Parametry: Istniejąca nazwa przedsiębiorstwa oraz tożsamość klucza publicznego nowego urządzenia.\n• Jak to działa: W przypadku zgubienia, uszkodzenia lub wymiany urządzenia na nowy telefon klucz publiczny nowego urządzenia jest przekazywany licencjodawcy. Dzięki temu transferowi wszystkie historyczne zgłoszenia, działy, ustawienia i uprawnienia administratora zostają powiązane z nowym urządzeniem przy zerowej utracie danych."
     },
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatyczne maskowanie danych wrażliwych na urządzeniu",
       "card6_body": "Numery kart płatniczych, numery identyfikacyjne (np. PESEL), numery kont bankowych (IBAN) oraz hasła wpisane w polu wiadomości są wykrywane przez lokalne filtry bezpieczeństwa przed opuszczeniem urządzenia. Dane wrażliwe nigdy nie są wysyłane na serwer zwykłym tekstem; są automatycznie maskowane gwiazdkami na urządzeniu w celu ochrony Twojej prywatności.",
       "card7_title": "7. Połączenia głosowe w zgłoszeniu i Naciśnij i mów",
-      "card7_body": "Podczas sesji wsparcia możesz korzystać z dwóch kanałów komunikacji głosowej w czasie rzeczywistym:\n\n• Szyfrowane połączenie głosowe na żywo: Dotknij ikony telefonu w prawym górnym rogu ekranu zgłoszenia, aby rozpocząć bezpośrednią rozmowę głosową ze specjalistą. Po zaakceptowaniu między urządzeniami nawiązywane jest bezpośrednie szyfrowane połączenie audio peer-to-peer.\n• Naciśnij i mów (PTT): Naciśnij i przytrzymaj ikonę mikrofonu na górnym pasku, aby nagrać i wysłać do 15 sekund dźwięku. Gdy tylko puścisz palec, nagranie zostaje zaszyfrowane i przesłane do specjalisty. Przesuń palec w bok przed puszczeniem, aby anulować.\n• Bezśladowe niszczenie nagrań: Przesyłane komunikaty głosowe PTT nigdy nie są przechowywane na żadnym serwerze. Po zakończeniu odtwarzania nagranie audio jest trwale niszczone zarówno z pamięci RAM urządzenia, jak i z dysku.",
+      "card7_body": "Podczas sesji wsparcia możesz korzystać z dwóch kanałów komunikacji głosowej w czasie rzeczywistym:\n\n• Szyfrowane połączenie głosowe na żywo: Dotknij ikony telefonu w prawym górnym rogu ekranu zgłoszenia, aby rozpocząć bezpośrednią rozmowę głosową ze specjalistą. Po zaakceptowaniu między urządzeniami nawiązywane jest bezpośrednie szyfrowane połączenie audio peer-to-peer.\n• Naciśnij i mów: Naciśnij i przytrzymaj ikonę mikrofonu na górnym pasku, aby nagrać i wysłać do 15 sekund dźwięku. Gdy tylko puścisz palec, nagranie zostaje zaszyfrowane i przesłane do specjalisty. Przesuń palec w bok przed puszczeniem, aby anulować.\n• Bezśladowe niszczenie nagrań: Przesyłane komunikaty głosowe PTT nigdy nie są przechowywane na żadnym serwerze. Po zakończeniu odtwarzania nagranie audio jest trwale niszczone zarówno z pamięci RAM urządzenia, jak i z dysku.",
       "card8_title": "8. Wsparcie pulpitu zdalnego",
       "card8_body": "Do rozwiązywania problemów technicznych nie jest potrzebne żadne zewnętrzne oprogramowanie do zdalnego dostępu. Po obustronnym zatwierdzeniu specjalista może nawiązać sesję pulpitu zdalnego na żywo z Twoim urządzeniem i bezpośrednio wykonać naprawy techniczne. Pola haseł i danych osobowych są automatycznie zaczerniane na ekranie specjalisty.",
       "card9_title": "9. Dołączanie diagnostyki systemu i błędów",
@@ -432,7 +432,7 @@
       "card12_body": "Po rozwiązaniu zgłoszenia możesz ocenić otrzymane wsparcie w skali od 1 do 5 gwiazdek i podzielić się swoją opinią. Możesz także użyć ikony kodu QR na ekranie głównym, aby w kilka sekund zeskanować aparatem kody QR urządzeń, wyposażenia lub zgłoszeń."
     },
     "diagnostics": {
-      "file_picker_desc": "Pakiet diagnostyki systemu WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Pakiet diagnostyki systemu WhiteDesk",
       "export_dialog_title": "Eksportuj diagnostykę systemu",
       "badge_navigation": "EKRAN",
       "badge_action": "DZIAŁANIE",
@@ -512,14 +512,14 @@
       "card2_title": "2. Szyfrowanie End-to-End (E2EE)",
       "card2_body": "Wszystkie zgłoszenia wsparcia, wiadomości i załączniki plików (aparat, zdjęcia, pliki PDF) są szyfrowane na urządzeniu klienta przed przesłaniem przy użyciu standardów AES-256-GCM i Curve25519. Serwery i bazy danych przekazują wyłącznie nieczytelne bloki szyfrogramu; nawet administratorzy serwerów nigdy nie widzą treści wiadomości.",
       "card3_title": "3. Bezpieczeństwo głosu i radia w czasie rzeczywistym",
-      "card3_body": "Połączenia głosowe odbywają się z szyfrowaniem end-to-end bezpośrednio przez tunel P2P WebRTC. Komunikaty głosowe Naciśnij i mów (PTT) są pieczętowane wyłącznie kluczem zgłoszenia i trwale niszczone z pamięci RAM oraz dysku natychmiast po odtworzeniu na urządzeniu odbiorczym.",
+      "card3_body": "Połączenia głosowe odbywają się z szyfrowaniem end-to-end bezpośrednio przez tunel P2P WebRTC. Komunikaty głosowe Naciśnij i mów są pieczętowane wyłącznie kluczem zgłoszenia i trwale niszczone z pamięci RAM oraz dysku natychmiast po odtworzeniu na urządzeniu odbiorczym.",
       "card4_title": "4. Kryptograficzne niszczenie kluczy (Samozniszczenie)",
       "card4_body": "Symetryczne klucze sesji rozwiązanych i zamkniętych zgłoszeń są trwale wymazywane (CryptoKey.destroy) z bezpiecznego magazynu kluczy sprzętowych urządzeń po upływie skonfigurowanego okresu przechowywania (24 godziny, 72 godziny lub 7 dni). Przeterminowane dane zamieniają się w niemożliwy do odszyfrowania szum.",
       "card5_title": "5. Dowód niezmienności (Potwierdzenia kryptograficzne)",
       "card5_body": "Dla zamkniętych zgłoszeń obliczany jest skrót drzewa Merkle'a z chronologicznej sekwencji skrótów wszystkich wiadomości. Zapieczętowane podpisami cyfrowymi stron potwierdzenie niezmienności w formacie .json stanowi odporny na manipulacje dowód, którego nie może jednostronnie zmienić ani usługodawca, ani użytkownik.",
       "card6_title": "6. Brak reklam i zewnętrznych modułów śledzących",
       "card6_body": "WhiteDesk nie zawiera żadnych bibliotek reklamowych, pakietów SDK analizujących zachowania użytkowników ani integracji z brokerami danych. Jest w 100% zgodny z wymogami prywatności sklepów Google Play Store i Apple App Store.",
-      "card7_title": "7. Usuwanie danych i prawa użytkownika (RODO / KVKK)",
+      "card7_title": "7. Usuwanie danych i prawa użytkownika",
       "card7_body": "Użytkownicy mogą w dowolnym momencie usunąć wszystkie lokalne klucze kryptograficzne ze swojego urządzenia, czyszcząc dane aplikacji. Ponieważ w systemie nie są przechowywane żadne dane osobowe, usunięcie następuje kryptograficznie i natychmiastowo."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Problem techniczny",
     "cat_fatura": "Licencja i rozliczenia",
     "cat_oneri": "Propozycja funkcji",
-    "cat_kurumsal": "Administracja korporacyjna"
+    "cat_kurumsal": "Administracja korporacyjna",
+    "attachmentLimitTitle": "Przekroczono limit załączników",
+    "attachmentLimitDesc": "Wybrane pliki przekraczają dozwolony limit załączników. Dozwolony limit: {limitMb} MB / {maxCount} załączników. Zmniejsz liczbę plików lub łączny rozmiar, aby kontynuować."
   },
   "license": {
     "grace_acknowledge_btn": "Rozumiem",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Dowód integralności (Potwierdzenie kryptograficzne)",
         "description": "Generuje obustronnie weryfikowalny matematyczny skrót zamknięcia na urządzeniach obu stron dla każdego zamkniętego zgłoszenia.",
-        "auto_download_label": "Automatycznie pobieraj potwierdzenie integralności (.json) po zamknięciu zgłoszenia"
+        "auto_download_label": "Automatycznie pobieraj potwierdzenie integralności po zamknięciu zgłoszenia"
       },
       "user_preferences": {
         "title": "Zaawansowane preferencje",

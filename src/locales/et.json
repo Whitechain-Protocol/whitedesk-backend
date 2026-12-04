@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Pileti üleandmine pole saadaval, kui täisnime sisestamine on keelatud.",
     "err_transfer_disabled_title": "Üleandmine pole saadaval",
     "grantAuthority": "Volita",
-    "integrity_receipt_dialog_title": "Krüptograafiline terviklikkuse kviitung (.json)",
+    "integrity_receipt_dialog_title": "Krüptograafiline terviklikkuse kviitung",
     "invalid_code_title": "Vigane kood",
     "license_file_customer_note1": "Selle võtme kinnitamisel jaotises Litsentsi uuendamine",
     "license_file_customer_note2": "saate koheselt aktiveerida oma 25 kasutaja kliendikvoodi.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Tundlike andmete automaatne seadmesisene maskeerimine",
       "card6_body": "Sõnumikasti sisestatud pangakaardinumbrid, isikukoodid, pangakonto andmed (IBAN) või paroolid tuvastatakse kohalike turvafiltrite poolt enne seadmest lahkumist. Tundlikke andmeid ei saadeta kunagi serverisse lihttekstina; need maskeeritakse teie privaatsuse kaitseks seadmes automaatselt tärnidega.",
       "card7_title": "7. Piletisisesed häälkõned ja raadiosaatja",
-      "card7_body": "Tugiseansside ajal saate kasutada kahte reaalajas häälesuhtluskanalit:\n\n• Krüpteeritud otsekõne: Puudutage piletiekraani paremas ülanurgas telefoniikooni, et alustada spetsialistiga otsest häälkõnet. Pärast vastuvõtmist luuakse seadmete vahel otsene P2P-krüpteeritud heliliin.\n• Raadiosaatja (PTT): Vajutage ja hoidke all ülaribal olevat mikrofoniikooni, et salvestada ja saata kuni 15 sekundit heli. Niipea kui vabastate sõrme, heli krüpteeritakse ja edastatakse spetsialistile. Enne vabastamist tühistamiseks libistage sõrm eemale.\n• Nulljäljega heli hävitamine: Edastatud raadiosaatja helisööste ei salvestata kunagi ühtegi serverisse. Pärast taasesituse lõppu hävitatakse helisalvestis jäädavalt nii seadme mälust kui ka kettalt.",
+      "card7_body": "Tugiseansside ajal saate kasutada kahte reaalajas häälesuhtluskanalit:\n\n• Krüpteeritud otsekõne: Puudutage piletiekraani paremas ülanurgas telefoniikooni, et alustada spetsialistiga otsest häälkõnet. Pärast vastuvõtmist luuakse seadmete vahel otsene P2P-krüpteeritud heliliin.\n• Raadiosaatja: Vajutage ja hoidke all ülaribal olevat mikrofoniikooni, et salvestada ja saata kuni 15 sekundit heli. Niipea kui vabastate sõrme, heli krüpteeritakse ja edastatakse spetsialistile. Enne vabastamist tühistamiseks libistage sõrm eemale.\n• Nulljäljega heli hävitamine: Edastatud raadiosaatja helisööste ei salvestata kunagi ühtegi serverisse. Pärast taasesituse lõppu hävitatakse helisalvestis jäädavalt nii seadme mälust kui ka kettalt.",
       "card8_title": "8. Kaugtöölaua tugi",
       "card8_body": "Tehniliseks tõrkeotsinguks pole vaja kolmanda osapoole kaugjuurdepääsu tarkvara. Vastastikusel kinnitusel saab spetsialist luua teie seadmega reaalajas kaugtöölaua seansi ja teha tehnilisi parandusi otse. Parooli- ja isikuandmete väljad pimendatakse spetsialisti ekraanil automaatselt.",
       "card9_title": "9. Süsteemi- ja veadiagnostika lisamine",
@@ -432,7 +432,7 @@
       "card12_body": "Kui teie taotlus on lahendatud, saate saadud tuge hinnata 1 kuni 5 tärniga ja jagada oma tagasisidet. Samuti saate kasutada avaekraanil olevat QR-koodi ikooni, et skannida kaameraga sekunditega seadme, inventari või pileti QR-koode."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDeski süsteemidiagnostika pakett (.txt / .json)",
+      "file_picker_desc": "WhiteDeski süsteemidiagnostika pakett",
       "export_dialog_title": "Ekspordi süsteemidiagnostika",
       "badge_navigation": "EKRAAN",
       "badge_action": "TOIMING",
@@ -512,14 +512,14 @@
       "card2_title": "2. Otsast lõpuni krüpteerimine (E2EE)",
       "card2_body": "Kõik tugipiletid, sõnumid ja failimanused (kaamera, fotod, PDF-id) krüpteeritakse kliendiseadmes enne edastamist standardite AES-256-GCM ja Curve25519 abil. Serverid ja andmebaasid edastavad ainult loetamatuid šifriteksti plokke; isegi serveriadministraatorid ei saa kunagi sõnumite sisu vaadata.",
       "card3_title": "3. Reaalajas kõne- ja raadioturvalisus",
-      "card3_body": "Häälkõned toimuvad otsast lõpuni krüpteeritult otse üle WebRTC P2P-tunneli. Raadiosaatja (PTT) helisööstud pitseeritakse eranditult piletivõtmega ja hävitatakse jäädavalt RAM-ist ja salvestusruumist kohe pärast vastuvõtvas seadmes taasesitamist.",
+      "card3_body": "Häälkõned toimuvad otsast lõpuni krüpteeritult otse üle WebRTC P2P-tunneli. Raadiosaatja helisööstud pitseeritakse eranditult piletivõtmega ja hävitatakse jäädavalt RAM-ist ja salvestusruumist kohe pärast vastuvõtvas seadmes taasesitamist.",
       "card4_title": "4. Krüptograafiliste võtmete hävitamine (enesehävitus)",
       "card4_body": "Lahendatud ja suletud piletite sümmeetrilised seansivõtmed kustutatakse jäädavalt (CryptoKey.destroy) seadmete turvalisest riistvaralisest võtmehoidlast, kui seadistatud säilitusperiood (24 tundi, 72 tundi või 7 päeva) lõpeb. Aegunud andmed muutuvad dešifreerimatuks müraks.",
       "card5_title": "5. Muutumatuse tõend (krüptograafilised kviitungid)",
       "card5_body": "Suletud piletite puhul arvutatakse kõigi sõnumiräside kronoloogilisest järjestusest Merkle'i juurräsi. Osapoolte digitaalallkirjadega pitseeritud .json-vormingus muutumatuse kviitung on võltsimiskindel tõend, mida ei teenusepakkuja ega kasutaja ei saa ühepoolselt muuta.",
       "card6_title": "6. Ei mingeid reklaame ega kolmandate osapoolte jälgijaid",
       "card6_body": "WhiteDesk ei sisalda reklaamiteeke, kasutajakäitumise analüütika SDK-sid ega andmevahendajate integratsioone. See vastab 100% Google Play Store'i ja Apple App Store'i privaatsusnõuetele.",
-      "card7_title": "7. Andmete kustutamine ja kasutaja õigused (GDPR / KVKK)",
+      "card7_title": "7. Andmete kustutamine ja kasutaja õigused",
       "card7_body": "Kasutajad saavad igal ajal kustutada oma seadmest kõik kohalikud krüptograafilised võtmed, tühjendades rakenduse andmed. Kuna süsteemis ei hoita isikuandmeid, toimub kustutamine krüptograafiliselt ja silmapilkselt."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Tehniline probleem",
     "cat_fatura": "Litsents ja arveldus",
     "cat_oneri": "Funktsioonitaotlus",
-    "cat_kurumsal": "Ettevõtte haldus"
+    "cat_kurumsal": "Ettevõtte haldus",
+    "attachmentLimitTitle": "Manuste piirang on ületatud",
+    "attachmentLimitDesc": "Valitud failid ületavad lubatud manuste piirangu. Lubatud piirang: {limitMb} MB / {maxCount} manust. Jätkamiseks vähendage failide arvu või kogumahtu."
   },
   "license": {
     "grace_acknowledge_btn": "Selge",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Terviklikkuse tõend (krüptograafiline kviitung)",
         "description": "Genereerib iga suletud pileti kohta mõlema osapoole seadmes vastastikku kontrollitava matemaatilise sulgemisräsi.",
-        "auto_download_label": "Laadi terviklikkuse kviitung (.json) pileti sulgemisel automaatselt alla"
+        "auto_download_label": "Laadi terviklikkuse kviitung pileti sulgemisel automaatselt alla"
       },
       "user_preferences": {
         "title": "Täpsemad eelistused",

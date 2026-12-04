@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Pieteikuma nodošana nav pieejama, ja pilna vārda ievade ir atspējota.",
     "err_transfer_disabled_title": "Nodošana nav pieejama",
     "grantAuthority": "Autorizēt",
-    "integrity_receipt_dialog_title": "Kriptogrāfiskās integritātes kvīts (.json)",
+    "integrity_receipt_dialog_title": "Kriptogrāfiskās integritātes kvīts",
     "invalid_code_title": "Nederīgs kods",
     "license_file_customer_note1": "Verificējot šo atslēgu sadaļā Licences jaunināšana,",
     "license_file_customer_note2": "varat nekavējoties aktivizēt 25 lietotāju klientu kvotu.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Automātiska sensitīvo datu maskēšana ierīcē",
       "card6_body": "Ziņojuma lodziņā ierakstītie maksājumu karšu numuri, personas kodi, bankas kontu dati (IBAN) vai paroles pirms iziešanas no jūsu ierīces tiek atpazīti ar vietējiem drošības filtriem. Sensitīvie dati nekad netiek nosūtīti uz serveri vienkāršā tekstā; tie jūsu ierīcē tiek automātiski aizstāti ar zvaigznītēm, lai aizsargātu jūsu privātumu.",
       "card7_title": "7. Balss zvani pieteikumā un rācija",
-      "card7_body": "Atbalsta sesiju laikā varat izmantot divus reāllaika balss saziņas kanālus:\n\n• Šifrēts tiešraides balss zvans: Pieskarieties tālruņa ikonai pieteikuma ekrāna augšējā labajā stūrī, lai sāktu tiešu balss zvanu ar speciālistu. Pēc pieņemšanas starp ierīcēm tiek izveidota tieša vienādranga šifrēta audio līnija.\n• Rācija (PTT): Nospiediet un turiet mikrofona ikonu augšējā joslā, lai ierakstītu un nosūtītu līdz 15 sekundēm garu audio. Tiklīdz atlaižat pirkstu, audio tiek šifrēts un nosūtīts speciālistam. Pavelciet pirkstu sāņus pirms atlaišanas, lai atceltu.\n• Audio iznīcināšana bez pēdām: Pārsūtītie rācijas audio ieraksti nekad netiek glabāti nevienā serverī. Tiklīdz atskaņošana beidzas, audio ieraksts tiek neatgriezeniski sasmalcināts gan no ierīces atmiņas, gan diska.",
+      "card7_body": "Atbalsta sesiju laikā varat izmantot divus reāllaika balss saziņas kanālus:\n\n• Šifrēts tiešraides balss zvans: Pieskarieties tālruņa ikonai pieteikuma ekrāna augšējā labajā stūrī, lai sāktu tiešu balss zvanu ar speciālistu. Pēc pieņemšanas starp ierīcēm tiek izveidota tieša vienādranga šifrēta audio līnija.\n• Rācija: Nospiediet un turiet mikrofona ikonu augšējā joslā, lai ierakstītu un nosūtītu līdz 15 sekundēm garu audio. Tiklīdz atlaižat pirkstu, audio tiek šifrēts un nosūtīts speciālistam. Pavelciet pirkstu sāņus pirms atlaišanas, lai atceltu.\n• Audio iznīcināšana bez pēdām: Pārsūtītie rācijas audio ieraksti nekad netiek glabāti nevienā serverī. Tiklīdz atskaņošana beidzas, audio ieraksts tiek neatgriezeniski sasmalcināts gan no ierīces atmiņas, gan diska.",
       "card8_title": "8. Attālās darbvirsmas atbalsts",
       "card8_body": "Tehnisko problēmu novēršanai nav nepieciešama trešo pušu attālās piekļuves programmatūra. Pēc savstarpēja apstiprinājuma speciālists var izveidot tiešraides attālās darbvirsmas sesiju ar jūsu ierīci un tieši veikt tehniskos labojumus. Paroļu un personas informācijas lauki speciālista ekrānā tiek automātiski aizklāti.",
       "card9_title": "9. Sistēmas un kļūdu diagnostikas pievienošana",
@@ -432,7 +432,7 @@
       "card12_body": "Kad jūsu pieprasījums ir atrisināts, varat novērtēt saņemto atbalstu no 1 līdz 5 zvaigznēm un dalīties savās atsauksmēs. Varat arī izmantot QR koda ikonu sākuma ekrānā, lai dažu sekunžu laikā ar kameru noskenētu ierīces, inventāra vai pieteikuma QR kodus."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk sistēmas diagnostikas pakotne (.txt / .json)",
+      "file_picker_desc": "WhiteDesk sistēmas diagnostikas pakotne",
       "export_dialog_title": "Eksportēt sistēmas diagnostiku",
       "badge_navigation": "EKRĀNS",
       "badge_action": "DARBĪBA",
@@ -512,14 +512,14 @@
       "card2_title": "2. Pilnīga šifrēšana (E2EE)",
       "card2_body": "Visi atbalsta pieteikumi, ziņojumi un failu pielikumi (kamera, fotoattēli, PDF) pirms nosūtīšanas klienta ierīcē tiek šifrēti, izmantojot AES-256-GCM un Curve25519 standartus. Serveri un datubāzes pārsūta tikai neizlasāmus šifrēta teksta blokus; pat serveru administratori nekad nevar apskatīt ziņojumu saturu.",
       "card3_title": "3. Reāllaika balss un rācijas drošība",
-      "card3_body": "Balss zvani notiek pilnībā šifrēti tieši pa WebRTC P2P tuneli. Rācijas (PTT) audio ieraksti tiek aizzīmogoti tikai ar pieteikuma atslēgu un saņēmēja ierīcē tiek neatgriezeniski iznīcināti no RAM un krātuves uzreiz pēc atskaņošanas.",
+      "card3_body": "Balss zvani notiek pilnībā šifrēti tieši pa WebRTC P2P tuneli. Rācijas audio ieraksti tiek aizzīmogoti tikai ar pieteikuma atslēgu un saņēmēja ierīcē tiek neatgriezeniski iznīcināti no RAM un krātuves uzreiz pēc atskaņošanas.",
       "card4_title": "4. Kriptogrāfisko atslēgu iznīcināšana (Pašiznīcināšanās)",
       "card4_body": "Atrisināto un aizvērto pieteikumu simetriskās sesijas atslēgas tiek neatgriezeniski izdzēstas (CryptoKey.destroy) no ierīču drošās aparatūras atslēgu krātuves, tiklīdz beidzas konfigurētais glabāšanas periods (24 stundas, 72 stundas vai 7 dienas). Dati ar beigušos termiņu pārvēršas neatšifrējamā troksnī.",
       "card5_title": "5. Nemainīguma pierādījums (Kriptogrāfiskās kvītis)",
       "card5_body": "Aizvērtajiem pieteikumiem no visu ziņojumu jaucējkodu hronoloģiskās secības tiek aprēķināts Merkle saknes nospiedums. Aizzīmogota ar pušu digitālajiem parakstiem, .json nemainīguma kvīts kalpo kā pret viltojumiem drošs pierādījums, ko ne pakalpojuma sniedzējs, ne lietotājs nevar vienpusēji mainīt.",
       "card6_title": "6. Bez reklāmām un trešo pušu izsekotājiem",
       "card6_body": "WhiteDesk nesatur reklāmas bibliotēkas, lietotāju uzvedības analītikas SDK vai datu brokeru integrācijas. Tas ir 100% saderīgs ar Google Play Store un Apple App Store privātuma prasībām.",
-      "card7_title": "7. Datu dzēšana un lietotāju tiesības (VDAR / KVKK)",
+      "card7_title": "7. Datu dzēšana un lietotāju tiesības",
       "card7_body": "Lietotāji var jebkurā laikā izdzēst visas vietējās kriptogrāfiskās atslēgas no savas ierīces, notīrot lietotnes datus. Tā kā sistēmā netiek glabāti personas identitātes dati, dzēšana tiek pabeigta kriptogrāfiski un acumirklī."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Tehniska problēma",
     "cat_fatura": "Licence un norēķini",
     "cat_oneri": "Funkcijas pieprasījums",
-    "cat_kurumsal": "Uzņēmuma vadība"
+    "cat_kurumsal": "Uzņēmuma vadība",
+    "attachmentLimitTitle": "Pārsniegts pielikumu ierobežojums",
+    "attachmentLimitDesc": "Atlasītie faili pārsniedz atļauto pielikumu ierobežojumu. Atļautais ierobežojums: {limitMb} MB / {maxCount} pielikumi. Lai turpinātu, samaziniet failu skaitu vai kopējo lielumu."
   },
   "license": {
     "grace_acknowledge_btn": "Sapratu",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Integritātes pierādījums (Kriptogrāfiskā kvīts)",
         "description": "Katram aizvērtam pieteikumam abu pušu ierīcēs ģenerē savstarpēji verificējamu matemātisku aizvēršanas kopsavilkumu.",
-        "auto_download_label": "Automātiski lejupielādēt integritātes kvīti (.json), kad pieteikums tiek aizvērts"
+        "auto_download_label": "Automātiski lejupielādēt integritātes kvīti, kad pieteikums tiek aizvērts"
       },
       "user_preferences": {
         "title": "Paplašinātās preferences",

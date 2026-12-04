@@ -95,6 +95,22 @@ export function resolveWarningIntervals(
   return !isNaN(n) && n > 0 && n !== 12 && n !== 48 ? n : 24;
 }
 
+export function resolvePlanAttachmentLimits(
+  planId: string,
+  dbLimitMb?: any,
+  dbMaxCount?: any
+): { fileTransferLimitMb: number; noAttachmentLimit: number } {
+  const cleanPlan = (planId || 'trial').toLowerCase();
+  const defaultMb = cleanPlan === 'live' ? 120 : cleanPlan === 'core' ? 60 : 25;
+  const defaultCount = cleanPlan === 'live' ? 10 : cleanPlan === 'core' ? 5 : 2;
+  const parsedMb = Number(dbLimitMb);
+  const parsedCount = Number(dbMaxCount);
+  return {
+    fileTransferLimitMb: !isNaN(parsedMb) && parsedMb > 0 ? parsedMb : defaultMb,
+    noAttachmentLimit: !isNaN(parsedCount) && parsedCount > 0 ? parsedCount : defaultCount,
+  };
+}
+
 export function computeDynamicLicenseState(lic: TenantLicenseData): TenantLicenseData {
   const now = Date.now();
   const isTrialPlan = lic.planId === 'trial';
@@ -1284,6 +1300,21 @@ export const helpDeskLicenseService = {
       } catch {}
     }
     if (!cleanId || cleanId === 'all') {
+      try {
+        const ownId = await SafeSecureStore.getItemAsync(STORAGE_KEYS.OWN_WHITE_ID);
+        if (ownId && ownId.trim()) {
+          const ownBlind = WhiteDeskCrypto.generateBlindId(ownId.trim());
+          const rows = await executeSql(
+            `SELECT enterprise_blind_id FROM whitedesk_admins WHERE admin_blind_id = ${escapeSqlString(ownBlind)} AND enterprise_blind_id IS NOT NULL AND enterprise_blind_id != '' LIMIT 1;`
+          );
+          const dbEntId = rows?.[0]?.enterprise_blind_id;
+          if (dbEntId && String(dbEntId).trim() && String(dbEntId).trim() !== 'all' && String(dbEntId).trim() !== 'default') {
+            cleanId = String(dbEntId).trim();
+          }
+        }
+      } catch {}
+    }
+    if (!cleanId || cleanId === 'all') {
       cleanId = 'default';
     }
     if (cleanId === 'blind_thewhite_root' || cleanId === 'thewhite') {
@@ -1306,7 +1337,8 @@ export const helpDeskLicenseService = {
                COALESCE(e.billing_cycle, 'monthly') as resolved_billing_cycle,
                e.subscription_start_at, e.subscription_end_at,
                p.name as plan_name, p.tier_level, p.monthly_price, p.annual_price,
-               p.features, p.grace_period, p.grace_period_warning_interval
+               p.features, p.grace_period, p.grace_period_warning_interval,
+               p.file_transfer_limit, p.no_attachment_limit
         FROM whitedesk_enterprises e
         LEFT JOIN whitedesk_license_plans p ON COALESCE(e.plan_id, 'trial') = p.id
         WHERE e.enterprise_blind_id = ${escapeSqlString(cleanId)}
@@ -1358,6 +1390,12 @@ export const helpDeskLicenseService = {
         const trialEndAt = planId === 'trial' ? subscriptionEndAt : undefined;
         const graceEndsAt = subscriptionEndAt ? subscriptionEndAt + gracePeriodDays * 24 * 60 * 60 * 1000 : undefined;
 
+        const attachmentLimits = resolvePlanAttachmentLimits(
+          planId,
+          r.file_transfer_limit,
+          r.no_attachment_limit
+        );
+
         const computed = computeDynamicLicenseState({
           enterpriseBlindId: String(r.enterprise_blind_id || cleanId),
           planId,
@@ -1384,6 +1422,8 @@ export const helpDeskLicenseService = {
           graceEndsAt,
           hasRemoteDesktop: planId !== 'core',
           hasAuditLogs: planId !== 'core',
+          fileTransferLimitMb: attachmentLimits.fileTransferLimitMb,
+          noAttachmentLimit: attachmentLimits.noAttachmentLimit,
         });
 
         await keystoreConfigVault.setTenantLicense(cleanId, computed);
@@ -1631,30 +1671,45 @@ export const helpDeskLicenseService = {
         : 'Whitechain';
       const isFounderTenant = cleanId === 'blind_11fcac28453c3eaa3a06a5db6caf4ca1' ? 1 : 0;
 
-      // Upsert directly into consolidated whitedesk_enterprises table (grace_period lives in whitedesk_license_plans)
-      await executeSql(`
-        INSERT INTO whitedesk_enterprises (
-          enterprise_blind_id, name, org_pub, is_founder_tenant,
-          plan_id, billing_cycle,
-          subscription_start_at, subscription_end_at,
-          created_at
-        ) VALUES (
-          ${escapeSqlString(cleanId)},
-          ${escapeSqlString(defaultEntName)},
-          '',
-          ${isFounderTenant},
-          ${escapeSqlString(targetPlanId)},
-          ${escapeSqlString(billingCycle)},
-          ${escapeSqlString(subStartIso)},
-          ${escapeSqlString(subEndIso)},
-          ${now}
-        )
-        ON CONFLICT (enterprise_blind_id) DO UPDATE SET
-          plan_id = EXCLUDED.plan_id,
-          billing_cycle = EXCLUDED.billing_cycle,
-          subscription_start_at = EXCLUDED.subscription_start_at,
-          subscription_end_at = EXCLUDED.subscription_end_at;
-      `);
+      // Check if tenant row already exists in whitedesk_enterprises (preserving its canonical name & fields)
+      const existingRows = await executeSql(
+        `SELECT enterprise_blind_id, name FROM whitedesk_enterprises WHERE enterprise_blind_id = ${escapeSqlString(cleanId)} LIMIT 1;`
+      );
+      if (existingRows && existingRows.length > 0) {
+        await executeSql(`
+          UPDATE whitedesk_enterprises SET
+            plan_id = ${escapeSqlString(targetPlanId)},
+            billing_cycle = ${escapeSqlString(billingCycle)},
+            subscription_start_at = ${escapeSqlString(subStartIso)},
+            subscription_end_at = ${escapeSqlString(subEndIso)}
+          WHERE enterprise_blind_id = ${escapeSqlString(cleanId)};
+        `);
+      } else {
+        // Insert new row only if enterprise does not exist yet in D1
+        await executeSql(`
+          INSERT INTO whitedesk_enterprises (
+            enterprise_blind_id, name, org_pub, is_founder_tenant,
+            plan_id, billing_cycle,
+            subscription_start_at, subscription_end_at,
+            created_at
+          ) VALUES (
+            ${escapeSqlString(cleanId)},
+            ${escapeSqlString(defaultEntName)},
+            '',
+            ${isFounderTenant},
+            ${escapeSqlString(targetPlanId)},
+            ${escapeSqlString(billingCycle)},
+            ${escapeSqlString(subStartIso)},
+            ${escapeSqlString(subEndIso)},
+            ${now}
+          )
+          ON CONFLICT (enterprise_blind_id) DO UPDATE SET
+            plan_id = EXCLUDED.plan_id,
+            billing_cycle = EXCLUDED.billing_cycle,
+            subscription_start_at = EXCLUDED.subscription_start_at,
+            subscription_end_at = EXCLUDED.subscription_end_at;
+        `);
+      }
 
       // Immediately construct and persist the upgraded license into local device vault
       const isLive = targetPlanId === 'live';
@@ -1677,6 +1732,7 @@ export const helpDeskLicenseService = {
         graceEndsAt: graceEnd,
         hasRemoteDesktop: isLive,
         hasAuditLogs: isLive,
+        ...resolvePlanAttachmentLimits(targetPlanId),
       });
 
       await keystoreConfigVault.setTenantLicense(cleanId, optimisticLicense);

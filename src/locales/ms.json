@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Penyerahan tiket tidak tersedia apabila kemasukan nama penuh dilumpuhkan.",
     "err_transfer_disabled_title": "Penyerahan Tidak Tersedia",
     "grantAuthority": "Benarkan",
-    "integrity_receipt_dialog_title": "Resit Integriti Kriptografi (.json)",
+    "integrity_receipt_dialog_title": "Resit Integriti Kriptografi",
     "invalid_code_title": "Kod Tidak Sah",
     "license_file_customer_note1": "Dengan mengesahkan kunci ini di bahagian Naik Taraf Lesen,",
     "license_file_customer_note2": "anda boleh mengaktifkan kuota pelanggan 25 pengguna anda dengan serta-merta.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Pengaburan Automatik Data Sensitif pada Peranti",
       "card6_body": "Nombor kad kredit, nombor pengenalan kebangsaan, butiran akaun bank (IBAN), atau kata laluan yang ditaip ke dalam kotak mesej dikesan oleh penapis keselamatan tempatan sebelum meninggalkan peranti anda. Data sensitif tidak pernah dihantar ke pelayan dalam teks biasa; ia dikaburkan secara automatik dengan tanda bintang pada peranti anda untuk melindungi privasi anda.",
       "card7_title": "7. Panggilan Suara Dalam Tiket & Tekan-untuk-Bercakap",
-      "card7_body": "Anda boleh menggunakan dua saluran komunikasi suara masa nyata semasa sesi sokongan:\n\n• Panggilan Suara Langsung Tersulit: Ketik ikon telefon di penjuru kanan atas skrin tiket untuk memulakan panggilan suara terus dengan pakar. Sebaik sahaja diterima, talian audio tersulit rakan-ke-rakan terus diwujudkan antara peranti.\n• Tekan-untuk-Bercakap (PTT): Tekan dan tahan ikon mikrofon pada bar atas untuk merakam dan menghantar audio sehingga 15 saat. Sebaik sahaja anda melepaskan jari anda, audio disulitkan dan dihantar kepada pakar. Leret jari anda menjauh untuk membatalkan sebelum melepaskannya.\n• Pemusnahan Audio Sifar Jejak: Letusan audio tekan-untuk-bercakap yang dihantar tidak pernah disimpan pada mana-mana pelayan. Sebaik sahaja main balik selesai, rakaman audio diracik secara kekal daripada memori dan cakera peranti.",
+      "card7_body": "Anda boleh menggunakan dua saluran komunikasi suara masa nyata semasa sesi sokongan:\n\n• Panggilan Suara Langsung Tersulit: Ketik ikon telefon di penjuru kanan atas skrin tiket untuk memulakan panggilan suara terus dengan pakar. Sebaik sahaja diterima, talian audio tersulit rakan-ke-rakan terus diwujudkan antara peranti.\n• Tekan-untuk-Bercakap: Tekan dan tahan ikon mikrofon pada bar atas untuk merakam dan menghantar audio sehingga 15 saat. Sebaik sahaja anda melepaskan jari anda, audio disulitkan dan dihantar kepada pakar. Leret jari anda menjauh untuk membatalkan sebelum melepaskannya.\n• Pemusnahan Audio Sifar Jejak: Letusan audio tekan-untuk-bercakap yang dihantar tidak pernah disimpan pada mana-mana pelayan. Sebaik sahaja main balik selesai, rakaman audio diracik secara kekal daripada memori dan cakera peranti.",
       "card8_title": "8. Sokongan Desktop Jauh",
       "card8_body": "Tiada perisian akses jauh pihak ketiga diperlukan untuk penyelesaian masalah teknikal. Atas kelulusan bersama, pakar boleh mewujudkan sesi desktop jauh secara langsung ke peranti anda dan melakukan pembaikan teknikal secara terus. Medan kata laluan dan maklumat peribadi digelapkan secara automatik pada skrin pakar.",
       "card9_title": "9. Melampirkan Diagnostik Sistem & Ralat",
@@ -432,7 +432,7 @@
       "card12_body": "Sebaik sahaja permintaan anda diselesaikan, anda boleh menilai sokongan yang anda terima daripada 1 hingga 5 bintang dan berkongsi maklum balas anda. Anda juga boleh menggunakan ikon kod QR pada skrin utama untuk mengimbas kod QR peranti, inventori, atau tiket dalam beberapa saat dengan kamera anda."
     },
     "diagnostics": {
-      "file_picker_desc": "Pakej Diagnostik Sistem WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Pakej Diagnostik Sistem WhiteDesk",
       "export_dialog_title": "Eksport Diagnostik Sistem",
       "badge_navigation": "SKRIN",
       "badge_action": "TINDAKAN",
@@ -512,14 +512,14 @@
       "card2_title": "2. Penyulitan Hujung-ke-Hujung (E2EE)",
       "card2_body": "Semua tiket sokongan, mesej, dan lampiran fail (kamera, foto, PDF) disulitkan pada peranti klien menggunakan piawaian AES-256-GCM dan Curve25519 sebelum penghantaran. Pelayan dan pangkalan data hanya menyampaikan blok teks sifer yang tidak boleh dibaca; malah pentadbir pelayan tidak pernah dapat melihat kandungan mesej.",
       "card3_title": "3. Keselamatan Suara & Radio Masa Nyata",
-      "card3_body": "Panggilan suara berlangsung secara tersulit hujung-ke-hujung terus melalui terowong P2P WebRTC. Letusan audio Tekan-untuk-Bercakap (PTT) dimeterai secara eksklusif dengan kunci tiket dan dimusnahkan secara kekal daripada RAM dan storan sebaik sahaja dimainkan pada peranti penerima.",
+      "card3_body": "Panggilan suara berlangsung secara tersulit hujung-ke-hujung terus melalui terowong P2P WebRTC. Letusan audio Tekan-untuk-Bercakap dimeterai secara eksklusif dengan kunci tiket dan dimusnahkan secara kekal daripada RAM dan storan sebaik sahaja dimainkan pada peranti penerima.",
       "card4_title": "4. Pemusnahan Kunci Kriptografi (Musnah Sendiri)",
       "card4_body": "Kunci sesi simetri bagi tiket yang diselesaikan dan ditutup dipadamkan secara kekal (CryptoKey.destroy) daripada stor kunci perkakasan selamat peranti sebaik sahaja tempoh penyimpanan yang dikonfigurasikan (24 jam, 72 jam, atau 7 hari) tamat. Data yang tamat tempoh bertukar menjadi hingar yang tidak dapat dinyahsulit.",
       "card5_title": "5. Bukti Ketidakbolehubahan (Resit Kriptografi)",
       "card5_body": "Untuk tiket yang ditutup, Intisari Akar Merkle dikira daripada urutan kronologi semua cincangan mesej. Dimeterai dengan tandatangan digital pihak-pihak berkaitan, Resit Ketidakbolehubahan .json berfungsi sebagai bukti kalis usikan yang tidak boleh diubah secara sepihak oleh penyedia perkhidmatan mahupun pengguna.",
       "card6_title": "6. Tiada Iklan atau Penjejak Pihak Ketiga",
       "card6_body": "WhiteDesk tidak mengandungi pustaka pengiklanan, SDK analitik tingkah laku pengguna, atau integrasi broker data. Ia 100% mematuhi keperluan privasi Google Play Store dan Apple App Store.",
-      "card7_title": "7. Pemadaman Data & Hak Pengguna (GDPR / KVKK)",
+      "card7_title": "7. Pemadaman Data & Hak Pengguna",
       "card7_body": "Pengguna boleh memadamkan semua kunci kriptografi tempatan daripada peranti mereka pada bila-bila masa dengan mengosongkan data aplikasi. Oleh sebab tiada data identiti peribadi disimpan dalam sistem, pemadaman diselesaikan secara kriptografi dan serta-merta."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Isu Teknikal",
     "cat_fatura": "Lesen & Pengebilan",
     "cat_oneri": "Permintaan Ciri",
-    "cat_kurumsal": "Pentadbir Perusahaan"
+    "cat_kurumsal": "Pentadbir Perusahaan",
+    "attachmentLimitTitle": "Had lampiran melebihi batas",
+    "attachmentLimitDesc": "Fail yang dipilih melebihi had lampiran yang dibenarkan. Had dibenarkan: {limitMb} MB / {maxCount} lampiran. Kurangkan bilangan fail atau jumlah saiz untuk meneruskan."
   },
   "license": {
     "grace_acknowledge_btn": "Faham",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Bukti Integriti (Resit Kriptografi)",
         "description": "Menjana intisari penutupan matematik yang boleh disahkan bersama pada peranti kedua-dua pihak untuk setiap tiket yang ditutup.",
-        "auto_download_label": "Muat turun Resit Integriti (.json) secara automatik apabila tiket ditutup"
+        "auto_download_label": "Muat turun Resit Integriti secara automatik apabila tiket ditutup"
       },
       "user_preferences": {
         "title": "Keutamaan Lanjutan",

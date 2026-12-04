@@ -42,6 +42,8 @@ export interface TenantLicenseData {
   isGraceExpired?: boolean;
   hasRemoteDesktop: boolean;
   hasAuditLogs: boolean;
+  fileTransferLimitMb?: number;
+  noAttachmentLimit?: number;
   updatedAt?: number;
 }
 

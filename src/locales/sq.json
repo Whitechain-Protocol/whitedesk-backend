@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Dorëzimi i biletës nuk është i disponueshëm kur shkrimi i emrit të plotë është i çaktivizuar.",
     "err_transfer_disabled_title": "Dorëzimi i padisponueshëm",
     "grantAuthority": "Autorizo",
-    "integrity_receipt_dialog_title": "Faturë kriptografike e integritetit (.json)",
+    "integrity_receipt_dialog_title": "Faturë kriptografike e integritetit",
     "invalid_code_title": "Kod i pavlefshëm",
     "license_file_customer_note1": "Duke verifikuar këtë çelës në seksionin Përmirësimi i licencës,",
     "license_file_customer_note2": "mund të aktivizoni menjëherë kuotën tuaj prej 25 klientësh.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Maskimi automatik në pajisje i të dhënave të ndjeshme",
       "card6_body": "Numrat e kartave të kreditit, numrat e kartës së identitetit, të dhënat e llogarisë bankare (IBAN) ose fjalëkalimet e shtypura në kutinë e mesazhit zbulohen nga filtrat lokalë të sigurisë përpara se të lënë pajisjen tuaj. Të dhënat e ndjeshme nuk dërgohen kurrë në server në tekst të thjeshtë; ato maskohen automatikisht me yje në pajisjen tuaj për të mbrojtur privatësinë tuaj.",
       "card7_title": "7. Thirrjet zanore në biletë & shtyp-për-të-folur",
-      "card7_body": "Mund të përdorni dy kanale komunikimi me zë në kohë reale gjatë sesioneve të mbështetjes:\n\n• Thirrje zanore e drejtpërdrejtë dhe e koduar: Prekni ikonën e telefonit lart djathtas në ekranin e biletës për të nisur një thirrje zanore të drejtpërdrejtë me specialistin. Pasi pranohet, vendoset një linjë audioje e koduar e drejtpërdrejtë pikë më pikë midis pajisjeve.\n• Shtyp-për-të-folur (PTT): Shtypni dhe mbani të shtypur ikonën e mikrofonit në shiritin e sipërm për të regjistruar dhe dërguar deri në 15 sekonda audio. Sapo lëshoni gishtin, audioja kodohet dhe transmetohet te specialisti. Rrëshqitni gishtin larg për ta anuluar përpara lëshimit.\n• Shkatërrimi i audios pa lënë gjurmë: Regjistrimet audio të transmetuara shtyp-për-të-folur nuk ruhen kurrë në asnjë server. Sapo përfundon riprodhimi, regjistrimi audio shkatërrohet përgjithmonë si nga kujtesa e pajisjes ashtu edhe nga disku.",
+      "card7_body": "Mund të përdorni dy kanale komunikimi me zë në kohë reale gjatë sesioneve të mbështetjes:\n\n• Thirrje zanore e drejtpërdrejtë dhe e koduar: Prekni ikonën e telefonit lart djathtas në ekranin e biletës për të nisur një thirrje zanore të drejtpërdrejtë me specialistin. Pasi pranohet, vendoset një linjë audioje e koduar e drejtpërdrejtë pikë më pikë midis pajisjeve.\n• Shtyp-për-të-folur: Shtypni dhe mbani të shtypur ikonën e mikrofonit në shiritin e sipërm për të regjistruar dhe dërguar deri në 15 sekonda audio. Sapo lëshoni gishtin, audioja kodohet dhe transmetohet te specialisti. Rrëshqitni gishtin larg për ta anuluar përpara lëshimit.\n• Shkatërrimi i audios pa lënë gjurmë: Regjistrimet audio të transmetuara shtyp-për-të-folur nuk ruhen kurrë në asnjë server. Sapo përfundon riprodhimi, regjistrimi audio shkatërrohet përgjithmonë si nga kujtesa e pajisjes ashtu edhe nga disku.",
       "card8_title": "8. Mbështetja e desktopit në distancë",
       "card8_body": "Nuk nevojitet asnjë softuer i palëve të treta për qasje në distancë për zgjidhjen e problemeve teknike. Me miratim të ndërsjellë, specialisti mund të krijojë një sesion të drejtpërdrejtë të desktopit në distancë në pajisjen tuaj dhe të kryejë riparime teknike drejtpërdrejt. Fushat e fjalëkalimeve dhe informacioneve personale errësohen automatikisht në ekranin e specialistit.",
       "card9_title": "9. Bashkëngjitja e diagnostikimit të sistemit & gabimeve",
@@ -432,7 +432,7 @@
       "card12_body": "Pasi të zgjidhet kërkesa juaj, mund ta vlerësoni mbështetjen që keni marrë nga 1 deri në 5 yje dhe të ndani komentet tuaja. Mund të përdorni gjithashtu ikonën e kodit QR në ekranin bazë për të skanuar kodet QR të pajisjeve, inventarit ose biletave në pak sekonda me kamerën tuaj."
     },
     "diagnostics": {
-      "file_picker_desc": "Paketa e diagnostikimit të sistemit WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Paketa e diagnostikimit të sistemit WhiteDesk",
       "export_dialog_title": "Eksporto diagnostikimin e sistemit",
       "badge_navigation": "EKRANI",
       "badge_action": "VEPRIMI",
@@ -512,14 +512,14 @@
       "card2_title": "2. Kriptimi skaj-më-skaj (E2EE)",
       "card2_body": "Të gjitha biletat e mbështetjes, mesazhet dhe bashkëngjitjet e skedarëve (kamera, foto, PDF) kodohen në pajisjen e klientit duke përdorur standardet AES-256-GCM dhe Curve25519 përpara transmetimit. Serverët dhe bazat e të dhënave transmetojnë vetëm blloqe teksti të koduar të palexueshëm; madje edhe administratorët e serverit nuk mund të shikojnë kurrë përmbajtjen e mesazheve.",
       "card3_title": "3. Siguria e zërit në kohë reale & e radios",
-      "card3_body": "Thirrjet zanore kryhen të koduara skaj-më-skaj drejtpërdrejt mbi një tunel WebRTC P2P. Regjistrimet audio të shtyp-për-të-folur (PTT) vulosen ekskluzivisht me çelësin e biletës dhe shkatërrohen përgjithmonë nga RAM-i dhe ruajtja menjëherë pas riprodhimit në pajisjen marrëse.",
+      "card3_body": "Thirrjet zanore kryhen të koduara skaj-më-skaj drejtpërdrejt mbi një tunel WebRTC P2P. Regjistrimet audio të shtyp-për-të-folur vulosen ekskluzivisht me çelësin e biletës dhe shkatërrohen përgjithmonë nga RAM-i dhe ruajtja menjëherë pas riprodhimit në pajisjen marrëse.",
       "card4_title": "4. Shkatërrimi i çelësit kriptografik (Vetëshkatërrim)",
       "card4_body": "Çelësat simetrikë të sesioneve të biletave të zgjidhura dhe të mbyllura fshihen përgjithmonë (CryptoKey.destroy) nga ruajtja e sigurt e pajisjes sapo të skadojë periudha e konfiguruar e ruajtjes (24 orë, 72 orë ose 7 ditë). Të dhënat e skaduara kthehen në zhurmë të padeshifrueshme.",
       "card5_title": "5. Dëshmia e pandryshueshmërisë (Faturat kriptografike)",
       "card5_body": "Për biletat e mbyllura, llogaritet një Merkle Root Digest nga sekuenca kronologjike e të gjitha kodeve hash të mesazheve. E vulosur me nënshkrimet dixhitale të palëve, Fatura e Pandryshueshmërisë .json shërben si provë e pacënueshme që nuk mund të ndryshohet në mënyrë të njëanshme as nga ofruesi i shërbimit dhe as nga përdoruesi.",
       "card6_title": "6. Pa reklama ose gjurmues të palëve të treta",
       "card6_body": "WhiteDesk nuk përmban biblioteka reklamash, paketa SDK të analizës së sjelljes së përdoruesit ose integrime me ndërmjetës të të dhënave. Është 100% në përputhje me kërkesat e privatësisë të Google Play Store dhe Apple App Store.",
-      "card7_title": "7. Fshirja e të dhënave & të drejtat e përdoruesit (GDPR / KVKK)",
+      "card7_title": "7. Fshirja e të dhënave & të drejtat e përdoruesit",
       "card7_body": "Përdoruesit mund t'i fshijnë të gjithë çelësat lokalë kriptografikë nga pajisja e tyre në çdo kohë duke pastruar të dhënat e aplikacionit. Pasi nuk mbahen të dhëna të identitetit personal në sistem, fshirja kryhet kriptografikisht dhe menjëherë."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Problem Teknik",
     "cat_fatura": "Licenca & Faturimi",
     "cat_oneri": "Kërkesë për veçori",
-    "cat_kurumsal": "Administrator i ndërmarrjes"
+    "cat_kurumsal": "Administrator i ndërmarrjes",
+    "attachmentLimitTitle": "Kufiri i bashkëngjitjeve u tejkalua",
+    "attachmentLimitDesc": "Skedarët e zgjedhur tejkalojnë kufirin e lejuar të bashkëngjitjeve. Kufiri i lejuar: {limitMb} MB / {maxCount} bashkëngjitje. Zvogëloni numrin e skedarëve ose madhësinë totale për të vazhduar."
   },
   "license": {
     "grace_acknowledge_btn": "E kuptova",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Dëshmi e integritetit (Faturë kriptografike)",
         "description": "Gjeneron një përmbledhje matematikore mbylljeje të verifikueshme reciprokisht në pajisjet e të dyja palëve për çdo biletë të mbyllur.",
-        "auto_download_label": "Shkarko automatikisht Faturën e Integritetit (.json) kur mbyllet bileta"
+        "auto_download_label": "Shkarko automatikisht Faturën e Integritetit kur mbyllet bileta"
       },
       "user_preferences": {
         "title": "Preferenca të përparuara",

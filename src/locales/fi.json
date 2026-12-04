@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Tukipyynnön siirto ei ole käytettävissä, kun koko nimen syöttö on poistettu käytöstä.",
     "err_transfer_disabled_title": "Siirto ei käytettävissä",
     "grantAuthority": "Valtuuta",
-    "integrity_receipt_dialog_title": "Kryptografinen eheyskuitti (.json)",
+    "integrity_receipt_dialog_title": "Kryptografinen eheyskuitti",
     "invalid_code_title": "Virheellinen koodi",
     "license_file_customer_note1": "Vahvistamalla tämän avaimen Lisenssipäivitys-osiossa",
     "license_file_customer_note2": "voit aktivoida 25 käyttäjän asiakaskiintiösi välittömästi.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Arkaluonteisten tietojen automaattinen peittäminen laitteessa",
       "card6_body": "Viestikenttään kirjoitetut maksukorttinumerot, henkilötunnukset, pankkitilinumerot (IBAN) tai salasanat tunnistetaan paikallisilla turvasuodattimilla ennen kuin ne lähtevät laitteeltasi. Arkaluonteisia tietoja ei koskaan lähetetä palvelimelle selkokielisinä, vaan ne peitetään automaattisesti tähtimerkeillä laitteellasi yksityisyytesi suojaamiseksi.",
       "card7_title": "7. Tukipyynnön sisäiset äänipuhelut ja pikapuhe",
-      "card7_body": "Voit käyttää kahta reaaliaikaista puheviestintäkanavaa tuki-istuntojen aikana:\n\n• Salattu reaaliaikainen äänipuhelu: Napauta puhelinkuvaketta tukipyyntönäytön oikeassa yläkulmassa aloittaaksesi suoran äänipuhelun asiantuntijan kanssa. Kun puhelu hyväksytään, laitteiden välille muodostetaan suora vertaisverkossa salattu äänilinja.\n• Pikapuhe (PTT): Pidä yläpalkin mikrofonikuvaketta painettuna tallentaaksesi ja lähettääksesi enintään 15 sekunnin ääniviestin. Heti kun vapautat sormesi, ääni salataan ja lähetetään asiantuntijalle. Voit peruuttaa tallennuksen liu'uttamalla sormesi sivuun ennen vapauttamista.\n• Jäljittämätön äänen tuhoaminen: Lähetettyjä pikapuheviestejä ei koskaan tallenneta millekkään palvelimelle. Kun toisto päättyy, äänitallenne silputaan pysyvästi sekä laitteen muistista että levyltä.",
+      "card7_body": "Voit käyttää kahta reaaliaikaista puheviestintäkanavaa tuki-istuntojen aikana:\n\n• Salattu reaaliaikainen äänipuhelu: Napauta puhelinkuvaketta tukipyyntönäytön oikeassa yläkulmassa aloittaaksesi suoran äänipuhelun asiantuntijan kanssa. Kun puhelu hyväksytään, laitteiden välille muodostetaan suora vertaisverkossa salattu äänilinja.\n• Pikapuhe: Pidä yläpalkin mikrofonikuvaketta painettuna tallentaaksesi ja lähettääksesi enintään 15 sekunnin ääniviestin. Heti kun vapautat sormesi, ääni salataan ja lähetetään asiantuntijalle. Voit peruuttaa tallennuksen liu'uttamalla sormesi sivuun ennen vapauttamista.\n• Jäljittämätön äänen tuhoaminen: Lähetettyjä pikapuheviestejä ei koskaan tallenneta millekkään palvelimelle. Kun toisto päättyy, äänitallenne silputaan pysyvästi sekä laitteen muistista että levyltä.",
       "card8_title": "8. Etätyöpöytätuki",
       "card8_body": "Tekniseen vianmääritykseen ei tarvita kolmannen osapuolen etähallintaohjelmistoja. Molemminpuolisella hyväksynnällä asiantuntija voi muodostaa reaaliaikaisen etätyöpöytäistunnon laitteeseesi ja tehdä tekniset korjaukset suoraan. Salasana- ja henkilötietokentät peitetään automaattisesti mustalla asiantuntijan näytöllä.",
       "card9_title": "9. Järjestelmä- ja virhediagnostiikan liittäminen",
@@ -432,7 +432,7 @@
       "card12_body": "Kun pyyntösi on ratkaistu, voit arvioida saamasi tuen 1–5 tähdellä ja antaa palautetta. Voit myös käyttää aloitusnäytön QR-koodikuvaketta skannataksesi laite-, inventaario- tai tukipyyntö-QR-koodeja muutamassa sekunnissa kamerallasi."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk-järjestelmädiagnostiikkapaketti (.txt / .json)",
+      "file_picker_desc": "WhiteDesk-järjestelmädiagnostiikkapaketti",
       "export_dialog_title": "Vie järjestelmädiagnostiikka",
       "badge_navigation": "NÄYTTÖ",
       "badge_action": "TOIMINTO",
@@ -512,14 +512,14 @@
       "card2_title": "2. Päästä päähän -salaus (E2EE)",
       "card2_body": "Kaikki tukipyynnöt, viestit ja tiedostoliitteet (kamera, valokuvat, PDF-tiedostot) salataan asiakaslaitteella AES-256-GCM- ja Curve25519-standardeilla ennen lähetystä. Palvelimet ja tietokannat välittävät vain lukukelvottomia salatekstilohkoja; edes palvelimen ylläpitäjät eivät voi koskaan nähdä viestien sisältöä.",
       "card3_title": "3. Reaaliaikainen puhe- ja radioturvallisuus",
-      "card3_body": "Äänipuhelut käydään päästä päähän -salattuina suoraan WebRTC P2P -tunnelin kautta. Pikapuheen (PTT) äänipurskeet sinetöidään yksinomaan tukipyyntöavaimella ja tuhotaan pysyvästi keskusmuistista ja tallennustilasta välittömästi toiston jälkeen vastaanottavassa laitteessa.",
+      "card3_body": "Äänipuhelut käydään päästä päähän -salattuina suoraan WebRTC P2P -tunnelin kautta. Pikapuheen äänipurskeet sinetöidään yksinomaan tukipyyntöavaimella ja tuhotaan pysyvästi keskusmuistista ja tallennustilasta välittömästi toiston jälkeen vastaanottavassa laitteessa.",
       "card4_title": "4. Kryptografisten avainten tuhoaminen (Itsetuho)",
       "card4_body": "Ratkaistujen ja suljettujen tukipyyntöjen symmetriset istuntoavaimet pyyhitään pysyvästi (CryptoKey.destroy) laitteiden suojatusta laitteistoavainsäilöstä, kun määritetty säilytysaika (24 tuntia, 72 tuntia tai 7 päivää) umpeutuu. Vanhentunut data muuttuu tulkitsemattomaksi kohinaksi.",
       "card5_title": "5. Muuttumattomuustodiste (Kryptografiset kuitit)",
       "card5_body": "Suljetuille tukipyynnöille lasketaan Merkle-juuritiiviste kaikkien viestitiivisteiden aikajärjestyksestä. Osapuolten digitaalisilla allekirjoituksilla sinetöity .json-muuttumattomuuskuitti toimii väärentämättömänä todisteena, jota palveluntarjoaja tai käyttäjä ei voi yksipuolisesti muuttaa.",
       "card6_title": "6. Ei mainoksia tai kolmannen osapuolen seuraimia",
       "card6_body": "WhiteDesk ei sisällä mainoskirjastoja, käyttäjäanalytiikan SDK-paketteja eikä tietovälittäjäintegraatioita. Se täyttää 100-prosenttisesti Google Play -kaupan ja Apple App Storen tietosuojavaatimukset.",
-      "card7_title": "7. Tietojen poistaminen ja käyttäjän oikeudet (GDPR / Tietosuoja)",
+      "card7_title": "7. Tietojen poistaminen ja käyttäjän oikeudet",
       "card7_body": "Käyttäjät voivat poistaa kaikki paikalliset kryptografiset avaimet laitteeltaan milloin tahansa tyhjentämällä sovellustiedot. Koska järjestelmässä ei säilytetä henkilötietoja, poisto toteutuu kryptografisesti ja välittömästi."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Tekninen ongelma",
     "cat_fatura": "Lisenssi ja laskutus",
     "cat_oneri": "Ominaisuustoive",
-    "cat_kurumsal": "Yrityksen ylläpito"
+    "cat_kurumsal": "Yrityksen ylläpito",
+    "attachmentLimitTitle": "Liiterajoitus ylitetty",
+    "attachmentLimitDesc": "Valitut tiedostot ylittävät sallitun liiterajoituksen. Sallittu rajoitus: {limitMb} Mt / {maxCount} liitettä. Vähennä tiedostojen määrää tai kokonaiskokoa jatkaaksesi."
   },
   "license": {
     "grace_acknowledge_btn": "Selvä",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Eheystodiste (Kryptografinen kuitti)",
         "description": "Luo molemminpuolisesti todennettavan matemaattisen sulkemistiivisteen molempien osapuolten laitteille jokaisesta suljetusta tukipyynnöstä.",
-        "auto_download_label": "Lataa eheyskuitti (.json) automaattisesti, kun tukipyyntö sulkeutuu"
+        "auto_download_label": "Lataa eheyskuitti automaattisesti, kun tukipyyntö sulkeutuu"
       },
       "user_preferences": {
         "title": "Lisäasetukset",

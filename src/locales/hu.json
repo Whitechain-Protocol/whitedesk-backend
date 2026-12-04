@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "A hibajegy átadása nem érhető el, ha a teljes név megadása le van tiltva.",
     "err_transfer_disabled_title": "Átadás nem érhető el",
     "grantAuthority": "Felhatalmazás",
-    "integrity_receipt_dialog_title": "Kriptográfiai integritási nyugta (.json)",
+    "integrity_receipt_dialog_title": "Kriptográfiai integritási nyugta",
     "invalid_code_title": "Érvénytelen kód",
     "license_file_customer_note1": "Ha ellenőrzi ezt a kulcsot a Licencfrissítés részben,",
     "license_file_customer_note2": "azonnal aktiválhatja a 25 felhasználós ügyfélkvótáját.",
@@ -399,7 +399,7 @@
       "card13_title": "13. Szövetségi adatbegyűjtés (FDH) és FDH-ellenőrzési pult",
       "card13_body": "• Hol állítható be: 3 pontos menü > „Szövetségi adatbegyűjtés” és „FDH-lekérdezés”.\n• Paraméterek: Céladminisztrátor kiválasztása, felhasználói hatókör, önálló helyi adatbázis-exportálás.\n• Hogyan működik: Annak érdekében, hogy a vállalati adatok harmadik fél szervereitől függetlenül szuverének maradjanak, minden hibajegy, privát suttogás és fájlmelléklet egyetlen érintéssel helyi adatbázisba gyűjthető. A teljes archívum még offline állapotban is szűrhető és jelenthető az FDH-lekérdezés képernyőn.",
       "card14_title": "14. Licenc- és előfizetési pult",
-      "card14_body": "• Hol állítható be: 3 pontos menü > „Licenc és előfizetés” (Kizárólag a Globális adminisztrátor számára látható; a többi felhasználó elől teljesen rejtett).\n• Paraméterek:\n  - Core csomag: Helyi, eszközön történő AES-256 titkosítás, végpontok közötti titkosítás, nulla szerveradat, szövetségi adatbegyűjtés, automatikus eszközoldali PII-maszkolás, vakazonosító-védelem, rendszer- és hibadiagnosztika csatolása, kettős jóváhagyású jogosultsági várólista, mobil- és asztali kliensek, korlátlan adminisztrátor és felhasználó, kategória- és szervezetkezelés, fájl- és képernyőkép-mellékletek, fejlett auditálás és jelentéskészítés.\n  - Live csomag: Minden Core funkció, valamint távoli asztal, hibajegyen belüli hanghívások, hibajegyen belüli adóvevő (PTT) és rádióadás.\n  - Számlázási ciklus: Havi vagy éves (20% kedvezmény) számlázási lehetőségek.",
+      "card14_body": "• Hol állítható be: 3 pontos menü > „Licenc és előfizetés” (Kizárólag a Globális adminisztrátor számára látható; a többi felhasználó elől teljesen rejtett).\n• Paraméterek:\n - Core csomag: Helyi, eszközön történő AES-256 titkosítás, végpontok közötti titkosítás, nulla szerveradat, szövetségi adatbegyűjtés, automatikus eszközoldali PII-maszkolás, vakazonosító-védelem, rendszer- és hibadiagnosztika csatolása, kettős jóváhagyású jogosultsági várólista, mobil- és asztali kliensek, korlátlan adminisztrátor és felhasználó, kategória- és szervezetkezelés, fájl- és képernyőkép-mellékletek, fejlett auditálás és jelentéskészítés.\n - Live csomag: Minden Core funkció, valamint távoli asztal, hibajegyen belüli hanghívások, hibajegyen belüli adóvevő és rádióadás.\n - Számlázási ciklus: Havi vagy éves (20% kedvezmény) számlázási lehetőségek.",
       "card15_title": "15. Katasztrófa utáni helyreállítás és hardvereszköz-költöztetés",
       "card15_body": "• Hol állítható be: A licencadói kezelőkonzolon a „wdrun admin transfer” paranccsal.\n• Paraméterek: Meglévő vállalatnév és az új eszköz nyilvános kulcsú azonosítója.\n• Hogyan működik: Ha egy eszköz elvész, megsérül vagy új telefonra cserélik, az új eszköz nyilvános kulcsát be kell nyújtani a licencadónak. Ezzel az átvitellel minden korábbi hibajegy, részleg, beállítás és adminisztrátori jogosultság adatvesztés nélkül átkerül az új eszközre."
     },
@@ -419,7 +419,7 @@
       "card6_title": "6. Érzékeny adatok automatikus eszközoldali maszkolása",
       "card6_body": "Az üzenetmezőbe beírt bankkártyaszámokat, személyi azonosítókat, bankszámlaszámokat (IBAN) vagy jelszavakat a helyi biztonsági szűrők még az eszköz elhagyása előtt felismerik. Az érzékeny adatok soha nem kerülnek nyílt szövegként a szerverre; az adatvédelem érdekében automatikusan csillagokkal maszkolódnak az eszközén.",
       "card7_title": "7. Hibajegyen belüli hanghívások és adóvevő",
-      "card7_body": "A támogatási folyamat során két valós idejű hangkommunikációs csatornát használhat:\n\n• Titkosított élő hanghívás: Érintse meg a hibajegy-képernyő jobb felső sarkában található telefon ikont közvetlen hanghívás indításához a szakemberrel. Elfogadás után közvetlen, peer-to-peer titkosított hangvonal épül ki az eszközök között.\n• Adóvevő (PTT): Tartsa lenyomva a felső sávon lévő mikrofon ikont legfeljebb 15 másodperces hangfelvétel rögzítéséhez és elküldéséhez. Amint felengedi az ujját, a hang titkosítva továbbításra kerül a szakembernek. Elengedés előtt húzza el az ujját a megszakításhoz.\n• Nyommentes hangmegsemmisítés: Az elküldött adóvevős hangüzenetek soha nem tárolódnak semmilyen szerveren. A lejátszás befejezése után a hangfelvétel véglegesen megsemmisül mind az eszköz memóriájából, mind a tárhelyről.",
+      "card7_body": "A támogatási folyamat során két valós idejű hangkommunikációs csatornát használhat:\n\n• Titkosított élő hanghívás: Érintse meg a hibajegy-képernyő jobb felső sarkában található telefon ikont közvetlen hanghívás indításához a szakemberrel. Elfogadás után közvetlen, peer-to-peer titkosított hangvonal épül ki az eszközök között.\n• Adóvevő: Tartsa lenyomva a felső sávon lévő mikrofon ikont legfeljebb 15 másodperces hangfelvétel rögzítéséhez és elküldéséhez. Amint felengedi az ujját, a hang titkosítva továbbításra kerül a szakembernek. Elengedés előtt húzza el az ujját a megszakításhoz.\n• Nyommentes hangmegsemmisítés: Az elküldött adóvevős hangüzenetek soha nem tárolódnak semmilyen szerveren. A lejátszás befejezése után a hangfelvétel véglegesen megsemmisül mind az eszköz memóriájából, mind a tárhelyről.",
       "card8_title": "8. Távoli asztali támogatás",
       "card8_body": "A műszaki hibaelhárításhoz nincs szükség külső távoli elérési szoftverre. Kölcsönös jóváhagyás után a szakember élő távoli asztali munkamenetet létesíthet az Ön eszközével, és közvetlenül elvégezheti a műszaki javításokat. A jelszó- és személyesadat-mezők automatikusan elsötétülnek a szakember képernyőjén.",
       "card9_title": "9. Rendszer- és hibadiagnosztika csatolása",
@@ -432,7 +432,7 @@
       "card12_body": "Miután kérelme megoldódott, 1-től 5 csillagig értékelheti a kapott támogatást, és megoszthatja visszajelzését. A kezdőképernyőn található QR-kód ikonnal másodpercek alatt beolvashatja az eszköz-, leltár- vagy hibajegy-QR-kódokat a kamerájával."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk rendszerdiagnosztikai csomag (.txt / .json)",
+      "file_picker_desc": "WhiteDesk rendszerdiagnosztikai csomag",
       "export_dialog_title": "Rendszerdiagnosztika exportálása",
       "badge_navigation": "KÉPERNYŐ",
       "badge_action": "MŰVELET",
@@ -512,14 +512,14 @@
       "card2_title": "2. Végpontok közötti titkosítás (E2EE)",
       "card2_body": "Minden támogatási jegy, üzenet és fájlmelléklet (kamera, fényképek, PDF-ek) még a továbbítás előtt a klienseszközön kerül titkosításra AES-256-GCM és Curve25519 szabványokkal. A szerverek és adatbázisok kizárólag olvashatatlan titkosított adatblokkokat továbbítanak; még a szerveradminisztrátorok sem láthatják soha az üzenetek tartalmát.",
       "card3_title": "3. Valós idejű hang- és rádióbiztonság",
-      "card3_body": "A hanghívások végpontok között titkosítva, közvetlenül WebRTC P2P-alagúton keresztül zajlanak. Az adóvevős (PTT) hangüzenetek kizárólag a hibajegykulccsal vannak lezárva, és a fogadó eszközön történő lejátszás után azonnal és véglegesen megsemmisülnek a RAM-ból és a tárhelyről.",
+      "card3_body": "A hanghívások végpontok között titkosítva, közvetlenül WebRTC P2P-alagúton keresztül zajlanak. Az adóvevős hangüzenetek kizárólag a hibajegykulccsal vannak lezárva, és a fogadó eszközön történő lejátszás után azonnal és véglegesen megsemmisülnek a RAM-ból és a tárhelyről.",
       "card4_title": "4. Kriptográfiai kulcsmegsemmisítés (Önmegsemmisítés)",
       "card4_body": "A megoldott és lezárt hibajegyek szimmetrikus munkamenetkulcsai a beállított megőrzési időszak (24 óra, 72 óra vagy 7 nap) lejártával véglegesen törlődnek (CryptoKey.destroy) az eszközök biztonságos hardveres kulcstárából. A lejárt adatok megfejthetetlen zajjá alakulnak.",
       "card5_title": "5. Megváltoztathatatlanság igazolása (Kriptográfiai nyugták)",
       "card5_body": "A lezárt hibajegyeknél az összes üzenet-hash időrendi sorozatából Merkle-gyökérlenyomat készül. A felek digitális aláírásával lezárt .json megváltoztathatatlansági nyugta hamisításbiztos bizonyítékként szolgál, amelyet sem a szolgáltató, sem a felhasználó nem módosíthat egyoldalúan.",
       "card6_title": "6. Nincsenek hirdetések vagy harmadik fél nyomkövetők",
       "card6_body": "A WhiteDesk nem tartalmaz hirdetési könyvtárakat, felhasználói viselkedéselemző SDK-kat vagy adatbróker-integrációkat. 100%-ban megfelel a Google Play Áruház és az Apple App Store adatvédelmi követelményeinek.",
-      "card7_title": "7. Adattörlés és felhasználói jogok (GDPR / KVKK)",
+      "card7_title": "7. Adattörlés és felhasználói jogok",
       "card7_body": "A felhasználók az alkalmazásadatok törlésével bármikor eltávolíthatják az összes helyi kriptográfiai kulcsot az eszközükről. Mivel a rendszerben nem tárolódnak személyazonosító adatok, a törlés kriptográfiailag és azonnal végbemegy."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Műszaki probléma",
     "cat_fatura": "Licenc és számlázás",
     "cat_oneri": "Funkciókérés",
-    "cat_kurumsal": "Vállalati adminisztráció"
+    "cat_kurumsal": "Vállalati adminisztráció",
+    "attachmentLimitTitle": "Mellékletkorlát túllépve",
+    "attachmentLimitDesc": "A kijelölt fájlok meghaladják a megengedett mellékletkorlátot. Megengedett korlát: {limitMb} MB / {maxCount} melléklet. A folytatáshoz csökkentse a fájlok számát vagy a teljes méretet."
   },
   "license": {
     "grace_acknowledge_btn": "Értem",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Integritás igazolása (Kriptográfiai nyugta)",
         "description": "Minden lezárt hibajegyhez kölcsönösen ellenőrizhető matematikai lezárási lenyomatot generál mindkét fél eszközén.",
-        "auto_download_label": "Integritási nyugta (.json) automatikus letöltése a hibajegy lezárásakor"
+        "auto_download_label": "Integritási nyugta automatikus letöltése a hibajegy lezárásakor"
       },
       "user_preferences": {
         "title": "Speciális beállítások",

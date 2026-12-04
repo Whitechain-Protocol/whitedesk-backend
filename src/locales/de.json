@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Die Ticket-Übergabe ist nicht verfügbar, wenn die Namenseingabe deaktiviert ist.",
     "err_transfer_disabled_title": "Übergabe nicht verfügbar",
     "grantAuthority": "Autorisieren",
-    "integrity_receipt_dialog_title": "Kryptografischer Integritätsbeleg (.json)",
+    "integrity_receipt_dialog_title": "Kryptografischer Integritätsbeleg",
     "invalid_code_title": "Ungültiger Code",
     "license_file_customer_note1": "Durch Überprüfung dieses Schlüssels im Bereich Lizenz-Upgrade",
     "license_file_customer_note2": "können Sie Ihr Kundenkontingent (+25 Benutzer) sofort aktivieren.",
@@ -432,7 +432,7 @@
       "card12_body": "Sobald Ihre Anfrage gelöst ist, können Sie den erhaltenen Support mit 1 bis 5 Sternen bewerten und Ihr Feedback teilen. Zudem können Sie über das QR-Code-Symbol auf dem Startbildschirm Geräte-, Inventar- oder Ticket-QR-Codes sekundenschnell mit Ihrer Kamera scannen."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk-Systemdiagnosepaket (.txt / .json)",
+      "file_picker_desc": "WhiteDesk-Systemdiagnosepaket",
       "export_dialog_title": "Systemdiagnose exportieren",
       "badge_navigation": "BILDSCHIRM",
       "badge_action": "AKTION",
@@ -512,14 +512,14 @@
       "card2_title": "2. Ende-zu-Ende-Verschlüsselung (E2EE)",
       "card2_body": "Alle Support-Tickets, Nachrichten und Dateianhänge (Kamera, Fotos, PDFs) werden vor der Übertragung auf dem Client-Gerät nach AES-256-GCM- und Curve25519-Standards verschlüsselt. Server und Datenbanken leiten lediglich unlesbare Chiffretext-Blöcke weiter; selbst Serveradministratoren können Nachrichteninhalte niemals einsehen.",
       "card3_title": "3. Echtzeit-Sprach- & Funksicherheit",
-      "card3_body": "Sprachanrufe erfolgen Ende-zu-Ende-verschlüsselt direkt über einen WebRTC-P2P-Tunnel. Push-to-Talk-(PTT)-Sprachnachrichten werden ausschließlich mit dem Ticketschlüssel versiegelt und unmittelbar nach der Wiedergabe auf dem Empfängergerät dauerhaft aus dem Arbeitsspeicher (RAM) und Festspeicher vernichtet.",
+      "card3_body": "Sprachanrufe erfolgen Ende-zu-Ende-verschlüsselt direkt über einen WebRTC-P2P-Tunnel. Push-to-Talk--Sprachnachrichten werden ausschließlich mit dem Ticketschlüssel versiegelt und unmittelbar nach der Wiedergabe auf dem Empfängergerät dauerhaft aus dem Arbeitsspeicher (RAM) und Festspeicher vernichtet.",
       "card4_title": "4. Kryptografische Schlüsselvernichtung (Selbstzerstörung)",
       "card4_body": "Symmetrische Sitzungsschlüssel gelöster und geschlossener Tickets werden nach Ablauf der konfigurierten Aufbewahrungsfrist (24 Stunden, 72 Stunden oder 7 Tage) dauerhaft aus dem sicheren Hardware-Schlüsselspeicher der Geräte gelöscht (CryptoKey.destroy). Abgelaufene Daten verwandeln sich in unentschlüsselbares Rauschen.",
       "card5_title": "5. Nachweis der Unveränderlichkeit (Kryptografische Belege)",
       "card5_body": "Für geschlossene Tickets wird aus der chronologischen Abfolge aller Nachrichten-Hashes ein Merkle-Root-Digest berechnet. Versiegelt mit den digitalen Signaturen der Parteien dient der .json-Unveränderlichkeitsbeleg als manipulationssicherer Nachweis, der weder vom Dienstanbieter noch vom Benutzer einseitig verändert werden kann.",
       "card6_title": "6. Keine Werbung oder Drittanbieter-Tracker",
       "card6_body": "WhiteDesk enthält keinerlei Werbebibliotheken, SDKs zur Analyse des Nutzerverhaltens oder Datenbroker-Integrationen. Die Anwendung erfüllt zu 100 % die Datenschutzanforderungen des Google Play Store und Apple App Store.",
-      "card7_title": "7. Datenlöschung & Nutzerrechte (DSGVO / KVKK)",
+      "card7_title": "7. Datenlöschung & Nutzerrechte",
       "card7_body": "Benutzer können jederzeit durch Zurücksetzen der Anwendungsdaten sämtliche lokalen kryptografischen Schlüssel von ihrem Gerät löschen. Da im System keinerlei personenbezogene Identitätsdaten vorgehalten werden, erfolgt die Löschung kryptografisch und augenblicklich."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Technisches Problem",
     "cat_fatura": "Lizenz & Abrechnung",
     "cat_oneri": "Funktionswunsch",
-    "cat_kurumsal": "Unternehmens-Admin"
+    "cat_kurumsal": "Unternehmens-Admin",
+    "attachmentLimitTitle": "Anhangslimit überschritten",
+    "attachmentLimitDesc": "Die ausgewählten Dateien überschreiten das zulässige Anhangslimit. Zulässiges Limit: {limitMb} MB / {maxCount} Anhänge. Verringern Sie die Anzahl der Dateien oder die Gesamtgröße, um fortzufahren."
   },
   "license": {
     "grace_acknowledge_btn": "Verstanden",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Integritätsnachweis (Kryptografischer Beleg)",
         "description": "Erzeugt für jedes geschlossene Ticket auf den Geräten beider Parteien eine gegenseitig überprüfbare mathematische Abschluss-Prüfsumme.",
-        "auto_download_label": "Integritätsbeleg (.json) beim Schließen des Tickets automatisch herunterladen"
+        "auto_download_label": "Integritätsbeleg beim Schließen des Tickets automatisch herunterladen"
       },
       "user_preferences": {
         "title": "Erweiterte Einstellungen",

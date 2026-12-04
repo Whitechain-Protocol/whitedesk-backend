@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Předání požadavku není dostupné, pokud je zadávání celého jména vypnuto.",
     "err_transfer_disabled_title": "Předání nedostupné",
     "grantAuthority": "Autorizovat",
-    "integrity_receipt_dialog_title": "Kryptografické potvrzení integrity (.json)",
+    "integrity_receipt_dialog_title": "Kryptografické potvrzení integrity",
     "invalid_code_title": "Neplatný kód",
     "license_file_customer_note1": "Ověřením tohoto klíče v sekci Rozšíření licence",
     "license_file_customer_note2": "můžete okamžitě aktivovat kvótu pro 25 zákazníků.",
@@ -399,7 +399,7 @@
       "card13_title": "13. Federální sběr dat (FDH) a auditní pracoviště FDH",
       "card13_body": "• Kde nastavit: Nabídka se 3 tečkami > „Federální sběr dat“ a „FDH Audit“.\n• Parametry: Výběr cílových správců, rozsah uživatelů, samostatný export místní databáze.\n• Jak to funguje: Aby zůstala podniková data suverénní bez závislosti na serverech třetích stran, jsou všechny požadavky, soukromé šepoty a přílohy souborů jedním klepnutím staženy do místní databáze. I v režimu offline lze celý archiv filtrovat a vykazovat přes obrazovku FDH Auditu.",
       "card14_title": "14. Pracoviště licencí a předplatného",
-      "card14_body": "• Kde nastavit: Nabídka se 3 tečkami > „Licence a předplatné“ (Viditelné výhradně pro Globálního správce; před ostatními uživateli zcela skryto).\n• Parametry:\n  - Plán Core: Místní šifrování AES-256 v zařízení, koncové šifrování, nulová data na serverech, federální sběr dat, automatické maskování osobních údajů v zařízení, ochrana slepé identity, připojení diagnostiky systému a chyb, autorizační fronta s dvojím schválením, mobilní a desktopoví klienti, neomezený počet správců a uživatelů, správa kategorií a organizace, přílohy souborů a snímků obrazovky, pokročilý audit a reporting.\n  - Plán Live: Všechny funkce plánu Core plus vzdálená plocha, hlasové hovory v požadavcích, komunikace Stiskni a mluv (PTT) v požadavcích a rádiové vysílání.\n  - Fakturační cyklus: Měsíční nebo roční (20% sleva) možnosti fakturace.",
+      "card14_body": "• Kde nastavit: Nabídka se 3 tečkami > „Licence a předplatné“ (Viditelné výhradně pro Globálního správce; před ostatními uživateli zcela skryto).\n• Parametry:\n - Plán Core: Místní šifrování AES-256 v zařízení, koncové šifrování, nulová data na serverech, federální sběr dat, automatické maskování osobních údajů v zařízení, ochrana slepé identity, připojení diagnostiky systému a chyb, autorizační fronta s dvojím schválením, mobilní a desktopoví klienti, neomezený počet správců a uživatelů, správa kategorií a organizace, přílohy souborů a snímků obrazovky, pokročilý audit a reporting.\n - Plán Live: Všechny funkce plánu Core plus vzdálená plocha, hlasové hovory v požadavcích, komunikace Stiskni a mluv v požadavcích a rádiové vysílání.\n - Fakturační cyklus: Měsíční nebo roční (20% sleva) možnosti fakturace.",
       "card15_title": "15. Obnova po havárii a migrace hardwarového zařízení",
       "card15_body": "• Kde nastavit: Pomocí příkazu „wdrun admin transfer“ v řídicí konzoli poskytovatele licence.\n• Parametry: Stávající název podniku a identita veřejného klíče nového zařízení.\n• Jak to funguje: Při ztrátě, poškození nebo výměně zařízení za nový telefon se veřejný klíč nového zařízení odešle poskytovateli licence. Tímto převodem se všechny historické požadavky, oddělení, nastavení a oprávnění správce znovu navážou na nové zařízení s nulovou ztrátou dat."
     },
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatické maskování citlivých údajů v zařízení",
       "card6_body": "Čísla platebních karet, rodná čísla či čísla dokladů, bankovní účty (IBAN) nebo hesla napsaná do pole zprávy jsou detekována místními bezpečnostními filtry ještě před opuštěním vašeho zařízení. Citlivé údaje se nikdy neodesílají na server v prostém textu; na ochranu vašeho soukromí jsou ve vašem zařízení automaticky zamaskovány hvězdičkami.",
       "card7_title": "7. Hlasové hovory v požadavku a Stiskni a mluv",
-      "card7_body": "Během relací podpory můžete využít dva kanály hlasové komunikace v reálném čase:\n\n• Šifrovaný živý hlasový hovor: Klepnutím na ikonu telefonu v pravém horním rohu obrazovky požadavku zahájíte přímý hlasový hovor se specialistou. Po přijetí se mezi zařízeními vytvoří přímá šifrovaná peer-to-peer zvuková linka.\n• Stiskni a mluv (PTT): Stiskněte a podržte ikonu mikrofonu na horní liště a nahrajte a odešlete až 15 sekund zvuku. Jakmile prst uvolníte, zvuk se zašifruje a odešle specialistovi. Posunutím prstu stranou před uvolněním nahrávání zrušíte.\n• Skartace zvuku beze stopy: Odeslané hlasové zprávy PTT se nikdy neukládají na žádný server. Ihned po dokončení přehrávání je zvukový záznam trvale skartován z paměti RAM i z disku zařízení.",
+      "card7_body": "Během relací podpory můžete využít dva kanály hlasové komunikace v reálném čase:\n\n• Šifrovaný živý hlasový hovor: Klepnutím na ikonu telefonu v pravém horním rohu obrazovky požadavku zahájíte přímý hlasový hovor se specialistou. Po přijetí se mezi zařízeními vytvoří přímá šifrovaná peer-to-peer zvuková linka.\n• Stiskni a mluv: Stiskněte a podržte ikonu mikrofonu na horní liště a nahrajte a odešlete až 15 sekund zvuku. Jakmile prst uvolníte, zvuk se zašifruje a odešle specialistovi. Posunutím prstu stranou před uvolněním nahrávání zrušíte.\n• Skartace zvuku beze stopy: Odeslané hlasové zprávy PTT se nikdy neukládají na žádný server. Ihned po dokončení přehrávání je zvukový záznam trvale skartován z paměti RAM i z disku zařízení.",
       "card8_title": "8. Podpora vzdálené plochy",
       "card8_body": "Pro řešení technických problémů není potřeba žádný software třetích stran pro vzdálený přístup. Po vzájemném schválení může specialista navázat živou relaci vzdálené plochy s vaším zařízením a provést technické opravy přímo. Pole pro hesla a osobní údaje jsou na obrazovce specialisty automaticky začerněna.",
       "card9_title": "9. Připojení diagnostiky systému a chyb",
@@ -432,7 +432,7 @@
       "card12_body": "Po vyřešení požadavku můžete ohodnotit poskytnutou podporu 1 až 5 hvězdičkami a podělit se o svou zpětnou vazbu. Můžete také použít ikonu QR kódu na domovské obrazovce a pomocí fotoaparátu během několika sekund naskenovat QR kódy zařízení, inventáře nebo požadavků."
     },
     "diagnostics": {
-      "file_picker_desc": "Balíček diagnostiky systému WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Balíček diagnostiky systému WhiteDesk",
       "export_dialog_title": "Exportovat diagnostiku systému",
       "badge_navigation": "OBRAZOVKA",
       "badge_action": "AKCE",
@@ -512,14 +512,14 @@
       "card2_title": "2. Koncové šifrování (E2EE)",
       "card2_body": "Všechny požadavky na podporu, zprávy a přílohy souborů (fotoaparát, fotografie, PDF) jsou před přenosem zašifrovány v klientském zařízení pomocí standardů AES-256-GCM a Curve25519. Servery a databáze přenášejí pouze nečitelné bloky šifrovaného textu; ani správci serverů si nikdy nemohou prohlédnout obsah zpráv.",
       "card3_title": "3. Zabezpečení hlasu a rádia v reálném čase",
-      "card3_body": "Hlasové hovory probíhají koncově šifrovaně přímo přes P2P tunel WebRTC. Hlasové zprávy Stiskni a mluv (PTT) jsou zpečetěny výhradně klíčem požadavku a ihned po přehrání v přijímacím zařízení jsou trvale zničeny z paměti RAM i úložiště.",
+      "card3_body": "Hlasové hovory probíhají koncově šifrovaně přímo přes P2P tunel WebRTC. Hlasové zprávy Stiskni a mluv jsou zpečetěny výhradně klíčem požadavku a ihned po přehrání v přijímacím zařízení jsou trvale zničeny z paměti RAM i úložiště.",
       "card4_title": "4. Kryptografická likvidace klíčů (Autodestrukce)",
       "card4_body": "Symetrické relační klíče vyřešených a uzavřených požadavků jsou po uplynutí nastavené doby uchovávání (24 hodin, 72 hodin nebo 7 dní) trvale vymazány (CryptoKey.destroy) z bezpečného hardwarového úložiště klíčů zařízení. Expirovaná data se promění v nerozluštitelný šum.",
       "card5_title": "5. Důkaz neměnnosti (Kryptografická potvrzení)",
       "card5_body": "U uzavřených požadavků se z chronologické posloupnosti všech hashů zpráv vypočítá Merkle Root Digest. Potvrzení neměnnosti ve formátu .json zpečetěné digitálními podpisy stran slouží jako důkaz odolný proti falšování, který nemůže jednostranně změnit poskytovatel služby ani uživatel.",
       "card6_title": "6. Žádné reklamy ani sledovací prvky třetích stran",
       "card6_body": "WhiteDesk neobsahuje žádné reklamní knihovny, analytické sady SDK pro sledování chování uživatelů ani integrace se zprostředkovateli dat. Je 100% v souladu s požadavky na soukromí obchodů Google Play Store a Apple App Store.",
-      "card7_title": "7. Mazání dat a práva uživatelů (GDPR / KVKK)",
+      "card7_title": "7. Mazání dat a práva uživatelů",
       "card7_body": "Uživatelé mohou kdykoli smazat všechny místní kryptografické klíče ze svého zařízení vymazáním dat aplikace. Jelikož v systému nejsou uchovávány žádné osobní identifikační údaje, je smazání dokončeno kryptograficky a okamžitě."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Technický problém",
     "cat_fatura": "Licence a fakturace",
     "cat_oneri": "Návrh funkce",
-    "cat_kurumsal": "Podniková správa"
+    "cat_kurumsal": "Podniková správa",
+    "attachmentLimitTitle": "Překročen limit příloh",
+    "attachmentLimitDesc": "Vybrané soubory překračují povolený limit příloh. Povolený limit: {limitMb} MB / {maxCount} příloh. Chcete-li pokračovat, snižte počet souborů nebo celkovou velikost."
   },
   "license": {
     "grace_acknowledge_btn": "Rozumím",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Důkaz integrity (Kryptografické potvrzení)",
         "description": "Pro každý uzavřený požadavek vygeneruje na zařízeních obou stran vzájemně ověřitelný matematický otisk uzavření.",
-        "auto_download_label": "Automaticky stáhnout potvrzení integrity (.json) při uzavření požadavku"
+        "auto_download_label": "Automaticky stáhnout potvrzení integrity při uzavření požadavku"
       },
       "user_preferences": {
         "title": "Pokročilé předvolby",

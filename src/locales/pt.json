@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "A transferência de tickets está indisponível quando a introdução do nome completo está desativada.",
     "err_transfer_disabled_title": "Transferência Indisponível",
     "grantAuthority": "Autorizar",
-    "integrity_receipt_dialog_title": "Recibo de Integridade Criptográfica (.json)",
+    "integrity_receipt_dialog_title": "Recibo de Integridade Criptográfica",
     "invalid_code_title": "Código Inválido",
     "license_file_customer_note1": "Ao verificar esta chave na secção de Atualização de Licença,",
     "license_file_customer_note2": "pode ativar imediatamente a sua quota para 25 clientes.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Mascaramento Automático de Dados Sensíveis no Dispositivo",
       "card6_body": "Números de cartões de crédito, números de identificação civil, dados de contas bancárias (IBAN) ou palavras-passe digitados na caixa de mensagem são detetados por filtros de segurança locais antes de saírem do seu dispositivo. Os dados sensíveis nunca são enviados para o servidor em texto simples; são mascarados automaticamente com asteriscos no seu dispositivo para proteger a sua privacidade.",
       "card7_title": "7. Chamadas de Voz no Ticket e Premir para Falar",
-      "card7_body": "Pode utilizar dois canais de comunicação de voz em tempo real durante as sessões de suporte:\n\n• Chamada de Voz Encriptada em Direto: Toque no ícone do telefone no canto superior direito do ecrã do ticket para iniciar uma chamada de voz direta com o especialista. Uma vez aceite, é estabelecida uma linha de áudio encriptada ponto a ponto diretamente entre os dispositivos.\n• Premir para Falar (PTT): Mantenha premido o ícone do microfone na barra superior para gravar e enviar até 15 segundos de áudio. Assim que soltar o dedo, o áudio é encriptado e transmitido ao especialista. Deslize o dedo para fora antes de soltar para cancelar.\n• Destruição de Áudio Sem Rasto: As gravações de áudio de premir para falar transmitidas nunca são armazenadas em nenhum servidor. Assim que a reprodução termina, a gravação de áudio é permanentemente destruída tanto da memória como do disco do dispositivo.",
+      "card7_body": "Pode utilizar dois canais de comunicação de voz em tempo real durante as sessões de suporte:\n\n• Chamada de Voz Encriptada em Direto: Toque no ícone do telefone no canto superior direito do ecrã do ticket para iniciar uma chamada de voz direta com o especialista. Uma vez aceite, é estabelecida uma linha de áudio encriptada ponto a ponto diretamente entre os dispositivos.\n• Premir para Falar: Mantenha premido o ícone do microfone na barra superior para gravar e enviar até 15 segundos de áudio. Assim que soltar o dedo, o áudio é encriptado e transmitido ao especialista. Deslize o dedo para fora antes de soltar para cancelar.\n• Destruição de Áudio Sem Rasto: As gravações de áudio de premir para falar transmitidas nunca são armazenadas em nenhum servidor. Assim que a reprodução termina, a gravação de áudio é permanentemente destruída tanto da memória como do disco do dispositivo.",
       "card8_title": "8. Suporte de Área de Trabalho Remota",
       "card8_body": "Não é necessário qualquer software externo de acesso remoto para resolução de problemas técnicos. Mediante aprovação mútua, o especialista pode estabelecer uma sessão de área de trabalho remota em direto com o seu dispositivo e efetuar reparações técnicas diretamente. Os campos de palavras-passe e informações pessoais são ocultados automaticamente no ecrã do especialista.",
       "card9_title": "9. Anexar Diagnósticos do Sistema e de Erros",
@@ -432,7 +432,7 @@
       "card12_body": "Assim que o seu pedido for resolvido, pode avaliar o suporte recebido de 1 a 5 estrelas e partilhar o seu comentário. Também pode utilizar o ícone de código QR no ecrã inicial para ler códigos QR de dispositivos, inventário ou tickets em segundos com a sua câmara."
     },
     "diagnostics": {
-      "file_picker_desc": "Pacote de Diagnóstico do Sistema WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Pacote de Diagnóstico do Sistema WhiteDesk",
       "export_dialog_title": "Exportar Diagnóstico do Sistema",
       "badge_navigation": "ECRÃ",
       "badge_action": "AÇÃO",
@@ -512,14 +512,14 @@
       "card2_title": "2. Encriptação de Ponta a Ponta (E2EE)",
       "card2_body": "Todos os tickets de suporte, mensagens e ficheiros anexos (câmara, fotos, PDF) são encriptados no dispositivo cliente utilizando as normas AES-256-GCM e Curve25519 antes da transmissão. Os servidores e bases de dados apenas retransmitem blocos de texto cifrado ilegíveis; nem mesmo os administradores dos servidores conseguem visualizar o conteúdo das mensagens.",
       "card3_title": "3. Segurança de Voz e Rádio em Tempo Real",
-      "card3_body": "As chamadas de voz decorrem com encriptação de ponta a ponta diretamente sobre um túnel WebRTC P2P. As gravações de áudio de Premir para Falar (PTT) são seladas exclusivamente com a chave do ticket e destruídas permanentemente da memória RAM e do armazenamento imediatamente após a reprodução no dispositivo recetor.",
+      "card3_body": "As chamadas de voz decorrem com encriptação de ponta a ponta diretamente sobre um túnel WebRTC P2P. As gravações de áudio de Premir para Falar são seladas exclusivamente com a chave do ticket e destruídas permanentemente da memória RAM e do armazenamento imediatamente após a reprodução no dispositivo recetor.",
       "card4_title": "4. Destruição de Chaves Criptográficas (Autodestruição)",
       "card4_body": "As chaves de sessão simétricas de tickets resolvidos e fechados são permanentemente apagadas (CryptoKey.destroy) do cofre seguro de hardware dos dispositivos assim que expira o período de retenção configurado (24 horas, 72 horas ou 7 dias). Os dados expirados transformam-se em ruído indecifrável.",
       "card5_title": "5. Prova de Imutabilidade (Recibos Criptográficos)",
       "card5_body": "Para os tickets fechados, é calculado um resumo raiz de Merkle a partir da sequência cronológica de todos os hashes de mensagens. Selado com as assinaturas digitais das partes, o Recibo de Imutabilidade .json serve como prova inviolável que não pode ser alterada unilateralmente nem pelo prestador de serviços nem pelo utilizador.",
       "card6_title": "6. Sem Anúncios ou Rastreadores de Terceiros",
       "card6_body": "O WhiteDesk não contém bibliotecas de publicidade, SDKs de análise de comportamento do utilizador nem integrações com corretores de dados. Está 100% em conformidade com os requisitos de privacidade da Google Play Store e da Apple App Store.",
-      "card7_title": "7. Eliminação de Dados e Direitos do Utilizador (RGPD / KVKK)",
+      "card7_title": "7. Eliminação de Dados e Direitos do Utilizador",
       "card7_body": "Os utilizadores podem eliminar todas as chaves criptográficas locais do seu dispositivo a qualquer momento limpando os dados da aplicação. Como nenhum dado de identidade pessoal é mantido no sistema, a eliminação fica concluída de forma criptográfica e instantânea."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Problema Técnico",
     "cat_fatura": "Licença e Faturação",
     "cat_oneri": "Pedido de Funcionalidade",
-    "cat_kurumsal": "Administração Corporativa"
+    "cat_kurumsal": "Administração Corporativa",
+    "attachmentLimitTitle": "Limite de anexos excedido",
+    "attachmentLimitDesc": "Os arquivos selecionados excedem o limite permitido de anexos. Limite permitido: {limitMb} MB / {maxCount} anexos. Reduza o número de arquivos ou o tamanho total para continuar."
   },
   "license": {
     "grace_acknowledge_btn": "Entendido",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Prova de Integridade (Recibo Criptográfico)",
         "description": "Gera um resumo matemático de fecho mutuamente verificável nos dispositivos de ambas as partes para cada ticket fechado.",
-        "auto_download_label": "Transferir automaticamente o Recibo de Integridade (.json) ao fechar o ticket"
+        "auto_download_label": "Transferir automaticamente o Recibo de Integridade ao fechar o ticket"
       },
       "user_preferences": {
         "title": "Preferências Avançadas",

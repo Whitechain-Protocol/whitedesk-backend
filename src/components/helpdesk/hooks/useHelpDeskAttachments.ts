@@ -7,9 +7,69 @@ import ReactNativeBlobUtil from 'react-native-blob-util';
 import { AttachedFile } from '../types';
 import { getFileMimeType, isImageFile } from '../utils/fileMimeUtils';
 import { i18nService } from '../../../services/i18nService';
+import {
+  packfileStore,
+  parsePackUri,
+  parsePackSegUri,
+} from '../../../services/vaultEngine/packfileStore';
+import { deskVaultDb } from '../../../services/vaultEngine/deskDb';
+import { bytesToBase64 } from '../../../services/vaultEngine/vaultKeys';
 
 const MAX_LRU_URI_CACHE = 24;
 const _attUriLruCache = new Map<string, string>();
+
+/**
+ * Resolves real cumulative byte size across selected attachments without relying solely on Base64 length:
+ * 1. Explicit metadata (`size` / `byteLength` / `total_size`)
+ * 2. Native filesystem `stat()` for local file URI / path references
+ * 3. Decoded byte length of Base64 or raw string/Uint8Array payload
+ */
+export async function resolveAttachmentsRealTotalBytes(files: Array<Record<string, any>>): Promise<number> {
+  if (!Array.isArray(files) || files.length === 0) return 0;
+  let total = 0;
+  for (const f of files) {
+    if (!f) continue;
+    const metaSize = Number(f.size ?? f.byteLength ?? f.total_size ?? 0);
+    if (Number.isFinite(metaSize) && metaSize > 0) {
+      total += metaSize;
+      continue;
+    }
+    const fileRef = String(f.filePath || f.path || f.uri || f.url || '').trim();
+    if (fileRef && (fileRef.startsWith('file://') || fileRef.startsWith('/'))) {
+      try {
+        const stat = await ReactNativeBlobUtil.fs.stat(fileRef.replace(/^file:\/\//, ''));
+        const statSize = Number(stat?.size || 0);
+        if (statSize > 0) {
+          total += statSize;
+          continue;
+        }
+      } catch {}
+    }
+    const rawData = f.data;
+    if (rawData instanceof Uint8Array) {
+      total += rawData.byteLength;
+    } else if (typeof rawData === 'string' && rawData.length > 0) {
+      if (rawData.startsWith('file://') && !rawData.startsWith('file://__wdpack')) {
+        try {
+          const stat = await ReactNativeBlobUtil.fs.stat(rawData.replace(/^file:\/\//, ''));
+          const statSize = Number(stat?.size || 0);
+          if (statSize > 0) {
+            total += statSize;
+            continue;
+          }
+        } catch {}
+      }
+      const trimmed = rawData.replace(/^data:[^;]+;base64,/, '').trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        total += trimmed.length;
+      } else {
+        const pad = trimmed.endsWith('==') ? 2 : trimmed.endsWith('=') ? 1 : 0;
+        total += Math.max(0, Math.floor((trimmed.length * 3) / 4) - pad);
+      }
+    }
+  }
+  return total;
+}
 
 function setLruUri(key: string, uri: string) {
   if (_attUriLruCache.has(key)) {
@@ -168,6 +228,47 @@ export function useHelpDeskAttachments() {
     const outPath = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${cleanTargetName}`;
 
     try {
+      // 1. Multi-segment Packfile URI (`file://__wdpackseg__/<attId>.<ext>`) -> streaming decrypt to CacheDir
+      const segRef = parsePackSegUri(dataOrUri);
+      if (segRef) {
+        const segments = await deskVaultDb.getAttachmentSegments(segRef.attId);
+        if (segments.length > 0) {
+          let firstChunk = true;
+          await packfileStore.streamDecryptedSegments(
+            segments.map((s) => ({
+              segmentIndex: s.segment_index,
+              packId: s.pack_id,
+              byteOffset: s.byte_offset,
+              byteLength: s.byte_length,
+            })),
+            async (plainChunk) => {
+              const b64 = bytesToBase64(plainChunk);
+              if (firstChunk) {
+                await ReactNativeBlobUtil.fs.writeFile(outPath, b64, 'base64');
+                firstChunk = false;
+              } else {
+                await ReactNativeBlobUtil.fs.appendFile(outPath, b64, 'base64');
+              }
+            }
+          );
+          setLruUri(cacheKey, outPath);
+          return outPath;
+        }
+      }
+
+      // 2. Single-slice Packfile URI (`file://__wdpack__/<packId>/<offset>/<length>/<attId>.<ext>`) -> pread + AES-GCM decrypt
+      const packRef = parsePackUri(dataOrUri);
+      if (packRef) {
+        const plainBytes = await packfileStore.readDecryptedBytes(
+          packRef.packId,
+          packRef.byteOffset,
+          packRef.byteLength
+        );
+        await ReactNativeBlobUtil.fs.writeFile(outPath, bytesToBase64(plainBytes), 'base64');
+        setLruUri(cacheKey, outPath);
+        return outPath;
+      }
+
       if (dataOrUri.startsWith('file://')) {
         const rawPath = dataOrUri.replace('file://', '');
         const exists = await ReactNativeBlobUtil.fs.exists(rawPath);

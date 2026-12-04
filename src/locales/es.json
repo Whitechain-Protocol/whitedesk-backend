@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "El traspaso de tickets no está disponible cuando la introducción del nombre completo está deshabilitada.",
     "err_transfer_disabled_title": "Traspaso no disponible",
     "grantAuthority": "Autorizar",
-    "integrity_receipt_dialog_title": "Recibo criptográfico de integridad (.json)",
+    "integrity_receipt_dialog_title": "Recibo criptográfico de integridad",
     "invalid_code_title": "Código no válido",
     "license_file_customer_note1": "Al verificar esta clave en la sección de actualización de licencia,",
     "license_file_customer_note2": "podrá activar de inmediato su cuota de 25 usuarios de cliente.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Enmascaramiento automático de datos sensibles en el dispositivo",
       "card6_body": "Los números de tarjetas de crédito, números de documento de identidad nacional, datos de cuentas bancarias (IBAN) o contraseñas escritos en el cuadro de mensaje son detectados por filtros de seguridad locales antes de salir de su dispositivo. Los datos sensibles nunca se envían al servidor en texto plano; se enmascaran automáticamente con asteriscos en su dispositivo para proteger su privacidad.",
       "card7_title": "7. Llamadas de voz en el ticket y pulsar para hablar",
-      "card7_body": "Puede usar dos canales de comunicación de voz en tiempo real durante las sesiones de soporte:\n\n• Llamada de voz en vivo cifrada: pulse el icono del teléfono en la parte superior derecha de la pantalla del ticket para iniciar una llamada de voz directa con el especialista. Una vez aceptada, se establece una línea de audio cifrada directa punto a punto entre los dispositivos.\n• Pulsar para hablar (PTT): mantenga pulsado el icono del micrófono de la barra superior para grabar y enviar hasta 15 segundos de audio. En cuanto suelte el dedo, el audio se cifra y se transmite al especialista. Deslice el dedo hacia fuera para cancelar antes de soltar.\n• Destrucción de audio sin rastro: las ráfagas de audio de pulsar para hablar transmitidas nunca se almacenan en ningún servidor. Una vez terminada la reproducción, la grabación de audio se destruye de forma permanente de la memoria y del disco del dispositivo.",
+      "card7_body": "Puede usar dos canales de comunicación de voz en tiempo real durante las sesiones de soporte:\n\n• Llamada de voz en vivo cifrada: pulse el icono del teléfono en la parte superior derecha de la pantalla del ticket para iniciar una llamada de voz directa con el especialista. Una vez aceptada, se establece una línea de audio cifrada directa punto a punto entre los dispositivos.\n• Pulsar para hablar: mantenga pulsado el icono del micrófono de la barra superior para grabar y enviar hasta 15 segundos de audio. En cuanto suelte el dedo, el audio se cifra y se transmite al especialista. Deslice el dedo hacia fuera para cancelar antes de soltar.\n• Destrucción de audio sin rastro: las ráfagas de audio de pulsar para hablar transmitidas nunca se almacenan en ningún servidor. Una vez terminada la reproducción, la grabación de audio se destruye de forma permanente de la memoria y del disco del dispositivo.",
       "card8_title": "8. Soporte por escritorio remoto",
       "card8_body": "No se necesita software de acceso remoto de terceros para la resolución técnica de problemas. Con aprobación mutua, el especialista puede establecer una sesión de escritorio remoto en vivo con su dispositivo y realizar las reparaciones técnicas directamente. Los campos de contraseña e información personal se ocultan automáticamente en la pantalla del especialista.",
       "card9_title": "9. Adjuntar diagnósticos del sistema y errores",
@@ -432,7 +432,7 @@
       "card12_body": "Una vez resuelta su solicitud, puede valorar el soporte recibido de 1 a 5 estrellas y compartir sus comentarios. También puede usar el icono de código QR de la pantalla de inicio para escanear en segundos con la cámara códigos QR de dispositivos, inventario o tickets."
     },
     "diagnostics": {
-      "file_picker_desc": "Paquete de diagnóstico del sistema de WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Paquete de diagnóstico del sistema de WhiteDesk",
       "export_dialog_title": "Exportar diagnósticos del sistema",
       "badge_navigation": "PANTALLA",
       "badge_action": "ACCIÓN",
@@ -512,14 +512,14 @@
       "card2_title": "2. Cifrado de extremo a extremo (E2EE)",
       "card2_body": "Todos los tickets de soporte, mensajes y archivos adjuntos (cámara, fotos, PDF) se cifran en el dispositivo cliente con los estándares AES-256-GCM y Curve25519 antes de la transmisión. Los servidores y las bases de datos solo retransmiten bloques de texto cifrado ilegibles; ni siquiera los administradores del servidor pueden ver nunca el contenido de los mensajes.",
       "card3_title": "3. Seguridad de voz y radio en tiempo real",
-      "card3_body": "Las llamadas de voz se realizan con cifrado de extremo a extremo directamente a través de un túnel P2P WebRTC. Las ráfagas de audio de Push-to-Talk (PTT) se sellan exclusivamente con la clave del ticket y se destruyen de forma permanente de la RAM y del almacenamiento inmediatamente después de su reproducción en el dispositivo receptor.",
+      "card3_body": "Las llamadas de voz se realizan con cifrado de extremo a extremo directamente a través de un túnel P2P WebRTC. Las ráfagas de audio de Push-to-Talk se sellan exclusivamente con la clave del ticket y se destruyen de forma permanente de la RAM y del almacenamiento inmediatamente después de su reproducción en el dispositivo receptor.",
       "card4_title": "4. Destrucción de claves criptográficas (autodestrucción)",
       "card4_body": "Las claves de sesión simétricas de los tickets resueltos y cerrados se eliminan de forma permanente (CryptoKey.destroy) del almacén de claves de hardware seguro de los dispositivos una vez que vence el período de retención configurado (24 horas, 72 horas o 7 días). Los datos caducados se convierten en ruido indescifrable.",
       "card5_title": "5. Prueba de inmutabilidad (recibos criptográficos)",
       "card5_body": "Para los tickets cerrados, se calcula un resumen de raíz Merkle a partir de la secuencia cronológica de los hashes de todos los mensajes. Sellado con las firmas digitales de las partes, el recibo de inmutabilidad en formato .json sirve como evidencia a prueba de manipulaciones que ni el proveedor del servicio ni el usuario pueden alterar unilateralmente.",
       "card6_title": "6. Sin anuncios ni rastreadores de terceros",
       "card6_body": "WhiteDesk no contiene bibliotecas publicitarias, SDK de análisis del comportamiento del usuario ni integraciones con intermediarios de datos. Cumple al 100 % los requisitos de privacidad de Google Play Store y Apple App Store.",
-      "card7_title": "7. Eliminación de datos y derechos del usuario (GDPR / KVKK)",
+      "card7_title": "7. Eliminación de datos y derechos del usuario",
       "card7_body": "Los usuarios pueden eliminar todas las claves criptográficas locales de su dispositivo en cualquier momento borrando los datos de la aplicación. Dado que el sistema no conserva datos de identidad personal, la eliminación se completa de forma criptográfica e instantánea."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Problema técnico",
     "cat_fatura": "Licencia y facturación",
     "cat_oneri": "Solicitud de función",
-    "cat_kurumsal": "Administración empresarial"
+    "cat_kurumsal": "Administración empresarial",
+    "attachmentLimitTitle": "Límite de archivos adjuntos superado",
+    "attachmentLimitDesc": "Los archivos seleccionados superan el límite permitido de archivos adjuntos. Límite permitido: {limitMb} MB / {maxCount} archivos adjuntos. Reduce la cantidad de archivos o el tamaño total para continuar."
   },
   "license": {
     "grace_acknowledge_btn": "Entendido",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Prueba de integridad (recibo criptográfico)",
         "description": "Genera un resumen matemático de cierre, verificable por ambas partes, en los dispositivos de ambos para cada ticket cerrado.",
-        "auto_download_label": "Descargar automáticamente el recibo de integridad (.json) al cerrar el ticket"
+        "auto_download_label": "Descargar automáticamente el recibo de integridad al cerrar el ticket"
       },
       "user_preferences": {
         "title": "Preferencias avanzadas",

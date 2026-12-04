@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Hindi available ang pagpapasa ng tiket kapag hindi pinagana ang paglalagay ng buong pangalan.",
     "err_transfer_disabled_title": "Hindi Available ang Pagpapasa",
     "grantAuthority": "Pahintulutan",
-    "integrity_receipt_dialog_title": "Resibo ng Kriptograpikong Integridad (.json)",
+    "integrity_receipt_dialog_title": "Resibo ng Kriptograpikong Integridad",
     "invalid_code_title": "Di-wastong Kodigo",
     "license_file_customer_note1": "Sa pamamagitan ng pagpapatunay sa susing ito sa seksyong Pag-upgrade ng Lisensya,",
     "license_file_customer_note2": "maaari mong agad na paganahin ang iyong 25-tagagamit na kota ng kliyente.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Awtomatikong Pagkukubli sa Device ng Sensitibong Datos",
       "card6_body": "Ang mga numero ng credit card, numero ng pambansang ID, detalye ng bank account (IBAN), o mga password na na-type sa kahon ng mensahe ay tinutukoy ng mga lokal na filter ng seguridad bago umalis sa iyong device. Ang sensitibong datos ay hindi kailanman ipinapadala sa server bilang simpleng teksto; awtomatiko itong tinatakpan ng mga asterisk sa iyong device upang protektahan ang iyong pagkapribado.",
       "card7_title": "7. Mga Tawag sa Boses at Push-to-Talk sa Loob ng Tiket",
-      "card7_body": "Maaari kang gumamit ng dalawang real-time na channel ng komunikasyon sa boses sa panahon ng mga sesyon ng suporta:\n\n• Naka-encrypt na Live na Tawag sa Boses: I-tap ang icon ng telepono sa kanang itaas ng screen ng tiket upang magsimula ng direktang tawag sa boses kasama ang espesyalista. Kapag tinanggap, magtatatag ng direktang peer-to-peer na naka-encrypt na linya ng audio sa pagitan ng mga device.\n• Push-to-Talk (PTT): Pindutin nang matagal ang icon ng mikropono sa itaas na bar upang mag-record at magpadala ng hanggang 15 segundo ng audio. Sa sandaling bitawan mo ang iyong daliri, ie-encrypt ang audio at ipapadala sa espesyalista. I-slide palayo ang iyong daliri upang kanselahin bago bitawan.\n• Walang-Bakas na Pagsira ng Audio: Ang mga naipadalang bugso ng audio sa push-to-talk ay hindi kailanman iniimbak sa anumang server. Kapag natapos ang pag-play, ang recording ng audio ay permanenteng sinisira mula sa parehong memorya at disk ng device.",
+      "card7_body": "Maaari kang gumamit ng dalawang real-time na channel ng komunikasyon sa boses sa panahon ng mga sesyon ng suporta:\n\n• Naka-encrypt na Live na Tawag sa Boses: I-tap ang icon ng telepono sa kanang itaas ng screen ng tiket upang magsimula ng direktang tawag sa boses kasama ang espesyalista. Kapag tinanggap, magtatatag ng direktang peer-to-peer na naka-encrypt na linya ng audio sa pagitan ng mga device.\n• Push-to-Talk: Pindutin nang matagal ang icon ng mikropono sa itaas na bar upang mag-record at magpadala ng hanggang 15 segundo ng audio. Sa sandaling bitawan mo ang iyong daliri, ie-encrypt ang audio at ipapadala sa espesyalista. I-slide palayo ang iyong daliri upang kanselahin bago bitawan.\n• Walang-Bakas na Pagsira ng Audio: Ang mga naipadalang bugso ng audio sa push-to-talk ay hindi kailanman iniimbak sa anumang server. Kapag natapos ang pag-play, ang recording ng audio ay permanenteng sinisira mula sa parehong memorya at disk ng device.",
       "card8_title": "8. Suporta sa Malayuang Desktop",
       "card8_body": "Walang kinakailangang software sa malayuang pag-access mula sa ikatlong partido para sa teknikal na pag-aayos. Sa mutual (magkabilang-panig) na pag-apruba, maaaring magtatag ang espesyalista ng live na sesyon sa malayuang desktop sa iyong device at direktang magsagawa ng mga teknikal na pagkukumpuni. Ang mga field ng password at personal na impormasyon ay awtomatikong tinatakpan ng itim sa screen ng espesyalista.",
       "card9_title": "9. Paglalakip ng mga Diyagnostiko ng Sistema at Kamalian",
@@ -432,7 +432,7 @@
       "card12_body": "Kapag nalutas na ang iyong kahilingan, maaari mong i-rate ang suportang natanggap mo mula 1 hanggang 5 bituin at ibahagi ang iyong puna. Maaari mo ring gamitin ang icon ng QR code sa home screen upang i-scan ang mga QR code ng device, imbentaryo, o tiket sa loob ng ilang segundo gamit ang iyong kamera."
     },
     "diagnostics": {
-      "file_picker_desc": "Pakete ng Diyagnostiko ng Sistema ng WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Pakete ng Diyagnostiko ng Sistema ng WhiteDesk",
       "export_dialog_title": "I-export ang mga Diyagnostiko ng Sistema",
       "badge_navigation": "ISKRIN",
       "badge_action": "AKSYON",
@@ -512,14 +512,14 @@
       "card2_title": "2. End-to-End na Pag-encrypt (E2EE)",
       "card2_body": "Lahat ng tiket ng suporta, mensahe, at kalakip na file (kamera, larawan, PDF) ay naka-encrypt sa device ng kliyente gamit ang mga pamantayang AES-256-GCM at Curve25519 bago ipadala. Ang mga server at database ay nagre-relay lamang ng hindi mababasang mga bloke ng ciphertext; kahit ang mga tagapangasiwa ng server ay hindi kailanman makakakita sa nilalaman ng mensahe.",
       "card3_title": "3. Seguridad ng Real-Time na Boses at Radyo",
-      "card3_body": "Ang mga tawag sa boses ay direktang nagaganap nang naka-encrypt nang end-to-end sa isang WebRTC P2P tunnel. Ang mga bugso ng audio sa Push-to-Talk (PTT) ay eksklusibong tinatatakan gamit ang susi ng tiket at permanenteng sinisira mula sa RAM at imbakan pagkatapos na pagkatapos i-play sa tumatanggap na device.",
+      "card3_body": "Ang mga tawag sa boses ay direktang nagaganap nang naka-encrypt nang end-to-end sa isang WebRTC P2P tunnel. Ang mga bugso ng audio sa Push-to-Talk ay eksklusibong tinatatakan gamit ang susi ng tiket at permanenteng sinisira mula sa RAM at imbakan pagkatapos na pagkatapos i-play sa tumatanggap na device.",
       "card4_title": "4. Pagsira ng Kriptograpikong Susi (Kusang Pagkasira)",
       "card4_body": "Ang mga simetrikong susi ng sesyon ng mga nalutas at saradong tiket ay permanenteng binubura (CryptoKey.destroy) mula sa ligtas na hardware keystore ng mga device kapag natapos na ang itinakdang panahon ng pagpapanatili (24 na oras, 72 oras, o 7 araw). Ang nag-expire na datos ay nagiging hindi na maunawaang ingay.",
       "card5_title": "5. Patunay ng Hindi Pagbabago (Mga Kriptograpikong Resibo)",
       "card5_body": "Para sa mga saradong tiket, isang Merkle Root Digest ang kinukwenta mula sa kronolohikal na pagkakasunud-sunod ng lahat ng hash ng mensahe. Natatakan gamit ang mga digital na lagda ng mga partido, ang .json na Resibo ng Hindi Pagbabago ay nagsisilbing ebidensyang hindi mababago nang mag-isa ng alinman sa tagapagbigay ng serbisyo o ng tagagamit.",
       "card6_title": "6. Walang Patalastas o Tagasubaybay ng Ikatlong Partido",
       "card6_body": "Ang WhiteDesk ay hindi naglalaman ng mga aklatan ng patalastas, mga SDK sa pagsusuri ng pag-uugali ng tagagamit, o mga integrasyon sa data broker. Ito ay 100% na sumusunod sa mga kinakailangan sa pagkapribado ng Google Play Store at Apple App Store.",
-      "card7_title": "7. Pagbura ng Datos at mga Karapatan ng Tagagamit (GDPR / KVKK)",
+      "card7_title": "7. Pagbura ng Datos at mga Karapatan ng Tagagamit",
       "card7_body": "Maaaring burahin ng mga tagagamit ang lahat ng lokal na kriptograpikong susi mula sa kanilang device anumang oras sa pamamagitan ng paglilinis sa datos ng aplikasyon. Dahil walang personal na datos ng pagkakakilanlan na hinahawakan sa sistema, ang pagbura ay nakukumpleto nang kriptograpiko at agad-agad."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Teknikal na Isyu",
     "cat_fatura": "Lisensya at Pagsingil",
     "cat_oneri": "Kahilingan sa Tampok",
-    "cat_kurumsal": "Admin ng Negosyo"
+    "cat_kurumsal": "Admin ng Negosyo",
+    "attachmentLimitTitle": "Lumampas sa limitasyon ng attachment",
+    "attachmentLimitDesc": "Ang mga napiling file ay lumampas sa pinapayagang limitasyon ng attachment. Pinapayagang limitasyon: {limitMb} MB / {maxCount} attachment. Bawasan ang bilang ng file o kabuuang laki upang magpatuloy."
   },
   "license": {
     "grace_acknowledge_btn": "Nakuha Ko",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Patunay ng Integridad (Kriptograpikong Resibo)",
         "description": "Bumubuo ng mapapatunayan ng magkabilang panig na matematikal na digest ng pagsasara sa mga device ng parehong partido para sa bawat saradong tiket.",
-        "auto_download_label": "Awtomatikong i-download ang Resibo ng Integridad (.json) kapag nagsara ang tiket"
+        "auto_download_label": "Awtomatikong i-download ang Resibo ng Integridad kapag nagsara ang tiket"
       },
       "user_preferences": {
         "title": "Mga Advanced na Kagustuhan",

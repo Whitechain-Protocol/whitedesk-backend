@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Afhending beiðnar er ekki í boði þegar innsláttur fulls nafns er óvirkur.",
     "err_transfer_disabled_title": "Afhending ekki í boði",
     "grantAuthority": "Heimila",
-    "integrity_receipt_dialog_title": "Dulritunarkvittun um óbreytanleika (.json)",
+    "integrity_receipt_dialog_title": "Dulritunarkvittun um óbreytanleika",
     "invalid_code_title": "Ógildur kóði",
     "license_file_customer_note1": "Með því að staðfesta þennan lykil í hlutanum Uppfærsla leyfis,",
     "license_file_customer_note2": "geturðu virkjað 25 notenda viðskiptavinakvóta þinn samstundis.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Sjálfvirk huliðsvörn viðkvæmra gagna á tæki",
       "card6_body": "Kreditkortanúmer, kennitölur, bankareikningsupplýsingar (IBAN) eða lykilorð sem slegin eru inn í skilaboðareitinn greinast af staðbundnum öryggissíum áður en þau fara af tækinu þínu. Viðkvæm gögn eru aldrei send á netþjóninn í óbreyttum texta; þau eru sjálfkrafa falin með stjörnum á tækinu þínu til að vernda friðhelgi þína.",
       "card7_title": "7. Talsímtöl og talstöðvarsamtöl í beiðni",
-      "card7_body": "Þú getur notað tvær rauntíma raddrásir í þjónustulotum:\n\n• Dulkóðað talsímtal í beinni: Ýttu á símatáknið efst til hægri á beiðnaskjánum til að hefja beint talsímtal við sérfræðinginn. Þegar því er svarað kemst á bein dulkóðuð hljóðlína á milli tækja.\n• Talstöðvarsamtal (PTT): Haltu inni hljóðnematákninu á efstu stikunni til að taka upp og senda allt að 15 sekúndur af hljóði. Um leið og þú sleppir fingrinum er hljóðið dulkóðað og sent til sérfræðingsins. Renndu fingrinum í burtu áður en þú sleppir til að hætta við.\n• Sporlaus eyðing hljóðs: Send talstöðvarskeyti eru aldrei geymd á neinum netþjóni. Um leið og spilun lýkur er hljóðupptakan tætt varanlega úr bæði vinnsluminni og diski tækisins.",
+      "card7_body": "Þú getur notað tvær rauntíma raddrásir í þjónustulotum:\n\n• Dulkóðað talsímtal í beinni: Ýttu á símatáknið efst til hægri á beiðnaskjánum til að hefja beint talsímtal við sérfræðinginn. Þegar því er svarað kemst á bein dulkóðuð hljóðlína á milli tækja.\n• Talstöðvarsamtal: Haltu inni hljóðnematákninu á efstu stikunni til að taka upp og senda allt að 15 sekúndur af hljóði. Um leið og þú sleppir fingrinum er hljóðið dulkóðað og sent til sérfræðingsins. Renndu fingrinum í burtu áður en þú sleppir til að hætta við.\n• Sporlaus eyðing hljóðs: Send talstöðvarskeyti eru aldrei geymd á neinum netþjóni. Um leið og spilun lýkur er hljóðupptakan tætt varanlega úr bæði vinnsluminni og diski tækisins.",
       "card8_title": "8. Aðstoð með fjartengdu skjáborði",
       "card8_body": "Engan utanaðkomandi fjartengingarhugbúnað þarf fyrir tæknilega bilanaleit. Með gagnkvæmu samþykki getur sérfræðingurinn opnað beina fjartengda skjáborðslotu við tækið þitt og framkvæmt tæknilegar viðgerðir beint. Lykilorða- og persónuupplýsingareitir eru sjálfkrafa svartaðir á skjá sérfræðingsins.",
       "card9_title": "9. Hengja við kerfis- og villugreiningu",
@@ -432,7 +432,7 @@
       "card12_body": "Þegar beiðni þín er leyst geturðu gefið þjónustunni sem þú fékkst einkunn frá 1 til 5 stjörnum og deilt umsögn þinni. Þú getur líka notað QR-kóðatáknið á heimaskjánum til að skanna QR-kóða tækja, birgða eða beiðna á nokkrum sekúndum með myndavélinni."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk kerfisgreiningarpakki (.txt / .json)",
+      "file_picker_desc": "WhiteDesk kerfisgreiningarpakki",
       "export_dialog_title": "Flytja út kerfisgreiningu",
       "badge_navigation": "SKJÁR",
       "badge_action": "AÐGERÐ",
@@ -512,14 +512,14 @@
       "card2_title": "2. Dulkóðun milli endapunkta (E2EE)",
       "card2_body": "Allar þjónustubeiðnir, skilaboð og skráarviðhengi (myndavél, myndir, PDF) eru dulkóðuð á tæki notandans með AES-256-GCM og Curve25519 stöðlum fyrir sendingu. Netþjónar og gagnagrunnar miðla aðeins ólesanlegum dulkóðuðum blokkum; jafnvel kerfisstjórar netþjóna geta aldrei skoðað innihald skilaboða.",
       "card3_title": "3. Öryggi rauntímaraddar og talstöðvar",
-      "card3_body": "Talsímtöl fara fram dulkóðuð milli endapunkta beint yfir WebRTC P2P göng. Talstöðvarskeyti (PTT) eru innsigluð eingöngu með lykli beiðnarinnar og eytt varanlega úr vinnsluminni og geymslu strax eftir spilun á móttökutækinu.",
+      "card3_body": "Talsímtöl fara fram dulkóðuð milli endapunkta beint yfir WebRTC P2P göng. Talstöðvarskeyti eru innsigluð eingöngu með lykli beiðnarinnar og eytt varanlega úr vinnsluminni og geymslu strax eftir spilun á móttökutækinu.",
       "card4_title": "4. Eyðing dulritunarlykla (Sjálfseyðing)",
       "card4_body": "Samhverfum lotulyklum leystra og lokaðra beiðna er eytt varanlega (CryptoKey.destroy) úr öruggri vélbúnaðarlyklageymslu tækjanna þegar stilltur varðveislutími (24 klukkustundir, 72 klukkustundir eða 7 dagar) rennur út. Útrunnin gögn breytast í óleysanlegt suð.",
       "card5_title": "5. Sönnun á óbreytanleika (Dulritunarkvittanir)",
       "card5_body": "Fyrir lokaðar beiðnir er Merkle-rótarútdráttur reiknaður út frá tímaröð allra skilaboðahakka. Innsigluð með stafrænum undirskriftum aðila þjónar .json óbreytanleikakvittunin sem ófalsanleg sönnun sem hvorki þjónustuveitan né notandinn geta breytt einhliða.",
       "card6_title": "6. Engar auglýsingar eða rekjarar þriðja aðila",
       "card6_body": "WhiteDesk inniheldur engin auglýsingasöfn, greiningar-SDK fyrir hegðun notenda eða samþættingar við gagnamiðlara. Það uppfyllir 100% persónuverndarkröfur Google Play Store og Apple App Store.",
-      "card7_title": "7. Eyðing gagna og réttindi notenda (GDPR / KVKK)",
+      "card7_title": "7. Eyðing gagna og réttindi notenda",
       "card7_body": "Notendur geta eytt öllum staðbundnum dulritunarlyklum af tæki sínu hvenær sem er með því að hreinsa forritsgögnin. Vegna þess að engar persónuupplýsingar eru geymdar í kerfinu fer eyðing fram dulritunarlega og samstundis."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Tæknilegt vandamál",
     "cat_fatura": "Leyfi og reikningar",
     "cat_oneri": "Beiðni um eiginleika",
-    "cat_kurumsal": "Fyrirtækjastjórnun"
+    "cat_kurumsal": "Fyrirtækjastjórnun",
+    "attachmentLimitTitle": "Hámark viðhengja farið yfir",
+    "attachmentLimitDesc": "Valdar skrár fara yfir leyfilegt hámark viðhengja. Leyfilegt hámark: {limitMb} MB / {maxCount} viðhengi. Fækkaðu skrám eða minnkaðu heildarstærð til að halda áfram."
   },
   "license": {
     "grace_acknowledge_btn": "Skilið",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Sönnun á heilleika (Dulritunarkvittun)",
         "description": "Býr til gagnkvæmt sannreynanlegt stærðfræðilegt lokunarhakk á tækjum beggja aðila fyrir hverja lokaða beiðni.",
-        "auto_download_label": "Sækja heilleikakvittun (.json) sjálfkrafa þegar beiðni lokast"
+        "auto_download_label": "Sækja heilleikakvittun sjálfkrafa þegar beiðni lokast"
       },
       "user_preferences": {
         "title": "Ítarlegar kjörstillingar",

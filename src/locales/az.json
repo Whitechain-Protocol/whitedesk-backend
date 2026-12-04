@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Ad və soyad daxiletməsi bağlı olduqda sorğu ötürülməsi mümkün deyil.",
     "err_transfer_disabled_title": "Ötürmə Mümkün Deyil",
     "grantAuthority": "Səlahiyyətləndir",
-    "integrity_receipt_dialog_title": "Kriptoqrafik Bütövlük Qəbzi (.json)",
+    "integrity_receipt_dialog_title": "Kriptoqrafik Bütövlük Qəbzi",
     "invalid_code_title": "Yanlış Kod",
     "license_file_customer_note1": "Lisenziya Yüksəltmə bölməsində bu açarı doğrulatmaqla",
     "license_file_customer_note2": "25 nəfərlik müştəri kvotanızı dərhal aktivləşdirə bilərsiniz.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Həssas Məlumatların Cihazda Avtomatik Maskalanması",
       "card6_body": "Mesaj qutusuna yazılan kredit kartı nömrələri, şəxsiyyət vəsiqəsi nömrələri, bank hesabı məlumatları (IBAN) və ya şifrələr cihazınızdan çıxmazdan əvvəl lokal təhlükəsizlik filtrləri tərəfindən aşkar edilir. Həssas məlumatlar heç vaxt serverə açıq mətn kimi göndərilmir; məxfiliyinizi qorumaq üçün cihazınızda avtomatik olaraq ulduz işarələri ilə maskalanır.",
       "card7_title": "7. Sorğudaxili Səsli Zəng və Bas-Danış",
-      "card7_body": "Dəstək sessiyaları zamanı iki real vaxtlı səsli ünsiyyət kanalından istifadə edə bilərsiniz:\n\n• Şifrələnmiş Canlı Səsli Zəng: Mütəxəssislə birbaşa səsli zəng başlatmaq üçün sorğu ekranının sağ yuxarısındakı telefon nişanına toxunun. Qəbul edildikdə cihazlar arasında birbaşa peer-to-peer şifrəli səs xətti qurulur.\n• Bas-Danış (PTT): 15 saniyəyə qədər səs yazmaq və göndərmək üçün yuxarı zolaqdakı mikrofon nişanını basıb saxlayın. Barmağınızı çəkdiyiniz anda səs şifrələnərək mütəxəssisə ötürülür. Buraxmazdan əvvəl ləğv etmək üçün barmağınızı kənara sürüşdürün.\n• İzsiz Səs Məhvi: Ötürülən bas-danış səs yazıları heç bir serverdə saxlanılmır. Oxutma başa çatdıqda səs yazısı həm cihazın operativ yaddaşından, həm də diskdən həmişəlik parçalanaraq silinir.",
+      "card7_body": "Dəstək sessiyaları zamanı iki real vaxtlı səsli ünsiyyət kanalından istifadə edə bilərsiniz:\n\n• Şifrələnmiş Canlı Səsli Zəng: Mütəxəssislə birbaşa səsli zəng başlatmaq üçün sorğu ekranının sağ yuxarısındakı telefon nişanına toxunun. Qəbul edildikdə cihazlar arasında birbaşa peer-to-peer şifrəli səs xətti qurulur.\n• Bas-Danış: 15 saniyəyə qədər səs yazmaq və göndərmək üçün yuxarı zolaqdakı mikrofon nişanını basıb saxlayın. Barmağınızı çəkdiyiniz anda səs şifrələnərək mütəxəssisə ötürülür. Buraxmazdan əvvəl ləğv etmək üçün barmağınızı kənara sürüşdürün.\n• İzsiz Səs Məhvi: Ötürülən bas-danış səs yazıları heç bir serverdə saxlanılmır. Oxutma başa çatdıqda səs yazısı həm cihazın operativ yaddaşından, həm də diskdən həmişəlik parçalanaraq silinir.",
       "card8_title": "8. Uzaq İş Masası Dəstəyi",
       "card8_body": "Texniki nasazlıqların aradan qaldırılması üçün heç bir üçüncü tərəf uzaqdan giriş proqramına ehtiyac yoxdur. Qarşılıqlı təsdiq verildikdə mütəxəssis cihazınıza canlı uzaq iş masası sessiyası qura və texniki təmiri birbaşa həyata keçirə bilər. Şifrə və şəxsi məlumat sahələri mütəxəssisin ekranında avtomatik olaraq qaraldılaraq gizlədilir.",
       "card9_title": "9. Sistem və Xəta Diaqnostikasının Əlavə Edilməsi",
@@ -432,7 +432,7 @@
       "card12_body": "Sorğunuz həll edildikdə aldığınız dəstəyi 1-dən 5-ə qədər ulduzla qiymətləndirə və rəyinizi paylaşa bilərsiniz. Həmçinin əsas ekrandakı QR kod nişanı vasitəsilə cihaz, inventar və ya sorğu QR kodlarını kameranızla saniyələr ərzində oxuda bilərsiniz."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk Sistem Diaqnostika Paketi (.txt / .json)",
+      "file_picker_desc": "WhiteDesk Sistem Diaqnostika Paketi",
       "export_dialog_title": "Sistem Diaqnostikasını İxrac Et",
       "badge_navigation": "EKRAN",
       "badge_action": "ƏMƏLİYYAT",
@@ -512,14 +512,14 @@
       "card2_title": "2. Ucdan-Uca Şifrələmə (E2EE)",
       "card2_body": "Bütün dəstək sorğuları, mesajlar və fayl əlavələri (kamera, fotoşəkil, PDF) ötürülməzdən əvvəl müştəri cihazında AES-256-GCM və Curve25519 standartları ilə şifrələnir. Serverlər və verilənlər bazası yalnız oxunmaz şifrəli blokları (ciphertext) ötürür; hətta server inzibatçıları belə mesaj məzmununu heç vaxt görə bilməz.",
       "card3_title": "3. Real Vaxtlı Səs və Rasiya Təhlükəsizliyi",
-      "card3_body": "Səsli zənglər birbaşa WebRTC P2P tuneli üzərindən ucdan-uca şifrələnmiş şəkildə baş tutur. Bas-Danış (PTT) səs yazıları yalnız sorğu açarı ilə möhürlənir və qarşı cihazda oxudulduqdan dərhal sonra operativ yaddaşdan (RAM) və yaddaşdan həmişəlik məhv edilir.",
+      "card3_body": "Səsli zənglər birbaşa WebRTC P2P tuneli üzərindən ucdan-uca şifrələnmiş şəkildə baş tutur. Bas-Danış səs yazıları yalnız sorğu açarı ilə möhürlənir və qarşı cihazda oxudulduqdan dərhal sonra operativ yaddaşdan (RAM) və yaddaşdan həmişəlik məhv edilir.",
       "card4_title": "4. Kriptoqrafik Açar Məhvi (Özünü-Məhvetmə)",
       "card4_body": "Həll edilib bağlanan sorğuların simmetrik sessiya açarları təyin edilmiş saxlama müddəti (24 saat, 72 saat və ya 7 gün) bitdikdə cihazların təhlükəsiz avadanlıq açar anbarından həmişəlik silinir (CryptoKey.destroy). Müddəti bitmiş məlumatlar oxunmaz küyə çevrilir.",
       "card5_title": "5. Dəyişməzlik Sübutu (Kriptoqrafik Qəbzlər)",
       "card5_body": "Bağlanan sorğular üçün bütün mesaj heşlərinin xronoloji ardıcıllığından Merkle Kök Xülasəsi hesablanır. Tərəflərin rəqəmsal imzaları ilə möhürlənən .json formatlı Dəyişməzlik Qəbzi nə xidmət təminatçısı, nə də istifadəçi tərəfindən birtərəfli qaydada dəyişdirilə bilməyən sübut rolunu oynayır.",
       "card6_title": "6. Reklam və Üçüncü Tərəf İzləyicisi Yoxdur",
       "card6_body": "WhiteDesk-də heç bir reklam kitabxanası, istifadəçi davranışı analitikası SDK-sı və ya məlumat vasitəçisi inteqrasiyası yoxdur. Google Play Store və Apple App Store məxfilik tələblərinə 100% uyğundur.",
-      "card7_title": "7. Məlumatların Silinməsi və İstifadəçi Hüquqları (GDPR / KVKK)",
+      "card7_title": "7. Məlumatların Silinməsi və İstifadəçi Hüquqları",
       "card7_body": "İstifadəçilər istənilən vaxt tətbiq məlumatlarını təmizləyərək bütün lokal kriptoqrafik açarlarını öz cihazlarından silə bilərlər. Sistemdə heç bir şəxsi kimlik məlumatı saxlanılmadığı üçün silinmə əməliyyatı kriptoqrafik olaraq dərhal tamamlanır."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Texniki Problem",
     "cat_fatura": "Lisenziya və Ödəniş",
     "cat_oneri": "Təklif və İstək",
-    "cat_kurumsal": "Korporativ İdarəetmə"
+    "cat_kurumsal": "Korporativ İdarəetmə",
+    "attachmentLimitTitle": "Əlavə limiti aşılıb",
+    "attachmentLimitDesc": "Seçilmiş fayllar icazə verilən əlavə limitini aşır. İcazə verilən limit: {limitMb} MB / {maxCount} əlavə. Davam etmək üçün fayl sayını və ya ümumi ölçünü azaldın."
   },
   "license": {
     "grace_acknowledge_btn": "Başa düşdüm",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Bütövlük Sübutu (Kriptoqrafik Qəbz)",
         "description": "Bağlanan hər sorğu üçün hər iki tərəfin cihazında qarşılıqlı təsdiqlənə bilən riyazi bağlanma xülasəsi yaradır.",
-        "auto_download_label": "Sorğu bağlandıqda Bütövlük Qəbzini avtomatik endir (.json)"
+        "auto_download_label": "Sorğu bağlandıqda Bütövlük Qəbzini avtomatik endir"
       },
       "user_preferences": {
         "title": "Təkmil Seçimlər",

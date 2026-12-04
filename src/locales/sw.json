@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Makabidhiano ya tiketi hayapatikani wakati uwekaji wa jina kamili umezimwa.",
     "err_transfer_disabled_title": "Makabidhiano Hayapatikani",
     "grantAuthority": "Idhinisha",
-    "integrity_receipt_dialog_title": "Risiti ya Uadilifu wa Kriptografia (.json)",
+    "integrity_receipt_dialog_title": "Risiti ya Uadilifu wa Kriptografia",
     "invalid_code_title": "Msimbo Batili",
     "license_file_customer_note1": "Kwa kuthibitisha ufunguo huu katika sehemu ya Kuboresha Leseni,",
     "license_file_customer_note2": "unaweza kuwasha mara moja mgao wako wa wateja wa watumiaji 25.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Ufichaji Kiotomatiki wa Data Nyeti kwenye Kifaa",
       "card6_body": "Nambari za kadi ya mkopo, nambari za kitambulisho cha taifa, maelezo ya akaunti ya benki (IBAN), au manenosiri yanayoandikwa kwenye kisanduku cha ujumbe hugunduliwa na vichujio vya usalama vya ndani kabla ya kuondoka kwenye kifaa chako. Data nyeti haitumwi kamwe kwenye seva katika maandishi ya wazi; hufichwa kiotomatiki kwa nyota kwenye kifaa chako ili kulinda faragha yako.",
       "card7_title": "7. Simu za Sauti Ndani ya Tiketi na Push-to-Talk",
-      "card7_body": "Unaweza kutumia njia mbili za mawasiliano ya sauti ya wakati halisi wakati wa vipindi vya msaada:\n\n• Simu ya Sauti ya Moja kwa Moja Iliyosimbwa: Gusa aikoni ya simu juu kulia mwa skrini ya tiketi ili kuanzisha simu ya sauti ya moja kwa moja na mtaalamu. Ikishakubaliwa, laini ya sauti iliyosimbwa ya P2P huanzishwa kati ya vifaa.\n• Push-to-Talk (PTT): Bonyeza na ushikilie aikoni ya maikrofoni kwenye upau wa juu ili kurekodi na kutuma hadi sekunde 15 za sauti. Mara tu unapoachia kidole chako, sauti husimbwa na kutumwa kwa mtaalamu. Telezesha kidole chako pembeni ili kughairi kabla ya kuachia.\n• Uharibifu wa Sauti Bila Kuacha Alama: Sauti za push-to-talk zinazotumwa hazihifadhiwi kamwe kwenye seva yoyote. Mara tu uchezaji unapomalizika, rekodi ya sauti husagwa kabisa kutoka kwenye kumbukumbu ya kifaa na diski.",
+      "card7_body": "Unaweza kutumia njia mbili za mawasiliano ya sauti ya wakati halisi wakati wa vipindi vya msaada:\n\n• Simu ya Sauti ya Moja kwa Moja Iliyosimbwa: Gusa aikoni ya simu juu kulia mwa skrini ya tiketi ili kuanzisha simu ya sauti ya moja kwa moja na mtaalamu. Ikishakubaliwa, laini ya sauti iliyosimbwa ya P2P huanzishwa kati ya vifaa.\n• Push-to-Talk: Bonyeza na ushikilie aikoni ya maikrofoni kwenye upau wa juu ili kurekodi na kutuma hadi sekunde 15 za sauti. Mara tu unapoachia kidole chako, sauti husimbwa na kutumwa kwa mtaalamu. Telezesha kidole chako pembeni ili kughairi kabla ya kuachia.\n• Uharibifu wa Sauti Bila Kuacha Alama: Sauti za push-to-talk zinazotumwa hazihifadhiwi kamwe kwenye seva yoyote. Mara tu uchezaji unapomalizika, rekodi ya sauti husagwa kabisa kutoka kwenye kumbukumbu ya kifaa na diski.",
       "card8_title": "8. Msaada wa Eneo-kazi la Mbali",
       "card8_body": "Hakuna programu ya ufikiaji wa mbali ya mhusika wa tatu inayohitajika kwa utatuzi wa kiufundi. Kwa idhini ya pande zote mbili, mtaalamu anaweza kuanzisha kipindi cha moja kwa moja cha eneo-kazi la mbali kwenye kifaa chako na kufanya matengenezo ya kiufundi moja kwa moja. Sehemu za nenosiri na taarifa za kibinafsi hutiwa weusi kiotomatiki kwenye skrini ya mtaalamu.",
       "card9_title": "9. Kuambatisha Uchunguzi wa Mfumo na Hitilafu",
@@ -432,7 +432,7 @@
       "card12_body": "Ombi lako likishatatuliwa, unaweza kukadiria msaada uliopokea kuanzia nyota 1 hadi 5 na kushiriki maoni yako. Unaweza pia kutumia aikoni ya msimbo wa QR kwenye skrini ya nyumbani ili kuchanganua misimbo ya QR ya kifaa, hesabu ya mali, au tiketi kwa sekunde chache kwa kamera yako."
     },
     "diagnostics": {
-      "file_picker_desc": "Kifurushi cha Uchunguzi wa Mfumo cha WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Kifurushi cha Uchunguzi wa Mfumo cha WhiteDesk",
       "export_dialog_title": "Hamisha Uchunguzi wa Mfumo",
       "badge_navigation": "SKRINI",
       "badge_action": "KITENDO",
@@ -512,14 +512,14 @@
       "card2_title": "2. Usimbaji Fiche wa Mwisho-hadi-Mwisho (E2EE)",
       "card2_body": "Tiketi zote za msaada, ujumbe, na viambatisho vya faili (kamera, picha, PDF) husimbwa kwenye kifaa cha mteja kwa kutumia viwango vya AES-256-GCM na Curve25519 kabla ya kusafirishwa. Seva na hifadhidata hupitisha tu vitalu vya maandishi yaliyosimbwa yasiyosomeka; hata wasimamizi wa seva hawawezi kamwe kuona maudhui ya ujumbe.",
       "card3_title": "3. Usalama wa Sauti ya Wakati Halisi na Redio",
-      "card3_body": "Simu za sauti hufanyika zikiwa zimesimbwa mwisho-hadi-mwisho moja kwa moja kupitia handaki la WebRTC P2P. Sauti za Push-to-Talk (PTT) hufungwa pekee kwa ufunguo wa tiketi na kuharibiwa kabisa kutoka kwenye RAM na hifadhi mara tu baada ya kuchezwa kwenye kifaa kinachopokea.",
+      "card3_body": "Simu za sauti hufanyika zikiwa zimesimbwa mwisho-hadi-mwisho moja kwa moja kupitia handaki la WebRTC P2P. Sauti za Push-to-Talk hufungwa pekee kwa ufunguo wa tiketi na kuharibiwa kabisa kutoka kwenye RAM na hifadhi mara tu baada ya kuchezwa kwenye kifaa kinachopokea.",
       "card4_title": "4. Uharibifu wa Funguo za Kriptografia (Kujiangamiza)",
       "card4_body": "Funguo linganifu za vipindi vya tiketi zilizotatuliwa na kufungwa hufutwa kabisa (CryptoKey.destroy) kutoka kwenye hifadhi salama ya funguo za maunzi ya vifaa mara tu muda wa kuhifadhi uliowekwa (saa 24, saa 72, au siku 7) unapoisha. Data iliyoisha muda wake hugeuka kuwa kelele isiyoweza kusimbuliwa.",
       "card5_title": "5. Uthibitisho wa Kutobadilika (Risiti za Kriptografia)",
       "card5_body": "Kwa tiketi zilizofungwa, Muhtasari wa Mzizi wa Merkle hukokotolewa kutoka kwenye mfuatano wa kronolojia wa hashi zote za ujumbe. Ikiwa imefungwa kwa saini za kidijitali za wahusika, Risiti ya Kutobadilika ya .json inatumika kama ushahidi usiopingika ambao hauwezi kubadilishwa kwa upande mmoja na mtoa huduma au mtumiaji.",
       "card6_title": "6. Hakuna Matangazo au Vifuatiliaji vya Wahusika Wengine",
       "card6_body": "WhiteDesk haina maktaba za matangazo, SDK za uchanganuzi wa tabia ya mtumiaji, au miunganisho ya madalali wa data. Inatii kwa 100% mahitaji ya faragha ya Google Play Store na Apple App Store.",
-      "card7_title": "7. Ufutaji wa Data na Haki za Mtumiaji (GDPR / KVKK)",
+      "card7_title": "7. Ufutaji wa Data na Haki za Mtumiaji",
       "card7_body": "Watumiaji wanaweza kufuta funguo zote za kriptografia za ndani kutoka kwenye kifaa chao wakati wowote kwa kufuta data ya programu. Kwa sababu hakuna data ya utambulisho wa kibinafsi inayoshikiliwa kwenye mfumo, ufutaji unakamilika kikriptografia na papo hapo."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Tatizo la Kiufundi",
     "cat_fatura": "Leseni na Malipo",
     "cat_oneri": "Ombi la Kipengele",
-    "cat_kurumsal": "Usimamizi wa Shirika"
+    "cat_kurumsal": "Usimamizi wa Shirika",
+    "attachmentLimitTitle": "Kikomo cha viambatisho kimevukwa",
+    "attachmentLimitDesc": "Faili zilizochaguliwa zinazidi kikomo kinachoruhusiwa cha viambatisho. Kikomo kinachoruhusiwa: {limitMb} MB / viambatisho {maxCount}. Punguza idadi ya faili au ukubwa wa jumla ili kuendelea."
   },
   "license": {
     "grace_acknowledge_btn": "Nimeelewa",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Uthibitisho wa Uadilifu (Risiti ya Kriptografia)",
         "description": "Huzalisha muhtasari wa kihisabati wa ufungaji unaoweza kuthibitishwa pande zote mbili kwenye vifaa vya wahusika wote kwa kila tiketi iliyofungwa.",
-        "auto_download_label": "Pakua kiotomatiki Risiti ya Uadilifu (.json) tiketi inapofungwa"
+        "auto_download_label": "Pakua kiotomatiki Risiti ya Uadilifu tiketi inapofungwa"
       },
       "user_preferences": {
         "title": "Mapendeleo ya Kina",

@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Il trasferimento del ticket non è disponibile quando l'inserimento del nome completo è disabilitato.",
     "err_transfer_disabled_title": "Trasferimento non disponibile",
     "grantAuthority": "Autorizza",
-    "integrity_receipt_dialog_title": "Ricevuta di integrità crittografica (.json)",
+    "integrity_receipt_dialog_title": "Ricevuta di integrità crittografica",
     "invalid_code_title": "Codice non valido",
     "license_file_customer_note1": "Verificando questa chiave nella sezione Aggiornamento licenza,",
     "license_file_customer_note2": "puoi attivare immediatamente la tua quota di 25 utenti clienti.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Oscuramento automatico dei dati sensibili sul dispositivo",
       "card6_body": "I numeri di carte di credito, codici d'identità nazionali, coordinate bancarie (IBAN) o password digitati nella casella di messaggio vengono rilevati dai filtri di sicurezza locali prima di lasciare il tuo dispositivo. I dati sensibili non vengono mai inviati al server in chiaro; vengono automaticamente mascherati con asterischi sul tuo dispositivo per proteggere la tua privacy.",
       "card7_title": "7. Chiamate vocali nel ticket e Push-to-Talk",
-      "card7_body": "Durante le sessioni di supporto puoi utilizzare due canali di comunicazione vocale in tempo reale:\n\n• Chiamata vocale dal vivo crittografata: Tocca l'icona del telefono in alto a destra nella schermata del ticket per avviare una chiamata vocale diretta con lo specialista. Una volta accettata, viene stabilita una linea audio diretta crittografata peer-to-peer tra i dispositivi.\n• Push-to-Talk (PTT): Tieni premuta l'icona del microfono nella barra superiore per registrare e inviare fino a 15 secondi di audio. Non appena rilasci il dito, l'audio viene crittografato e trasmesso allo specialista. Scorri il dito lateralmente prima di rilasciare per annullare.\n• Distruzione audio a zero tracce: I messaggi vocali push-to-talk trasmessi non vengono mai salvati su alcun server. Al termine della riproduzione, la registrazione audio viene distrutta definitivamente sia dalla memoria RAM sia dal disco del dispositivo.",
+      "card7_body": "Durante le sessioni di supporto puoi utilizzare due canali di comunicazione vocale in tempo reale:\n\n• Chiamata vocale dal vivo crittografata: Tocca l'icona del telefono in alto a destra nella schermata del ticket per avviare una chiamata vocale diretta con lo specialista. Una volta accettata, viene stabilita una linea audio diretta crittografata peer-to-peer tra i dispositivi.\n• Push-to-Talk: Tieni premuta l'icona del microfono nella barra superiore per registrare e inviare fino a 15 secondi di audio. Non appena rilasci il dito, l'audio viene crittografato e trasmesso allo specialista. Scorri il dito lateralmente prima di rilasciare per annullare.\n• Distruzione audio a zero tracce: I messaggi vocali push-to-talk trasmessi non vengono mai salvati su alcun server. Al termine della riproduzione, la registrazione audio viene distrutta definitivamente sia dalla memoria RAM sia dal disco del dispositivo.",
       "card8_title": "8. Supporto Desktop remoto",
       "card8_body": "Non è necessario alcun software di accesso remoto di terze parti per la risoluzione dei problemi tecnici. Previa approvazione reciproca, lo specialista può stabilire una sessione di desktop remoto dal vivo con il tuo dispositivo ed eseguire direttamente gli interventi tecnici. I campi relativi a password e informazioni personali vengono oscurati automaticamente in nero sullo schermo dello specialista.",
       "card9_title": "9. Allegare la diagnostica di sistema e degli errori",
@@ -432,7 +432,7 @@
       "card12_body": "Una volta risolta la tua richiesta, puoi valutare il supporto ricevuto da 1 a 5 stelle e condividere il tuo commento. Puoi inoltre utilizzare l'icona del codice QR nella schermata iniziale per scansionare in pochi secondi i codici QR di dispositivi, inventario o ticket con la fotocamera."
     },
     "diagnostics": {
-      "file_picker_desc": "Pacchetto di diagnostica di sistema WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Pacchetto di diagnostica di sistema WhiteDesk",
       "export_dialog_title": "Esporta diagnostica di sistema",
       "badge_navigation": "SCHERMATA",
       "badge_action": "AZIONE",
@@ -512,14 +512,14 @@
       "card2_title": "2. Crittografia End-to-End (E2EE)",
       "card2_body": "Tutti i ticket di supporto, i messaggi e i file allegati (fotocamera, foto, PDF) vengono crittografati sul dispositivo client secondo gli standard AES-256-GCM e Curve25519 prima della trasmissione. I server e i database instradano esclusivamente blocchi cifrati illeggibili; nemmeno gli amministratori dei server possono mai visualizzare il contenuto dei messaggi.",
       "card3_title": "3. Sicurezza vocale e radio in tempo reale",
-      "card3_body": "Le chiamate vocali avvengono crittografate end-to-end direttamente su un tunnel WebRTC P2P. I messaggi audio Push-to-Talk (PTT) sono sigillati esclusivamente con la chiave del ticket e vengono distrutti definitivamente dalla memoria RAM e dall'archiviazione subito dopo la riproduzione sul dispositivo ricevente.",
+      "card3_body": "Le chiamate vocali avvengono crittografate end-to-end direttamente su un tunnel WebRTC P2P. I messaggi audio Push-to-Talk sono sigillati esclusivamente con la chiave del ticket e vengono distrutti definitivamente dalla memoria RAM e dall'archiviazione subito dopo la riproduzione sul dispositivo ricevente.",
       "card4_title": "4. Distruzione delle chiavi crittografiche (Autodistruzione)",
       "card4_body": "Le chiavi di sessione simmetriche dei ticket risolti e chiusi vengono cancellate definitivamente (CryptoKey.destroy) dal keystore hardware sicuro dei dispositivi allo scadere del periodo di conservazione configurato (24 ore, 72 ore o 7 giorni). I dati scaduti si trasformano in rumore indecifrabile.",
       "card5_title": "5. Prova di immutabilità (Ricevute crittografiche)",
       "card5_body": "Per i ticket chiusi, viene calcolato un Merkle Root Digest a partire dalla sequenza cronologica di tutti gli hash dei messaggi. Sigillata con le firme digitali delle parti, la ricevuta di immutabilità .json funge da prova inalterabile che non può essere modificata unilateralmente né dal fornitore del servizio né dall'utente.",
       "card6_title": "6. Nessuna pubblicità o tracciatore di terze parti",
       "card6_body": "WhiteDesk non contiene librerie pubblicitarie, SDK di analisi comportamentale degli utenti o integrazioni con broker di dati. È conforme al 100% ai requisiti sulla privacy di Google Play Store e Apple App Store.",
-      "card7_title": "7. Cancellazione dei dati e diritti dell'utente (GDPR / KVKK)",
+      "card7_title": "7. Cancellazione dei dati e diritti dell'utente",
       "card7_body": "Gli utenti possono eliminare in qualsiasi momento tutte le chiavi crittografiche locali dal proprio dispositivo cancellando i dati dell'applicazione. Poiché nel sistema non viene conservato alcun dato di identità personale, l'eliminazione avviene in modo crittografico e istantaneo."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Problema tecnico",
     "cat_fatura": "Licenza e fatturazione",
     "cat_oneri": "Richiesta funzionalità",
-    "cat_kurumsal": "Amministrazione aziendale"
+    "cat_kurumsal": "Amministrazione aziendale",
+    "attachmentLimitTitle": "Limite allegati superato",
+    "attachmentLimitDesc": "I file selezionati superano il limite consentito per gli allegati. Limite consentito: {limitMb} MB / {maxCount} allegati. Riduci il numero di file o la dimensione totale per continuare."
   },
   "license": {
     "grace_acknowledge_btn": "Ho capito",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Prova di integrità (Ricevuta crittografica)",
         "description": "Genera sui dispositivi di entrambe le parti un'impronta matematica di chiusura reciprocamente verificabile per ogni ticket chiuso.",
-        "auto_download_label": "Scarica automaticamente la ricevuta di integrità (.json) alla chiusura del ticket"
+        "auto_download_label": "Scarica automaticamente la ricevuta di integrità alla chiusura del ticket"
       },
       "user_preferences": {
         "title": "Preferenze avanzate",

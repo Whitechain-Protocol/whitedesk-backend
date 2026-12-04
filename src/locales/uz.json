@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "To'liq ism kiritish o'chirilgan bo'lsa, murojaatni boshqaga topshirish imkonsiz.",
     "err_transfer_disabled_title": "Topshirish imkonsiz",
     "grantAuthority": "Vakolat berish",
-    "integrity_receipt_dialog_title": "Kriptografik butunlik kvitansiyasi (.json)",
+    "integrity_receipt_dialog_title": "Kriptografik butunlik kvitansiyasi",
     "invalid_code_title": "Noto'g'ri kod",
     "license_file_customer_note1": "Ushbu kalitni Litsenziyani yangilash bo'limida tasdiqlash orqali",
     "license_file_customer_note2": "25 foydalanuvchilik mijoz kvotangizni darhol faollashtirishingiz mumkin.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Maxfiy ma'lumotlarni qurilmada avtomatik niqoblash",
       "card6_body": "Xabar oynasiga yozilgan bank karta raqamlari, shaxsiy ID raqamlar, hisob raqamlari (IBAN) yoki parollar qurilmangizdan chiqishdan oldin mahalliy xavfsizlik filtrlari tomonidan aniqlanadi. Maxfiy ma'lumotlar hech qachon serverga ochiq matnda yuborilmaydi; maxfiyligingizni himoya qilish uchun ular qurilmangizning o'zida avtomatik ravishda yulduzchalar bilan yashiriladi.",
       "card7_title": "7. Murojaat ichida ovozli qo'ng'iroqlar va bosib-gapirish",
-      "card7_body": "Yordam seanslari davomida ikkita jonli ovozli aloqa kanalidan foydalanishingiz mumkin:\n\n• Shifrlangan jonli ovozli qo'ng'iroq: Mutaxassis bilan bevosita ovozli qo'ng'iroqni boshlash uchun murojaat ekranining yuqori o'ng burchagidagi telefon belgisini bosing. Qabul qilingach, qurilmalar o'rtasida to'g'ridan-to'g'ri peer-to-peer shifrlangan audio aloqa o'rnatiladi.\n• Bosib-gapirish (PTT): 15 soniyagacha ovoz yozib yuborish uchun yuqori paneldagi mikrofon belgisini bosib turing. Barmog'ingizni qo'yib yuborishingiz bilan audio shifrlanadi va mutaxassisga uzatiladi. Qo'yib yuborishdan oldin bekor qilish uchun barmog'ingizni chetga suring.\n• Izsiz audio yo'q qilish: Uzatilgan bosib-gapirish audio xabarlari hech qachon serverda saqlanmaydi. Tinglash tugashi bilanoq audio yozuv ham qurilma operativ xotirasidan, ham diskdan butunlay yo'q qilinadi.",
+      "card7_body": "Yordam seanslari davomida ikkita jonli ovozli aloqa kanalidan foydalanishingiz mumkin:\n\n• Shifrlangan jonli ovozli qo'ng'iroq: Mutaxassis bilan bevosita ovozli qo'ng'iroqni boshlash uchun murojaat ekranining yuqori o'ng burchagidagi telefon belgisini bosing. Qabul qilingach, qurilmalar o'rtasida to'g'ridan-to'g'ri peer-to-peer shifrlangan audio aloqa o'rnatiladi.\n• Bosib-gapirish: 15 soniyagacha ovoz yozib yuborish uchun yuqori paneldagi mikrofon belgisini bosib turing. Barmog'ingizni qo'yib yuborishingiz bilan audio shifrlanadi va mutaxassisga uzatiladi. Qo'yib yuborishdan oldin bekor qilish uchun barmog'ingizni chetga suring.\n• Izsiz audio yo'q qilish: Uzatilgan bosib-gapirish audio xabarlari hech qachon serverda saqlanmaydi. Tinglash tugashi bilanoq audio yozuv ham qurilma operativ xotirasidan, ham diskdan butunlay yo'q qilinadi.",
       "card8_title": "8. Masofaviy ish stoli yordami",
       "card8_body": "Texnik nosozliklarni bartaraf etish uchun hech qanday tashqi masofaviy ulanish dasturi talab qilinmaydi. O'zaro tasdiqlangandan so'ng, mutaxassis qurilmangizga jonli masofaviy ish stoli ulanishini o'rnatishi va texnik sozlashlarni bevosita bajarishi mumkin. Parol va shaxsiy ma'lumot maydonlari mutaxassis ekranida avtomatik qoraytiriladi.",
       "card9_title": "9. Tizim va xatoliklar diagnostikasini biriktirish",
@@ -432,7 +432,7 @@
       "card12_body": "So'rovingiz hal etilgach, ko'rsatilgan yordamni 1 dan 5 gacha yulduzcha bilan baholashingiz va o'z fikr-mulohazangizni qoldirishingiz mumkin. Shuningdek, asosiy ekrandagi QR kod belgisi yordamida kamerangiz orqali qurilma, inventar yoki murojaat QR kodlarini soniyalar ichida skanerlashingiz mumkin."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk tizim diagnostikasi paketi (.txt / .json)",
+      "file_picker_desc": "WhiteDesk tizim diagnostikasi paketi",
       "export_dialog_title": "Tizim diagnostikasini eksport qilish",
       "badge_navigation": "EKRAN",
       "badge_action": "AMAL",
@@ -512,14 +512,14 @@
       "card2_title": "2. Uchdan-uchga shifrlash (E2EE)",
       "card2_body": "Barcha yordam murojaatlari, xabarlar va biriktirilgan fayllar (kamera, rasmlar, PDF) uzatishdan oldin mijoz qurilmasida AES-256-GCM va Curve25519 standartlari yordamida shifrlanadi. Serverlar va ma'lumotlar bazalari faqat o'qib bo'lmaydigan shifrmatn bloklarini uzatadi; hatto server administratorlari ham xabar mazmunini hech qachon ko'ra olmaydi.",
       "card3_title": "3. Jonli ovoz va radio xavfsizligi",
-      "card3_body": "Ovozli qo'ng'iroqlar to'g'ridan-to'g'ri WebRTC P2P tunneli orqali uchdan-uchga shifrlangan holda amalga oshiriladi. Bosib-gapirish (PTT) audio xabarlari faqat murojaat kaliti bilan muhrlanadi va qabul qiluvchi qurilmada eshitilishi bilanoq operativ xotira hamda diskdan butunlay yo'q qilinadi.",
+      "card3_body": "Ovozli qo'ng'iroqlar to'g'ridan-to'g'ri WebRTC P2P tunneli orqali uchdan-uchga shifrlangan holda amalga oshiriladi. Bosib-gapirish audio xabarlari faqat murojaat kaliti bilan muhrlanadi va qabul qiluvchi qurilmada eshitilishi bilanoq operativ xotira hamda diskdan butunlay yo'q qilinadi.",
       "card4_title": "4. Kriptografik kalitlarni yo'q qilish (O'z-o'zini yo'q qilish)",
       "card4_body": "Hal etilgan va yopilgan murojaatlarning simmetrik seans kalitlari belgilangan saqlash muddati (24 soat, 72 soat yoki 7 kun) tugashi bilan qurilmalarning xavfsiz apparat kalit omboridan butunlay o'chiriladi (CryptoKey.destroy). Muddati o'tgan ma'lumotlar shifrdan chiqarib bo'lmas shovqinga aylanadi.",
       "card5_title": "5. O'zgarmaslik isboti (Kriptografik kvitansiyalar)",
       "card5_body": "Yopilgan murojaatlar uchun barcha xabar xeshlarining xronologik ketma-ketligidan Merkle Root xeshi hisoblanadi. Tomonlarning raqamli imzolari bilan muhrlangan .json O'zgarmaslik kvitansiyasi xizmat ko'rsatuvchi ham, foydalanuvchi ham bir tomonlama o'zgartira olmaydigan qalbakilashtirishdan himoyalangan dalil bo'lib xizmat qiladi.",
       "card6_title": "6. Reklama va uchinchi tomon kuzatuvchilarisiz",
       "card6_body": "WhiteDesk tarkibida hech qanday reklama kutubxonalari, foydalanuvchi xatti-harakatlarini tahlil qiluvchi SDK-lar yoki ma'lumotlar brokeri integratsiyalari mavjud emas. U Google Play Store va Apple App Store maxfiylik talablariga 100% mos keladi.",
-      "card7_title": "7. Ma'lumotlarni o'chirish va foydalanuvchi huquqlari (GDPR / KVKK)",
+      "card7_title": "7. Ma'lumotlarni o'chirish va foydalanuvchi huquqlari",
       "card7_body": "Foydalanuvchilar istalgan vaqtda ilova ma'lumotlarini tozalash orqali barcha mahalliy kriptografik kalitlarni o'z qurilmalaridan o'chirib tashlashlari mumkin. Tizimda hech qanday shaxsiy ma'lumot saqlanmagani sababli, o'chirish kriptografik ravishda va bir zumda yakunlanadi."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Texnik muammo",
     "cat_fatura": "Litsenziya va hisob-kitob",
     "cat_oneri": "Yangi imkoniyat taklifi",
-    "cat_kurumsal": "Korporativ boshqaruv"
+    "cat_kurumsal": "Korporativ boshqaruv",
+    "attachmentLimitTitle": "Ilova chegarasi oshib ketdi",
+    "attachmentLimitDesc": "Tanlangan fayllar ruxsat etilgan ilova chegarasidan oshib ketdi. Ruxsat etilgan chegara: {limitMb} MB / {maxCount} ilova. Davom etish uchun fayllar sonini yoki umumiy hajmini kamaytiring."
   },
   "license": {
     "grace_acknowledge_btn": "Tushunarli",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Butunlik isboti (Kriptografik kvitansiya)",
         "description": "Har bir yopilgan murojaat uchun ikkala tomon qurilmasida o'zaro tekshiriladigan matematik yopilish xeshini (dayjestini) yaratadi.",
-        "auto_download_label": "Murojaat yopilganda Butunlik kvitansiyasini (.json) avtomatik yuklab olish"
+        "auto_download_label": "Murojaat yopilganda Butunlik kvitansiyasini avtomatik yuklab olish"
       },
       "user_preferences": {
         "title": "Kengaytirilgan afzalliklar",

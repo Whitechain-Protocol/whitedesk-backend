@@ -562,10 +562,10 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
     }
 
     /**
-     * Killed-State / Background Zero-Knowledge Spool:
+     * Killed-State / Background Direct Vault Sealing:
      * Fetches targeted encrypted ticket/message from D1 + encrypted R2 attachment,
-     * writes atomically to filesDir/wd_bg_spool/<id>.json (ciphertext remains E2EE_GCM_V1),
-     * and dispatches Burn-on-ACK ONLY when all data & R2 attachments are safely written on disk.
+     * seals directly into <filesDir>/vaults/desk/desk.db (WAL) + desk_pack_XXX.bin via VaultPackModule,
+     * and dispatches Burn-on-ACK ONLY when native sealing confirms SEALED_AND_ACK.
      */
     private fun spoolFromRelayInBackground(myBlindId: String, ticketId: String) {
         try {
@@ -592,17 +592,20 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
             val messages = root.optJSONArray("messages") ?: return
             if (messages.length() == 0) return
 
-            val spoolDir = File(applicationContext.filesDir, "wd_bg_spool")
-            if (!spoolDir.exists()) spoolDir.mkdirs()
-
             for (i in 0 until messages.length()) {
                 val item = messages.optJSONObject(i) ?: continue
                 val msgId = item.optString("id", "").trim()
                 val senderId = item.optString("sender_blind_id", "").trim()
                 if (msgId.isEmpty() || senderId.equals(myBlindId, ignoreCase = true)) continue
 
-                // If encrypted R2 attachment exists, download it completely BEFORE writing & ACKing
+                // If encrypted R2 attachment exists, download it completely BEFORE sealing & ACKing.
+                // Multi-part (>24 MB) chunked manifests (`["..._p000.enc"]` or `{"chunks":[...]}`) defer cleanly to foreground streaming.
                 val r2Key = item.optString("attachment_r2_key", "").trim()
+                if (r2Key.startsWith("[") || r2Key.startsWith("{")) {
+                    Log.i(TAG, "BgVaultSeal: Multi-part chunked R2 manifest for $msgId — deferring to foreground stream without ACK.")
+                    continue
+                }
+                var r2Base64: String? = null
                 if (r2Key.isNotEmpty() && r2Key != "null") {
                     val attUrl = "$relayBase/api/relay/attachment/${URLEncoder.encode(r2Key, "UTF-8").replace("+", "%20")}?format=base64"
                     val attConn = (URL(attUrl).openConnection() as HttpURLConnection).apply {
@@ -614,31 +617,38 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
                     val attCode = attConn.responseCode
                     if (attCode !in 200..299) {
                         attConn.disconnect()
-                        Log.w(TAG, "BgSpool: R2 fetch failed ($attCode) for $msgId — skipping ACK.")
+                        Log.w(TAG, "BgVaultSeal: R2 fetch failed ($attCode) for $msgId — skipping ACK.")
                         continue
                     }
                     val attBody = attConn.inputStream.bufferedReader().use { it.readText() }
                     attConn.disconnect()
                     val b64 = JSONObject(attBody).optString("base64", "")
                     if (b64.isEmpty()) {
-                        Log.w(TAG, "BgSpool: R2 base64 empty for $msgId — skipping ACK.")
+                        Log.w(TAG, "BgVaultSeal: R2 base64 empty for $msgId — skipping ACK.")
                         continue
                     }
-                    item.put("_spooled_r2_base64", b64)
+                    r2Base64 = b64
                 }
 
-                // Atomic write to protected app filesDir (payload remains E2EE_GCM_V1 ciphertext)
-                val safeName = msgId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                val tmpFile = File(spoolDir, "$safeName.tmp")
-                val finalFile = File(spoolDir, "$safeName.json")
-                item.put("_already_acked", true)
-                tmpFile.writeText(item.toString(), Charsets.UTF_8)
-                if (!tmpFile.renameTo(finalFile)) {
-                    finalFile.writeText(item.toString(), Charsets.UTF_8)
-                    tmpFile.delete()
+                // Seal directly into <filesDir>/vaults/desk/desk.db + desk_pack_XXX.bin (no intermediate JSON spool)
+                val outcome = try {
+                    VaultPackModule.sealRelayItemDirectToDeskVault(
+                        applicationContext,
+                        myBlindId,
+                        item,
+                        r2Base64
+                    )
+                } catch (sealErr: Exception) {
+                    Log.w(TAG, "BgVaultSeal: Native vault seal failed for $msgId: ${sealErr.message}")
+                    VaultPackModule.Companion.NativeSealOutcome.DEFER_TO_FOREGROUND
                 }
 
-                // Burn-on-ACK: Vaporize D1 + R2 immediately after disk persistence succeeds
+                if (outcome != VaultPackModule.Companion.NativeSealOutcome.SEALED_AND_ACK) {
+                    Log.i(TAG, "BgVaultSeal: Outcome=$outcome for msg=$msgId (leaving in relay without ACK)")
+                    continue
+                }
+
+                // Burn-on-ACK: Vaporize D1 + R2 immediately after SQLite + Packfile sealing succeeds
                 try {
                     val ackPayload = JSONObject().apply {
                         put("id", msgId)
@@ -655,13 +665,13 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
                     ackConn.outputStream.use { it.write(ackPayload.toByteArray(Charsets.UTF_8)) }
                     val ackCode = ackConn.responseCode
                     ackConn.disconnect()
-                    Log.i(TAG, "BgSpool: Spooled & Burn-on-ACK ($ackCode) completed for msg=$msgId")
+                    Log.i(TAG, "BgVaultSeal: Sealed directly to desk.db + Burn-on-ACK ($ackCode) completed for msg=$msgId")
                 } catch (ackErr: Exception) {
-                    Log.w(TAG, "BgSpool: ACK error for $msgId: ${ackErr.message}")
+                    Log.w(TAG, "BgVaultSeal: ACK error for $msgId: ${ackErr.message}")
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "BgSpool error: ${e.message}")
+            Log.w(TAG, "BgVaultSeal error: ${e.message}")
         }
     }
 

@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Tính năng bàn giao phiếu không khả dụng khi tắt yêu cầu nhập họ tên đầy đủ.",
     "err_transfer_disabled_title": "Không thể bàn giao",
     "grantAuthority": "Ủy quyền",
-    "integrity_receipt_dialog_title": "Biên lai toàn vẹn mật mã (.json)",
+    "integrity_receipt_dialog_title": "Biên lai toàn vẹn mật mã",
     "invalid_code_title": "Mã không hợp lệ",
     "license_file_customer_note1": "Bằng cách xác minh khóa này trong mục Nâng cấp giấy phép,",
     "license_file_customer_note2": "bạn có thể kích hoạt ngay hạn ngạch 25 khách hàng của mình.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Tự động che ẩn dữ liệu nhạy cảm ngay trên thiết bị",
       "card6_body": "Số thẻ tín dụng, số định danh cá nhân, chi tiết tài khoản ngân hàng (IBAN) hoặc mật khẩu được nhập vào ô tin nhắn sẽ được bộ lọc bảo mật cục bộ phát hiện trước khi rời khỏi thiết bị của bạn. Dữ liệu nhạy cảm không bao giờ được gửi lên máy chủ ở dạng văn bản thuần túy mà tự động được che bằng dấu hoa thị ngay trên thiết bị để bảo vệ quyền riêng tư của bạn.",
       "card7_title": "7. Gọi thoại trong phiếu & Nhấn để nói",
-      "card7_body": "Bạn có thể sử dụng hai kênh giao tiếp giọng nói thời gian thực trong phiên hỗ trợ:\n\n• Cuộc gọi thoại trực tiếp mã hóa: Nhấn biểu tượng điện thoại ở góc trên bên phải màn hình phiếu để bắt đầu cuộc gọi thoại trực tiếp với chuyên viên. Khi được chấp nhận, đường truyền âm thanh mã hóa ngang hàng trực tiếp sẽ được thiết lập giữa hai thiết bị.\n• Nhấn để nói (PTT): Nhấn và giữ biểu tượng micro trên thanh trên cùng để ghi âm và gửi tối đa 15 giây âm thanh. Ngay khi bạn thả ngón tay, âm thanh sẽ được mã hóa và truyền tới chuyên viên. Trượt ngón tay ra ngoài để hủy trước khi thả.\n• Hủy âm thanh không dấu vết: Các gói âm thanh nhấn để nói đã truyền không bao giờ được lưu trên bất kỳ máy chủ nào. Ngay khi phát xong, bản ghi âm sẽ bị hủy vĩnh viễn khỏi cả bộ nhớ RAM và ổ đĩa thiết bị.",
+      "card7_body": "Bạn có thể sử dụng hai kênh giao tiếp giọng nói thời gian thực trong phiên hỗ trợ:\n\n• Cuộc gọi thoại trực tiếp mã hóa: Nhấn biểu tượng điện thoại ở góc trên bên phải màn hình phiếu để bắt đầu cuộc gọi thoại trực tiếp với chuyên viên. Khi được chấp nhận, đường truyền âm thanh mã hóa ngang hàng trực tiếp sẽ được thiết lập giữa hai thiết bị.\n• Nhấn để nói: Nhấn và giữ biểu tượng micro trên thanh trên cùng để ghi âm và gửi tối đa 15 giây âm thanh. Ngay khi bạn thả ngón tay, âm thanh sẽ được mã hóa và truyền tới chuyên viên. Trượt ngón tay ra ngoài để hủy trước khi thả.\n• Hủy âm thanh không dấu vết: Các gói âm thanh nhấn để nói đã truyền không bao giờ được lưu trên bất kỳ máy chủ nào. Ngay khi phát xong, bản ghi âm sẽ bị hủy vĩnh viễn khỏi cả bộ nhớ RAM và ổ đĩa thiết bị.",
       "card8_title": "8. Hỗ trợ máy tính từ xa",
       "card8_body": "Không cần phần mềm truy cập từ xa của bên thứ ba để xử lý sự cố kỹ thuật. Khi có sự chấp thuận của cả hai bên, chuyên viên có thể thiết lập phiên máy tính từ xa trực tiếp tới thiết bị của bạn và thực hiện sửa chữa kỹ thuật trực tiếp. Các trường mật khẩu và thông tin cá nhân sẽ tự động được tô đen trên màn hình của chuyên viên.",
       "card9_title": "9. Đính kèm chẩn đoán hệ thống & lỗi",
@@ -432,7 +432,7 @@
       "card12_body": "Sau khi yêu cầu của bạn được giải quyết, bạn có thể chấm điểm chất lượng hỗ trợ từ 1 đến 5 sao và chia sẻ phản hồi. Bạn cũng có thể sử dụng biểu tượng mã QR trên màn hình chính để quét mã QR thiết bị, kiểm kê hoặc phiếu hỗ trợ trong vài giây bằng máy ảnh."
     },
     "diagnostics": {
-      "file_picker_desc": "Gói chẩn đoán hệ thống WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Gói chẩn đoán hệ thống WhiteDesk",
       "export_dialog_title": "Xuất chẩn đoán hệ thống",
       "badge_navigation": "MÀN HÌNH",
       "badge_action": "THAO TÁC",
@@ -512,14 +512,14 @@
       "card2_title": "2. Mã hóa đầu cuối (E2EE)",
       "card2_body": "Tất cả phiếu hỗ trợ, tin nhắn và tệp đính kèm (máy ảnh, hình ảnh, PDF) đều được mã hóa trên thiết bị máy khách bằng tiêu chuẩn AES-256-GCM và Curve25519 trước khi truyền đi. Máy chủ và cơ sở dữ liệu chỉ chuyển tiếp các khối bản mã không thể đọc được; ngay cả quản trị viên máy chủ cũng không bao giờ xem được nội dung tin nhắn.",
       "card3_title": "3. Bảo mật Thoại & Bộ đàm thời gian thực",
-      "card3_body": "Các cuộc gọi thoại diễn ra với mã hóa đầu cuối trực tiếp qua đường hầm WebRTC P2P. Các gói âm thanh Nhấn để nói (PTT) được niêm phong độc quyền bằng khóa của phiếu và bị hủy vĩnh viễn khỏi bộ nhớ RAM cũng như bộ nhớ lưu trữ ngay sau khi phát trên thiết bị nhận.",
+      "card3_body": "Các cuộc gọi thoại diễn ra với mã hóa đầu cuối trực tiếp qua đường hầm WebRTC P2P. Các gói âm thanh Nhấn để nói được niêm phong độc quyền bằng khóa của phiếu và bị hủy vĩnh viễn khỏi bộ nhớ RAM cũng như bộ nhớ lưu trữ ngay sau khi phát trên thiết bị nhận.",
       "card4_title": "4. Hủy khóa mật mã (Tự hủy)",
       "card4_body": "Các khóa phiên đối xứng của những phiếu đã giải quyết và đã đóng sẽ bị xóa vĩnh viễn (CryptoKey.destroy) khỏi kho khóa phần cứng an toàn của thiết bị ngay khi hết thời hạn lưu giữ đã cấu hình (24 giờ, 72 giờ hoặc 7 ngày). Dữ liệu hết hạn sẽ biến thành nhiễu không thể giải mã.",
       "card5_title": "5. Bằng chứng bất biến (Biên lai mật mã)",
       "card5_body": "Đối với các phiếu đã đóng, một mã băm gốc Merkle được tính toán từ chuỗi thời gian của tất cả các mã băm tin nhắn. Được niêm phong bằng chữ ký số của các bên, Biên lai bất biến .json đóng vai trò là bằng chứng chống giả mạo không thể bị sửa đổi đơn phương bởi nhà cung cấp dịch vụ hay người dùng.",
       "card6_title": "6. Không quảng cáo hoặc Trình theo dõi bên thứ ba",
       "card6_body": "WhiteDesk không chứa thư viện quảng cáo, SDK phân tích hành vi người dùng hay tích hợp môi giới dữ liệu. Ứng dụng tuân thủ 100% các yêu cầu về quyền riêng tư của Google Play Store và Apple App Store.",
-      "card7_title": "7. Xóa dữ liệu & Quyền của người dùng (GDPR / KVKK)",
+      "card7_title": "7. Xóa dữ liệu & Quyền của người dùng",
       "card7_body": "Người dùng có thể xóa tất cả khóa mật mã cục bộ khỏi thiết bị của mình bất kỳ lúc nào bằng cách xóa dữ liệu ứng dụng. Vì không có dữ liệu nhận dạng cá nhân nào được lưu giữ trong hệ thống, việc xóa được hoàn tất tức thì về mặt mật mã."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Sự cố kỹ thuật",
     "cat_fatura": "Giấy phép & Thanh toán",
     "cat_oneri": "Yêu cầu tính năng",
-    "cat_kurumsal": "Quản trị doanh nghiệp"
+    "cat_kurumsal": "Quản trị doanh nghiệp",
+    "attachmentLimitTitle": "Đã vượt quá giới hạn tệp đính kèm",
+    "attachmentLimitDesc": "Các tệp đã chọn vượt quá giới hạn tệp đính kèm cho phép. Giới hạn cho phép: {limitMb} MB / {maxCount} tệp đính kèm. Giảm số lượng tệp hoặc tổng dung lượng để tiếp tục."
   },
   "license": {
     "grace_acknowledge_btn": "Đã hiểu",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Bằng chứng Toàn vẹn (Biên lai Mật mã)",
         "description": "Tạo mã băm đóng phiếu toán học có thể xác minh lẫn nhau trên thiết bị của cả hai bên cho mỗi phiếu đã đóng.",
-        "auto_download_label": "Tự động tải xuống Biên lai Toàn vẹn (.json) khi đóng phiếu"
+        "auto_download_label": "Tự động tải xuống Biên lai Toàn vẹn khi đóng phiếu"
       },
       "user_preferences": {
         "title": "Tùy chọn nâng cao",

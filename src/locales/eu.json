@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Tiketen eskualdaketa ez dago erabilgarri izen-abizenen sarrera desgaituta dagoenean.",
     "err_transfer_disabled_title": "Eskualdaketa ez dago erabilgarri",
     "grantAuthority": "Baimendu",
-    "integrity_receipt_dialog_title": "Osotasun-agiri kriptografikoa (.json)",
+    "integrity_receipt_dialog_title": "Osotasun-agiri kriptografikoa",
     "invalid_code_title": "Kode baliogabea",
     "license_file_customer_note1": "Gako hau Lizentzia berritzea atalean egiaztatuz,",
     "license_file_customer_note2": "zure 25 erabiltzaileko bezero-kuota berehala aktiba dezakezu.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Datu sentikorren maskaratze automatikoa gailuan bertan",
       "card6_body": "Mezu-kutxan idatzitako kreditu-txartelen zenbakiak, NAN zenbakiak, banku-kontuen xehetasunak (IBAN) edo pasahitzak segurtasun-iragazki lokalek hautematen dituzte zure gailutik irten aurretik. Datu sentikorrak ez dira inoiz zerbitzarira testu lauan bidaltzen; automatikoki izartxoekin maskaratzen dira zure gailuan zure pribatutasuna babesteko.",
       "card7_title": "7. Tiket barruko ahots-deiak eta sakatu hitz egiteko",
-      "card7_body": "Denbora errealeko bi ahots-komunikazio kanal erabil ditzakezu laguntza-saioetan zehar:\n\n• Zuzeneko ahots-dei zifratua: Sakatu tiket-pantailaren goiko eskuinaldeko telefono-ikonoa espezialistarekin zuzeneko ahots-dei bat hasteko. Onartutakoan, parekoen arteko zuzeneko audio-linea zifratu bat ezartzen da gailuen artean.\n• Sakatu hitz egiteko (PTT): Eduki sakatuta goiko barrako mikrofono-ikonoa gehienez 15 segundoko audioa grabatzeko eta bidaltzeko. Hatzamarra askatu bezain laster, audioa zifratu eta espezialistari transmititzen zaio. Irristatu hatzamarra kanpora askatu aurretik uzteko.\n• Arrastorik gabeko audio-suntsiketa: Transmititutako sakatu hitz egiteko audio-mezu laburrak ez dira inoiz zerbitzari batean gordetzen. Erreprodukzioa amaitutakoan, audio-grabazioa behin betiko birrintzen da bai gailuaren memoriatik eta bai diskotik.",
+      "card7_body": "Denbora errealeko bi ahots-komunikazio kanal erabil ditzakezu laguntza-saioetan zehar:\n\n• Zuzeneko ahots-dei zifratua: Sakatu tiket-pantailaren goiko eskuinaldeko telefono-ikonoa espezialistarekin zuzeneko ahots-dei bat hasteko. Onartutakoan, parekoen arteko zuzeneko audio-linea zifratu bat ezartzen da gailuen artean.\n• Sakatu hitz egiteko: Eduki sakatuta goiko barrako mikrofono-ikonoa gehienez 15 segundoko audioa grabatzeko eta bidaltzeko. Hatzamarra askatu bezain laster, audioa zifratu eta espezialistari transmititzen zaio. Irristatu hatzamarra kanpora askatu aurretik uzteko.\n• Arrastorik gabeko audio-suntsiketa: Transmititutako sakatu hitz egiteko audio-mezu laburrak ez dira inoiz zerbitzari batean gordetzen. Erreprodukzioa amaitutakoan, audio-grabazioa behin betiko birrintzen da bai gailuaren memoriatik eta bai diskotik.",
       "card8_title": "8. Urruneko mahaigainaren laguntza",
       "card8_body": "Ez da hirugarrenen urruneko sarbideko softwarerik behar arazo teknikoak konpontzeko. Elkarrekiko onarpenarekin, espezialistak zuzeneko urruneko mahaigaineko saio bat ezar dezake zure gailuarekin eta konponketa teknikoak zuzenean egin. Pasahitz eta informazio pertsonaleko eremuak automatikoki beltzez estaltzen dira espezialistaren pantailan.",
       "card9_title": "9. Sistemaren eta erroreen diagnostikoak eranstea",
@@ -432,7 +432,7 @@
       "card12_body": "Zure eskaera ebatzitakoan, jasotako laguntza 1etik 5 izarrera balora dezakezu eta zure iritzia partekatu. Hasierako pantailako QR kodearen ikonoa ere erabil dezakezu gailuen, inbentarioaren edo tiketen QR kodeak segundotan zure kamerarekin eskaneatzeko."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk sistemaren diagnostiko-paketea (.txt / .json)",
+      "file_picker_desc": "WhiteDesk sistemaren diagnostiko-paketea",
       "export_dialog_title": "Esportatu sistemaren diagnostikoak",
       "badge_navigation": "PANTAILA",
       "badge_action": "EKINTZA",
@@ -512,14 +512,14 @@
       "card2_title": "2. Muturretik muturrerako zifratzea (E2EE)",
       "card2_body": "Laguntza-tiket, mezu eta fitxategi-eranskin guztiak (kamera, argazkiak, PDFak) bezeroaren gailuan zifratzen dira AES-256-GCM eta Curve25519 estandarrak erabiliz transmititu aurretik. Zerbitzariek eta datu-baseek testu zifratuko bloke irakurtezinak soilik bideratzen dituzte; zerbitzariko administratzaileek ere ezin dute inoiz mezuen edukia ikusi.",
       "card3_title": "3. Denbora errealeko ahots eta irrati segurtasuna",
-      "card3_body": "Ahots-deiak muturretik muturrera zifratuta egiten dira zuzenean WebRTC P2P tunel baten gainean. Sakatu hitz egiteko (PTT) audio-mezu laburrak tiket-gakoarekin soilik zigilatzen dira eta behin betiko suntsitzen dira RAMetik eta biltegiratzetik hartzailearen gailuan erreproduzitu bezain laster.",
+      "card3_body": "Ahots-deiak muturretik muturrera zifratuta egiten dira zuzenean WebRTC P2P tunel baten gainean. Sakatu hitz egiteko audio-mezu laburrak tiket-gakoarekin soilik zigilatzen dira eta behin betiko suntsitzen dira RAMetik eta biltegiratzetik hartzailearen gailuan erreproduzitu bezain laster.",
       "card4_title": "4. Gako kriptografikoen suntsiketa (Autosuntsiketa)",
       "card4_body": "Ebatzitako eta itxitako tiketen saioko gako simetrikoak behin betiko ezabatzen dira (CryptoKey.destroy) gailuen hardwareko gako-biltegi segurutik konfiguratutako atxikipen-epea (24 ordu, 72 ordu edo 7 egun) amaitzen denean. Iraungitako datuak zarata deszifraezin bihurtzen dira.",
       "card5_title": "5. Aldaezintasun-froga (Agiri kriptografikoak)",
       "card5_body": "Itxitako tiketetarako, Merkle Root Digest bat kalkulatzen da mezu-hash guztien sekuentzia kronologikotik. Aldeen sinadura digitalekin zigilatuta, .json Aldaezintasun-agiriak froga manipulazio-ezin gisa balio du, ez zerbitzu-hornitzaileak ez erabiltzaileak aldebakarrez aldatu ezin dutena.",
       "card6_title": "6. Iragarkirik edo hirugarrenen jarraitzailerik ez",
       "card6_body": "WhiteDesk-ek ez du publizitate-liburutegirik, erabiltzaileen portaera analizatzeko SDK-rik edo datu-artekarien integraziorik. Google Play Store eta Apple App Store pribatutasun-eskakizunekin %100ean bateragarria da.",
-      "card7_title": "7. Datuen ezabaketa eta erabiltzaileen eskubideak (DBEO / GDPR)",
+      "card7_title": "7. Datuen ezabaketa eta erabiltzaileen eskubideak",
       "card7_body": "Erabiltzaileek beren gailuko gako kriptografiko lokal guztiak edozein unetan ezaba ditzakete aplikazioaren datuak garbituz. Sisteman nortasun pertsonaleko daturik gordetzen ez denez, ezabaketa kriptografikoki eta berehala osatzen da."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Arazo teknikoa",
     "cat_fatura": "Lizentzia eta fakturazioa",
     "cat_oneri": "Eginbide-eskaera",
-    "cat_kurumsal": "Enpresa-administrazioa"
+    "cat_kurumsal": "Enpresa-administrazioa",
+    "attachmentLimitTitle": "Eranskinen muga gainditu da",
+    "attachmentLimitDesc": "Hautatutako fitxategiek baimendutako eranskinen muga gainditzen dute. Baimendutako muga: {limitMb} MB / {maxCount} eranskin. Jarraitzeko, murriztu fitxategi kopurua edo tamaina osoa."
   },
   "license": {
     "grace_acknowledge_btn": "Ulertuta",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Osotasun-froga (Agiri kriptografikoa)",
         "description": "Elkarrekiko egiaztagarria den itxiera-laburpen matematiko bat sortzen du bi aldeen gailuetan itxitako tiket bakoitzerako.",
-        "auto_download_label": "Deskargatu automatikoki Osotasun-agiria (.json) tiketa ixten denean"
+        "auto_download_label": "Deskargatu automatikoki Osotasun-agiria tiketa ixten denean"
       },
       "user_preferences": {
         "title": "Hobespen aurreratuak",

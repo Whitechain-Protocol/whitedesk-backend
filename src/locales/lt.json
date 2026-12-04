@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Užklausos perdavimas negalimas, kai vardo ir pavardės įvedimas išjungtas.",
     "err_transfer_disabled_title": "Perdavimas negalimas",
     "grantAuthority": "Įgalioti",
-    "integrity_receipt_dialog_title": "Kriptografinis vientisumo kvitas (.json)",
+    "integrity_receipt_dialog_title": "Kriptografinis vientisumo kvitas",
     "invalid_code_title": "Netinkamas kodas",
     "license_file_customer_note1": "Patvirtinę šį raktą skiltyje Licencijos atnaujinimas,",
     "license_file_customer_note2": "galite iš karto aktyvuoti 25 naudotojų klientų kvotą.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatinis jautrių duomenų maskavimas įrenginyje",
       "card6_body": "Į pranešimo laukelį įvesti mokėjimo kortelių numeriai, asmens kodai, banko sąskaitos duomenys (IBAN) ar slaptažodžiai aptinkami vietiniais saugos filtrais prieš jiems paliekant jūsų įrenginį. Jautrūs duomenys niekada nesiunčiami į serverį atviru tekstu; jūsų privatumui apsaugoti jie įrenginyje automatiškai užmaskuojami žvaigždutėmis.",
       "card7_title": "7. Balso skambučiai ir racijos ryšys užklausoje",
-      "card7_body": "Pagalbos seansų metu galite naudoti du realiojo laiko balso ryšio kanalus:\n\n• Šifruotas tiesioginis balso skambutis: Bakstelėkite telefono piktogramą užklausos ekrano viršuje dešinėje, kad pradėtumėte tiesioginį balso skambutį su specialistu. Priėmus skambutį, tarp įrenginių sukuriamas tiesioginis P2P šifruotas garso ryšys.\n• Racijos ryšys (PTT): Paspauskite ir palaikykite mikrofono piktogramą viršutinėje juostoje, kad įrašytumėte ir išsiųstumėte iki 15 sekundžių garso. Kai tik atleidžiate pirštą, garsas užšifruojamas ir perduodamas specialistui. Norėdami atšaukti prieš atleisdami, nubraukite pirštą į šalį.\n• Garso sunaikinimas be pėdsakų: Perduoti racijos garso įrašai niekada nesaugomi jokiame serveryje. Pasibaigus atkūrimui, garso įrašas visam laikui sunaikinamas tiek iš įrenginio atminties, tiek iš disko.",
+      "card7_body": "Pagalbos seansų metu galite naudoti du realiojo laiko balso ryšio kanalus:\n\n• Šifruotas tiesioginis balso skambutis: Bakstelėkite telefono piktogramą užklausos ekrano viršuje dešinėje, kad pradėtumėte tiesioginį balso skambutį su specialistu. Priėmus skambutį, tarp įrenginių sukuriamas tiesioginis P2P šifruotas garso ryšys.\n• Racijos ryšys: Paspauskite ir palaikykite mikrofono piktogramą viršutinėje juostoje, kad įrašytumėte ir išsiųstumėte iki 15 sekundžių garso. Kai tik atleidžiate pirštą, garsas užšifruojamas ir perduodamas specialistui. Norėdami atšaukti prieš atleisdami, nubraukite pirštą į šalį.\n• Garso sunaikinimas be pėdsakų: Perduoti racijos garso įrašai niekada nesaugomi jokiame serveryje. Pasibaigus atkūrimui, garso įrašas visam laikui sunaikinamas tiek iš įrenginio atminties, tiek iš disko.",
       "card8_title": "8. Nuotolinio darbalaukio pagalba",
       "card8_body": "Techniniams gedimams šalinti nereikia jokios trečiųjų šalių nuotolinės prieigos programinės įrangos. Gavęs abipusį patvirtinimą, specialistas gali užmegzti tiesioginį nuotolinio darbalaukio seansą su jūsų įrenginiu ir tiesiogiai atlikti techninį remontą. Slaptažodžių ir asmeninės informacijos laukai specialisto ekrane automatiškai užtamsinami.",
       "card9_title": "9. Sistemos ir klaidų diagnostikos pridėjimas",
@@ -432,7 +432,7 @@
       "card12_body": "Išsprendus jūsų užklausą, galite įvertinti gautą pagalbą nuo 1 iki 5 žvaigždučių ir pasidalyti atsiliepimu. Taip pat galite naudoti QR kodo piktogramą pagrindiniame ekrane, kad per kelias sekundes kamera nuskaitytumėte įrenginio, inventoriaus ar užklausos QR kodus."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk sistemos diagnostikos paketas (.txt / .json)",
+      "file_picker_desc": "WhiteDesk sistemos diagnostikos paketas",
       "export_dialog_title": "Eksportuoti sistemos diagnostiką",
       "badge_navigation": "EKRANAS",
       "badge_action": "VEIKSMAS",
@@ -512,14 +512,14 @@
       "card2_title": "2. Visapusiškas šifravimas (E2EE)",
       "card2_body": "Visos pagalbos užklausos, pranešimai ir failų priedai (kamera, nuotraukos, PDF) prieš išsiunčiant užšifruojami kliento įrenginyje naudojant AES-256-GCM ir Curve25519 standartus. Serveriai ir duomenų bazės perduoda tik neįskaitomus šifruoto teksto blokus; net serverių administratoriai niekada negali matyti pranešimų turinio.",
       "card3_title": "3. Balso ir radijo ryšio saugumas realiuoju laiku",
-      "card3_body": "Balso skambučiai vyksta visapusiškai užšifruoti tiesiogiai per WebRTC P2P tunelį. Racijos ryšio (PTT) garso įrašai užtvirtinami išskirtinai užklausos raktu ir visam laikui sunaikinami iš RAM bei saugyklos iškart po atkūrimo gaunančiame įrenginyje.",
+      "card3_body": "Balso skambučiai vyksta visapusiškai užšifruoti tiesiogiai per WebRTC P2P tunelį. Racijos ryšio garso įrašai užtvirtinami išskirtinai užklausos raktu ir visam laikui sunaikinami iš RAM bei saugyklos iškart po atkūrimo gaunančiame įrenginyje.",
       "card4_title": "4. Kriptografinių raktų sunaikinimas (savaiminis sunaikinimas)",
       "card4_body": "Išspręstų ir uždarytų užklausų simetriniai seanso raktai visam laikui ištrinami (CryptoKey.destroy) iš įrenginių saugios aparatinės raktų saugyklos, kai baigiasi nustatytas saugojimo laikotarpis (24 valandos, 72 valandos arba 7 dienos). Pasibaigusio galiojimo duomenys virsta neiššifruojamu triukšmu.",
       "card5_title": "5. Nekintamumo įrodymas (kriptografiniai kvitai)",
       "card5_body": "Uždarytoms užklausoms iš chronologinės visų pranešimų maišų sekos apskaičiuojama Merkle šakninė santrauka. Šalių skaitmeniniais parašais patvirtintas .json nekintamumo kvitas yra klastojimui atsparus įrodymas, kurio vienašališkai negali pakeisti nei paslaugų teikėjas, nei naudotojas.",
       "card6_title": "6. Jokių reklamų ar trečiųjų šalių sekiklių",
       "card6_body": "WhiteDesk nėra jokių reklamos bibliotekų, naudotojų elgsenos analizės SDK ar duomenų tarpininkų integracijų. Ji 100 % atitinka Google Play Store ir Apple App Store privatumo reikalavimus.",
-      "card7_title": "7. Duomenų ištrynimas ir naudotojų teisės (BDAR / KVKK)",
+      "card7_title": "7. Duomenų ištrynimas ir naudotojų teisės",
       "card7_body": "Naudotojai gali bet kada ištrinti visus vietinius kriptografinius raktus iš savo įrenginio išvalydami programos duomenis. Kadangi sistemoje nesaugomi jokie asmens tapatybės duomenys, ištrynimas atliekamas kriptografiškai ir akimirksniu."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Techninė problema",
     "cat_fatura": "Licencija ir atsiskaitymas",
     "cat_oneri": "Funkcijos užklausa",
-    "cat_kurumsal": "Įmonės administravimas"
+    "cat_kurumsal": "Įmonės administravimas",
+    "attachmentLimitTitle": "Viršytas priedų limitas",
+    "attachmentLimitDesc": "Pasirinkti failai viršija leistiną priedų limitą. Leistinas limitas: {limitMb} MB / {maxCount} priedų. Norėdami tęsti, sumažinkite failų skaičių arba bendrą dydį."
   },
   "license": {
     "grace_acknowledge_btn": "Supratau",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Vientisumo įrodymas (kriptografinis kvitas)",
         "description": "Kiekvienai uždarytai užklausai abiejų šalių įrenginiuose sugeneruoja abipusiai patikrinamą matematinę uždarymo santrauką.",
-        "auto_download_label": "Automatiškai atsisiųsti vientisumo kvitą (.json), kai užklausa uždaroma"
+        "auto_download_label": "Automatiškai atsisiųsti vientisumo kvitą, kai užklausa uždaroma"
       },
       "user_preferences": {
         "title": "Išplėstinės nuostatos",

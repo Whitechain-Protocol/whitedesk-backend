@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Saksoverføring er ikke tilgjengelig når innskriving av fullt navn er deaktivert.",
     "err_transfer_disabled_title": "Overføring ikke tilgjengelig",
     "grantAuthority": "Autoriser",
-    "integrity_receipt_dialog_title": "Kryptografisk integritetskvittering (.json)",
+    "integrity_receipt_dialog_title": "Kryptografisk integritetskvittering",
     "invalid_code_title": "Ugyldig kode",
     "license_file_customer_note1": "Ved å bekrefte denne nøkkelen under Lisensoppgradering,",
     "license_file_customer_note2": "kan du umiddelbart aktivere kundekvoten din for 25 brukere.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatisk maskering av sensitive data på enheten",
       "card6_body": "Kredittkortnumre, fødselsnumre, bankkontodetaljer (IBAN) eller passord som skrives inn i meldingsfeltet, oppdages av lokale sikkerhetsfiltre før de forlater enheten din. Sensitive data sendes aldri i klartekst til serveren; de maskeres automatisk med stjerner på enheten din for å beskytte personvernet ditt.",
       "card7_title": "7. Taleanrop & Trykk-og-snakk i saker",
-      "card7_body": "Du kan bruke to kanaler for talekommunikasjon i sanntid under brukerstøtteøkter:\n\n• Kryptert taleanrop: Trykk på telefonikonet øverst til høyre på saksskjermen for å starte et direkte taleanrop med spesialisten. Når anropet besvares, opprettes en direkte peer-to-peer-kryptert lydlinje mellom enhetene.\n• Trykk-og-snakk (PTT): Hold inne mikrofonikonet på topplinjen for å ta opp og sende opptil 15 sekunder med lyd. Så snart du slipper fingeren, krypteres lyden og sendes til spesialisten. Dra fingeren bort før du slipper for å avbryte.\n• Sporløs lydmakulering: Overførte trykk-og-snakk-lydklipp lagres aldri på noen server. Når avspillingen er ferdig, slettes lydopptaket permanent fra både enhetsminnet og disken.",
+      "card7_body": "Du kan bruke to kanaler for talekommunikasjon i sanntid under brukerstøtteøkter:\n\n• Kryptert taleanrop: Trykk på telefonikonet øverst til høyre på saksskjermen for å starte et direkte taleanrop med spesialisten. Når anropet besvares, opprettes en direkte peer-to-peer-kryptert lydlinje mellom enhetene.\n• Trykk-og-snakk: Hold inne mikrofonikonet på topplinjen for å ta opp og sende opptil 15 sekunder med lyd. Så snart du slipper fingeren, krypteres lyden og sendes til spesialisten. Dra fingeren bort før du slipper for å avbryte.\n• Sporløs lydmakulering: Overførte trykk-og-snakk-lydklipp lagres aldri på noen server. Når avspillingen er ferdig, slettes lydopptaket permanent fra både enhetsminnet og disken.",
       "card8_title": "8. Støtte for eksternt skrivebord",
       "card8_body": "Ingen tredjepartsprogramvare for fjerntilgang er nødvendig for teknisk feilsøking. Etter gjensidig godkjenning kan spesialisten opprette en direkte økt med eksternt skrivebord til enheten din og utføre tekniske utbedringer direkte. Felt for passord og personopplysninger sladdes automatisk på spesialistens skjerm.",
       "card9_title": "9. Legge ved system- & feildiagnostikk",
@@ -432,7 +432,7 @@
       "card12_body": "Når saken din er løst, kan du vurdere støtten du fikk fra 1 til 5 stjerner og dele tilbakemeldingen din. Du kan også bruke QR-kodeikonet på startskjermen til å skanne QR-koder for enheter, inventar eller saker på få sekunder med kameraet."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk systemdiagnostikkpakke (.txt / .json)",
+      "file_picker_desc": "WhiteDesk systemdiagnostikkpakke",
       "export_dialog_title": "Eksporter systemdiagnostikk",
       "badge_navigation": "SKJERM",
       "badge_action": "HANDLING",
@@ -512,14 +512,14 @@
       "card2_title": "2. Ende-til-ende-kryptering (E2EE)",
       "card2_body": "Alle brukerstøttesaker, meldinger og filvedlegg (kamera, bilder, PDF-er) krypteres på klientenheten med standardene AES-256-GCM og Curve25519 før overføring. Servere og databaser videresender kun uleselige chiffertekstblokker; selv ikke serveradministratorer kan noen gang se meldingsinnholdet.",
       "card3_title": "3. Sanntidssikkerhet for tale & radio",
-      "card3_body": "Taleanrop foregår ende-til-ende-kryptert direkte over en WebRTC P2P-tunnel. Trykk-og-snakk-lydklipp (PTT) forsegles utelukkende med saksnøkkelen og slettes permanent fra RAM og lagring umiddelbart etter avspilling på mottakerenheten.",
+      "card3_body": "Taleanrop foregår ende-til-ende-kryptert direkte over en WebRTC P2P-tunnel. Trykk-og-snakk-lydklipp forsegles utelukkende med saksnøkkelen og slettes permanent fra RAM og lagring umiddelbart etter avspilling på mottakerenheten.",
       "card4_title": "4. Kryptografisk nøkkelødeleggelse (Selvutsletting)",
       "card4_body": "Symmetriske sesjonsnøkler for løste og lukkede saker slettes permanent (CryptoKey.destroy) fra enhetenes sikre maskinvarenøkkellagring når den angitte oppbevaringsperioden (24 timer, 72 timer eller 7 dager) utløper. Utløpte data blir til uleselig støy.",
       "card5_title": "5. Bevis på uforanderlighet (Kryptografiske kvitteringer)",
-      "card5_body": "For lukkede saker beregnes et Merkle-rotsammendrag fra den kronologiske rekkefølgen av alle meldingshasher. Forseglet med partenes digitale signaturer fungerer uforanderlighetskvitteringen (.json) som et manipulasjonssikkert bevis som ikke kan endres ensidig av verken tjenesteleverandøren eller brukeren.",
+      "card5_body": "For lukkede saker beregnes et Merkle-rotsammendrag fra den kronologiske rekkefølgen av alle meldingshasher. Forseglet med partenes digitale signaturer fungerer uforanderlighetskvitteringen som et manipulasjonssikkert bevis som ikke kan endres ensidig av verken tjenesteleverandøren eller brukeren.",
       "card6_title": "6. Ingen annonser eller tredjepartssporing",
       "card6_body": "WhiteDesk inneholder ingen annonsebiblioteker, SDK-er for brukeratferdsanalyse eller datameglerintegrasjoner. Appen er 100 % i samsvar med personvernkravene i Google Play Store og Apple App Store.",
-      "card7_title": "7. Datasletting & brukerrettigheter (GDPR / KVKK)",
+      "card7_title": "7. Datasletting & brukerrettigheter",
       "card7_body": "Brukere kan når som helst slette alle lokale kryptografiske nøkler fra enheten sin ved å tømme appdataene. Ettersom ingen personlige identitetsdata lagres i systemet, fullføres slettingen kryptografisk og umiddelbart."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Teknisk problem",
     "cat_fatura": "Lisens & fakturering",
     "cat_oneri": "Funksjonsønske",
-    "cat_kurumsal": "Bedriftsadministrasjon"
+    "cat_kurumsal": "Bedriftsadministrasjon",
+    "attachmentLimitTitle": "Vedleggsgrense overskredet",
+    "attachmentLimitDesc": "De valgte filene overskrider den tillatte vedleggsgrensen. Tillatt grense: {limitMb} MB / {maxCount} vedlegg. Reduser antall filer eller total størrelse for å fortsette."
   },
   "license": {
     "grace_acknowledge_btn": "Forstått",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Integritetsbevis (Kryptografisk kvittering)",
         "description": "Genererer et gjensidig verifiserbart matematisk avslutningssammendrag på begge parters enheter for hver lukket sak.",
-        "auto_download_label": "Last automatisk ned integritetskvittering (.json) når saken lukkes"
+        "auto_download_label": "Last automatisk ned integritetskvittering når saken lukkes"
       },
       "user_preferences": {
         "title": "Avanserte innstillinger",

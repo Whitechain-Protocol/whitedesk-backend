@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Predaja zahtjeva nije dostupna kada je unos punog imena onemogućen.",
     "err_transfer_disabled_title": "Predaja nije dostupna",
     "grantAuthority": "Ovlasti",
-    "integrity_receipt_dialog_title": "Kriptografska potvrda integriteta (.json)",
+    "integrity_receipt_dialog_title": "Kriptografska potvrda integriteta",
     "invalid_code_title": "Nevažeći kod",
     "license_file_customer_note1": "Provjerom ovog ključa u odjeljku Nadogradnja licence,",
     "license_file_customer_note2": "možete odmah aktivirati svoju kvotu od 25 korisnika.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatsko maskiranje osjetljivih podataka na uređaju",
       "card6_body": "Brojevi kreditnih kartica, osobni identifikacijski brojevi, podaci o bankovnim računima (IBAN) ili lozinke upisane u polje za poruku otkrivaju se lokalnim sigurnosnim filtrima prije nego što napuste vaš uređaj. Osjetljivi podaci nikada se ne šalju poslužitelju u običnom tekstu; automatski se maskiraju zvjezdicama na vašem uređaju radi zaštite vaše privatnosti.",
       "card7_title": "7. Glasovni pozivi u zahtjevu i Pritisni za govor",
-      "card7_body": "Tijekom sesija podrške možete koristiti dva kanala glasovne komunikacije u stvarnom vremenu:\n\n• Šifrirani glasovni poziv uživo: Dodirnite ikonu telefona u gornjem desnom kutu zaslona zahtjeva kako biste započeli izravan glasovni poziv sa stručnjakom. Nakon prihvaćanja uspostavlja se izravna peer-to-peer šifrirana audiopoveznica između uređaja.\n• Pritisni za govor (PTT): Pritisnite i držite ikonu mikrofona na gornjoj traci kako biste snimili i poslali do 15 sekundi zvuka. Čim otpustite prst, zvuk se šifrira i prenosi stručnjaku. Povucite prst u stranu za odustajanje prije otpuštanja.\n• Uništavanje zvuka bez tragova: Preneseni zvučni zapisi Pritisni za govor nikada se ne pohranjuju ni na jednom poslužitelju. Čim reprodukcija završi, zvučna snimka trajno se uništava i iz memorije uređaja i s diska.",
+      "card7_body": "Tijekom sesija podrške možete koristiti dva kanala glasovne komunikacije u stvarnom vremenu:\n\n• Šifrirani glasovni poziv uživo: Dodirnite ikonu telefona u gornjem desnom kutu zaslona zahtjeva kako biste započeli izravan glasovni poziv sa stručnjakom. Nakon prihvaćanja uspostavlja se izravna peer-to-peer šifrirana audiopoveznica između uređaja.\n• Pritisni za govor: Pritisnite i držite ikonu mikrofona na gornjoj traci kako biste snimili i poslali do 15 sekundi zvuka. Čim otpustite prst, zvuk se šifrira i prenosi stručnjaku. Povucite prst u stranu za odustajanje prije otpuštanja.\n• Uništavanje zvuka bez tragova: Preneseni zvučni zapisi Pritisni za govor nikada se ne pohranjuju ni na jednom poslužitelju. Čim reprodukcija završi, zvučna snimka trajno se uništava i iz memorije uređaja i s diska.",
       "card8_title": "8. Podrška putem udaljene radne površine",
       "card8_body": "Za tehničko rješavanje problema nije potreban nikakav softver treće strane za udaljeni pristup. Uz obostrano odobrenje, stručnjak može uspostaviti sesiju udaljene radne površine uživo s vašim uređajem i izravno izvršiti tehničke popravke. Polja za lozinke i osobne podatke automatski su zatamnjena na zaslonu stručnjaka.",
       "card9_title": "9. Prilaganje dijagnostike sustava i pogrešaka",
@@ -432,7 +432,7 @@
       "card12_body": "Nakon što se vaš zahtjev riješi, primljenu podršku možete ocijeniti od 1 do 5 zvjezdica i podijeliti svoje povratne informacije. Također možete koristiti ikonu QR koda na početnom zaslonu za skeniranje QR kodova uređaja, inventara ili zahtjeva u nekoliko sekundi pomoću kamere."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk paket dijagnostike sustava (.txt / .json)",
+      "file_picker_desc": "WhiteDesk paket dijagnostike sustava",
       "export_dialog_title": "Izvezi dijagnostiku sustava",
       "badge_navigation": "ZASLON",
       "badge_action": "RADNJA",
@@ -512,14 +512,14 @@
       "card2_title": "2. Šifriranje s kraja na kraj (E2EE)",
       "card2_body": "Svi zahtjevi za podršku, poruke i privici datoteka (kamera, fotografije, PDF-ovi) šifriraju se na klijentskom uređaju prema standardima AES-256-GCM i Curve25519 prije prijenosa. Poslužitelji i baze podataka prenose samo nečitljive blokove šifriranog teksta; čak ni administratori poslužitelja nikada ne mogu vidjeti sadržaj poruka.",
       "card3_title": "3. Sigurnost glasa i radija u stvarnom vremenu",
-      "card3_body": "Glasovni pozivi odvijaju se šifrirani s kraja na kraj izravno kroz WebRTC P2P tunel. Zvučni zapisi Pritisni za govor (PTT) pečate se isključivo ključem zahtjeva i trajno uništavaju iz RAM-a i pohrane odmah nakon reprodukcije na uređaju primatelja.",
+      "card3_body": "Glasovni pozivi odvijaju se šifrirani s kraja na kraj izravno kroz WebRTC P2P tunel. Zvučni zapisi Pritisni za govor pečate se isključivo ključem zahtjeva i trajno uništavaju iz RAM-a i pohrane odmah nakon reprodukcije na uređaju primatelja.",
       "card4_title": "4. Kriptografsko uništavanje ključeva (Samouništenje)",
       "card4_body": "Simetrični ključevi sesije riješenih i zatvorenih zahtjeva trajno se brišu (CryptoKey.destroy) iz sigurnog hardverskog spremišta ključeva uređaja nakon isteka konfiguriranog razdoblja čuvanja (24 sata, 72 sata ili 7 dana). Istekli podaci pretvaraju se u nedešifrirani šum.",
       "card5_title": "5. Dokaz nepromjenjivosti (Kriptografske potvrde)",
       "card5_body": "Za zatvorene zahtjeve izračunava se korijenski Merkleov sažetak iz kronološkog niza svih sažetaka poruka. Zapečaćena digitalnim potpisima uključenih strana, .json Potvrda nepromjenjivosti služi kao dokaz otporan na neovlaštene izmjene koji ne može jednostrano izmijeniti ni pružatelj usluge ni korisnik.",
       "card6_title": "6. Bez oglasa i alata za praćenje trećih strana",
       "card6_body": "WhiteDesk ne sadrži biblioteke za oglašavanje, SDK-ove za analitiku ponašanja korisnika niti integracije posrednika podataka. U potpunosti (100 %) je usklađen sa zahtjevima privatnosti trgovina Google Play Store i Apple App Store.",
-      "card7_title": "7. Brisanje podataka i prava korisnika (GDPR / KVKK)",
+      "card7_title": "7. Brisanje podataka i prava korisnika",
       "card7_body": "Korisnici mogu u bilo kojem trenutku izbrisati sve lokalne kriptografske ključeve sa svog uređaja brisanjem podataka aplikacije. Budući da se u sustavu ne čuvaju osobni identifikacijski podaci, brisanje se izvršava kriptografski i trenutačno."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Tehnički problem",
     "cat_fatura": "Licenca i naplata",
     "cat_oneri": "Zahtjev za značajku",
-    "cat_kurumsal": "Korporativna administracija"
+    "cat_kurumsal": "Korporativna administracija",
+    "attachmentLimitTitle": "Prekoračeno ograničenje privitaka",
+    "attachmentLimitDesc": "Odabrane datoteke premašuju dopušteno ograničenje privitaka. Dopušteno ograničenje: {limitMb} MB / {maxCount} privitaka. Smanjite broj datoteka ili ukupnu veličinu za nastavak."
   },
   "license": {
     "grace_acknowledge_btn": "Razumijem",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Dokaz integriteta (Kriptografska potvrda)",
         "description": "Generira uzajamno provjerljiv matematički sažetak zatvaranja na uređajima obiju strana za svaki zatvoreni zahtjev.",
-        "auto_download_label": "Automatski preuzmi Potvrdu integriteta (.json) pri zatvaranju zahtjeva"
+        "auto_download_label": "Automatski preuzmi Potvrdu integriteta pri zatvaranju zahtjeva"
       },
       "user_preferences": {
         "title": "Napredne postavke",

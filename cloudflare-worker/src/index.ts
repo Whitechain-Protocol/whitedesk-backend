@@ -103,6 +103,7 @@ export interface Env {
   CLOUDFLARE_CALLS_TURN_KEY_SECRET?: string;
   METERED_APP_NAME?: string;
   METERED_API_KEY?: string;
+  WDRUN_ADMIN_SECRET?: string;
 }
 
 export type AuthActionType = 'PROMOTE' | 'REVOKE';
@@ -393,14 +394,270 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
           features TEXT DEFAULT '[]',
           grace_period TEXT DEFAULT '3',
           grace_period_warning_interval TEXT DEFAULT '12',
+          file_transfer_limit INTEGER NOT NULL DEFAULT 25,
+          no_attachment_limit INTEGER NOT NULL DEFAULT 2,
           is_active INTEGER DEFAULT 1,
           created_at TEXT DEFAULT (datetime('now'))
         )
       `).run();
+      try { await db.prepare(`ALTER TABLE whitedesk_license_plans ADD COLUMN file_transfer_limit INTEGER NOT NULL DEFAULT 25`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_license_plans ADD COLUMN no_attachment_limit INTEGER NOT NULL DEFAULT 2`).run(); } catch {}
+      try { await db.prepare(`UPDATE whitedesk_license_plans SET file_transfer_limit = 25, no_attachment_limit = 2 WHERE id IN ('trial', 'free') AND (file_transfer_limit IS NULL OR file_transfer_limit <= 0)`).run(); } catch {}
+      try { await db.prepare(`UPDATE whitedesk_license_plans SET file_transfer_limit = 60, no_attachment_limit = 5 WHERE id = 'core' AND (file_transfer_limit IS NULL OR file_transfer_limit <= 25)`).run(); } catch {}
+      try { await db.prepare(`UPDATE whitedesk_license_plans SET file_transfer_limit = 120, no_attachment_limit = 10 WHERE id = 'live' AND (file_transfer_limit IS NULL OR file_transfer_limit <= 25)`).run(); } catch {}
+    } catch {}
+
+    try {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS whitedesk_system_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          module TEXT NOT NULL,
+          event_code TEXT NOT NULL,
+          severity TEXT DEFAULT 'info',
+          platform TEXT DEFAULT 'worker',
+          actor_blind_id TEXT,
+          actor_role TEXT,
+          description TEXT,
+          meta_json TEXT,
+          created_at INTEGER NOT NULL
+        )
+      `).run();
+      try { await db.prepare(`CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_created ON whitedesk_system_logs(created_at DESC)`).run(); } catch {}
+      try { await db.prepare(`CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_module ON whitedesk_system_logs(module, created_at DESC)`).run(); } catch {}
     } catch {}
 
     schemaVerifiedInIsolate = true;
   } catch {}
+}
+
+const MAX_R2_CHUNK_BYTES = 25_165_824; // 24 MB exact
+const DEFAULT_LIMIT_MB = 25;
+const DEFAULT_MAX_ATTACHMENTS = 2;
+
+const _sysLogRateBucket = new Map<string, { count: number; resetAt: number }>();
+
+const FORBIDDEN_LOG_META_KEYS = new Set([
+  'filename',
+  'file_name',
+  'subject',
+  'body',
+  'message',
+  'mnemonic',
+  'privatekey',
+  'private_key',
+  'secret',
+  'token',
+]);
+
+function sanitizeSystemLogMeta(value: any, depth: number = 0): any {
+  if (depth > 6 || value === null || value === undefined) return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeSystemLogMeta(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      const normKey = k.toLowerCase();
+      if (FORBIDDEN_LOG_META_KEYS.has(normKey)) continue;
+      out[k] = sanitizeSystemLogMeta(v, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+const ALLOWED_LOG_MODULES = new Set([
+  'whitedesk.ticket',
+  'whitedesk.discussion',
+  'whitedesk.attachment',
+  'license',
+  'admin',
+  'system',
+  'vault',
+  'sync',
+  'auth',
+]);
+
+/**
+ * Constant-time HMAC-SHA256 comparison for X-Admin-Secret (fail-closed, zero hardcoded default).
+ */
+async function isAdminSecretAuthorized(request: Request, env: Env): Promise<boolean> {
+  const configuredSecret = (env.WDRUN_ADMIN_SECRET || '').trim();
+  if (!configuredSecret) return false;
+  const provided = (request.headers.get('X-Admin-Secret') || request.headers.get('x-admin-secret') || '').trim();
+  if (!provided) return false;
+
+  try {
+    const enc = new TextEncoder();
+    const hmacKey = await crypto.subtle.importKey(
+      'raw',
+      enc.encode('WhiteDesk_Admin_Secret_Compare_Key_2026'),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const [sigA, sigB] = await Promise.all([
+      crypto.subtle.sign('HMAC', hmacKey, enc.encode(configuredSecret)),
+      crypto.subtle.sign('HMAC', hmacKey, enc.encode(provided)),
+    ]);
+    const bytesA = new Uint8Array(sigA);
+    const bytesB = new Uint8Array(sigB);
+    if (bytesA.length !== bytesB.length) return false;
+    let diff = 0;
+    for (let i = 0; i < bytesA.length; i++) {
+      diff |= bytesA[i] ^ bytesB[i];
+    }
+    return diff === 0;
+  } catch {
+    return false;
+  }
+}
+
+function defaultLimitsForPlan(planId: string): { file_transfer_limit: number; no_attachment_limit: number } {
+  const p = (planId || 'trial').toLowerCase();
+  if (p === 'live') return { file_transfer_limit: 120, no_attachment_limit: 10 };
+  if (p === 'core') return { file_transfer_limit: 60, no_attachment_limit: 5 };
+  return { file_transfer_limit: DEFAULT_LIMIT_MB, no_attachment_limit: DEFAULT_MAX_ATTACHMENTS };
+}
+
+async function resolveTenantAttachmentLimits(
+  db: D1Database | undefined,
+  tenantBlindId?: string | null
+): Promise<{ planId: string; file_transfer_limit: number; no_attachment_limit: number; maxBytes: number }> {
+  const fallback = {
+    planId: 'trial',
+    file_transfer_limit: DEFAULT_LIMIT_MB,
+    no_attachment_limit: DEFAULT_MAX_ATTACHMENTS,
+    maxBytes: DEFAULT_LIMIT_MB * 1024 * 1024,
+  };
+  if (!db) return fallback;
+  const cleanId = (tenantBlindId || '').trim();
+  if (!cleanId || cleanId === 'default' || cleanId === 'all') return fallback;
+  try {
+    const row = await db.prepare(`
+      SELECT COALESCE(e.plan_id, 'trial') AS plan_id,
+             p.file_transfer_limit,
+             p.no_attachment_limit
+      FROM whitedesk_enterprises e
+      LEFT JOIN whitedesk_license_plans p ON COALESCE(e.plan_id, 'trial') = p.id
+      WHERE e.enterprise_blind_id = ?
+      LIMIT 1
+    `).bind(cleanId).first<{
+      plan_id?: string | null;
+      file_transfer_limit?: number | null;
+      no_attachment_limit?: number | null;
+    }>();
+    if (!row) return fallback;
+    const planId = String(row.plan_id || 'trial').toLowerCase();
+    const defaults = defaultLimitsForPlan(planId);
+    const limitMb = Number(row.file_transfer_limit || 0) > 0 ? Number(row.file_transfer_limit) : defaults.file_transfer_limit;
+    const maxCount = Number(row.no_attachment_limit || 0) > 0 ? Number(row.no_attachment_limit) : defaults.no_attachment_limit;
+    return {
+      planId,
+      file_transfer_limit: limitMb,
+      no_attachment_limit: maxCount,
+      maxBytes: limitMb * 1024 * 1024,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+async function insertSystemLog(
+  db: D1Database | undefined,
+  entry: {
+    module: string;
+    event_code: string;
+    severity?: 'info' | 'warn' | 'error';
+    platform?: 'desktop' | 'mobile' | 'web' | 'worker';
+    actor_blind_id?: string | null;
+    actor_role?: string | null;
+    description?: string | null;
+    meta?: Record<string, any> | null;
+  },
+  enforceGlobalD1RateLimit: boolean = false
+): Promise<{ saved: boolean; rateLimited?: boolean }> {
+  if (!db) return { saved: false };
+  const now = Date.now();
+  const actorKey = entry.actor_blind_id ? String(entry.actor_blind_id).slice(0, 80) : 'anon';
+  const bucketKey = `${actorKey}:${entry.event_code}`;
+  const bucket = _sysLogRateBucket.get(bucketKey);
+  if (bucket && now < bucket.resetAt) {
+    if (bucket.count >= 30) return { saved: false, rateLimited: true };
+    bucket.count += 1;
+  } else {
+    _sysLogRateBucket.set(bucketKey, { count: 1, resetAt: now + 60_000 });
+  }
+
+  // Global cross-isolate D1 rate limit (last 60 seconds: > 30 requests -> HTTP 429)
+  if (enforceGlobalD1RateLimit) {
+    try {
+      const windowStart = now - 60_000;
+      const row = await db.prepare(
+        `SELECT COUNT(*) AS cnt FROM whitedesk_system_logs WHERE created_at >= ? AND COALESCE(actor_blind_id, 'anon') = ?`
+      ).bind(windowStart, actorKey).first<{ cnt: number }>();
+      if (Number(row?.cnt || 0) >= 30) {
+        return { saved: false, rateLimited: true };
+      }
+    } catch {}
+  }
+
+  const sanitizedMeta = entry.meta ? sanitizeSystemLogMeta(entry.meta) : null;
+  try {
+    await db.prepare(`
+      INSERT INTO whitedesk_system_logs (
+        module, event_code, severity, platform, actor_blind_id, actor_role, description, meta_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      String(entry.module || 'system').slice(0, 64),
+      String(entry.event_code || 'SYSTEM_EVENT').slice(0, 64),
+      entry.severity || 'info',
+      entry.platform || 'worker',
+      entry.actor_blind_id ? String(entry.actor_blind_id).slice(0, 80) : null,
+      entry.actor_role ? String(entry.actor_role).slice(0, 32) : null,
+      entry.description ? String(entry.description).slice(0, 500) : null,
+      sanitizedMeta ? JSON.stringify(sanitizedMeta).slice(0, 1500) : null,
+      now
+    ).run();
+    return { saved: true };
+  } catch {
+    return { saved: false };
+  }
+}
+
+async function writeSystemLog(
+  db: D1Database | undefined,
+  entry: Parameters<typeof insertSystemLog>[1]
+): Promise<boolean> {
+  const res = await insertSystemLog(db, entry, false);
+  return res.saved;
+}
+
+function parseR2KeyList(rawKey?: string | null, extraKeys?: string[] | null): string[] {
+  const keys = new Set<string>();
+  const addRaw = (val?: string | null) => {
+    if (!val) return;
+    const trimmed = val.trim();
+    if (!trimmed || trimmed === 'null') return;
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.chunks) ? parsed.chunks : null);
+        if (arr) {
+          for (const k of arr) {
+            if (typeof k === 'string' && k.trim()) keys.add(k.trim());
+          }
+          return;
+        }
+      } catch {}
+    }
+    keys.add(trimmed);
+  };
+  addRaw(rawKey);
+  if (Array.isArray(extraKeys)) {
+    for (const k of extraKeys) addRaw(k);
+  }
+  return Array.from(keys);
 }
 
 /**
@@ -582,9 +839,115 @@ export default {
     }
 
     // =========================================================================
-    // 0.5 SOVEREIGN D1 SQL GATEWAY (/api/d1/query & /api/sql)
+    // 0.5 SOVEREIGN D1 SQL GATEWAY (/api/d1/query, /api/sql, /sql) + AUDIT LOGS
     // =========================================================================
-    if (request.method === 'POST' && (url.pathname === '/api/d1/query' || url.pathname === '/api/sql')) {
+    if (request.method === 'GET' && (url.pathname === '/audit/logs' || url.pathname === '/api/audit/logs')) {
+      if (!(await isAdminSecretAuthorized(request, env))) {
+        return new Response(JSON.stringify({ error: 'Unauthorized: X-Admin-Secret required' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+      try {
+        if (!env.DB) return new Response(JSON.stringify({ logs: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        await ensureD1Schema(env.DB);
+        const modFilter = (url.searchParams.get('module') || '').trim();
+        if (modFilter && !ALLOWED_LOG_MODULES.has(modFilter)) {
+          return new Response(JSON.stringify({ error: 'Invalid module filter' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100)));
+        const stmt = modFilter
+          ? env.DB.prepare(`SELECT * FROM whitedesk_system_logs WHERE module = ? ORDER BY created_at DESC LIMIT ?`).bind(modFilter, limit)
+          : env.DB.prepare(`SELECT * FROM whitedesk_system_logs ORDER BY created_at DESC LIMIT ?`).bind(limit);
+        const { results } = await stmt.all();
+        return new Response(JSON.stringify({ success: true, logs: results || [] }), {
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      } catch (err: any) {
+        return new Response(JSON.stringify({ error: err.message, logs: [] }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+    }
+
+    if (request.method === 'POST' && (url.pathname === '/audit/log' || url.pathname === '/api/audit/log' || url.pathname === '/api/system/log')) {
+      try {
+        if (!env.DB) return new Response(JSON.stringify({ success: false }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        await ensureD1Schema(env.DB);
+        const body = (await request.json()) as {
+          module?: string;
+          event_code?: string;
+          severity?: 'info' | 'warn' | 'error';
+          platform?: 'desktop' | 'mobile' | 'web' | 'worker';
+          actor_blind_id?: string;
+          actor_role?: string;
+          description?: string;
+          meta?: Record<string, any>;
+        };
+        const modName = String(body.module || '').trim();
+        if (!modName || !ALLOWED_LOG_MODULES.has(modName)) {
+          return new Response(JSON.stringify({ success: false, error: 'Invalid or disallowed log module' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const result = await insertSystemLog(
+          env.DB,
+          {
+            module: modName,
+            event_code: body.event_code || 'CLIENT_EVENT',
+            severity: body.severity || 'warn',
+            platform: body.platform || 'mobile',
+            actor_blind_id: body.actor_blind_id || null,
+            actor_role: body.actor_role || null,
+            description: body.description || null,
+            meta: body.meta || null,
+          },
+          true
+        );
+        if (result.rateLimited) {
+          return new Response(JSON.stringify({ success: false, error: 'Too Many Requests' }), {
+            status: 429,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        return new Response(JSON.stringify({ success: result.saved }), {
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      } catch {
+        return new Response(JSON.stringify({ success: false }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+    }
+
+    if (request.method === 'GET' && url.pathname === '/api/tenant/limits') {
+      try {
+        await ensureD1Schema(env.DB!);
+        const tenantId = url.searchParams.get('tenant_blind_id') || url.searchParams.get('enterprise_blind_id');
+        const limits = await resolveTenantAttachmentLimits(env.DB, tenantId);
+        return new Response(JSON.stringify({ success: true, ...limits }), {
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      } catch (err: any) {
+        return new Response(JSON.stringify({ success: false, file_transfer_limit: DEFAULT_LIMIT_MB, no_attachment_limit: DEFAULT_MAX_ATTACHMENTS }), {
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+    }
+
+    if (request.method === 'POST' && (url.pathname === '/api/d1/query' || url.pathname === '/api/sql' || url.pathname === '/sql')) {
+      if ((url.pathname === '/api/sql' || url.pathname === '/sql') && !(await isAdminSecretAuthorized(request, env))) {
+        return new Response(JSON.stringify({ error: 'Unauthorized: X-Admin-Secret required' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
       try {
         if (!env.DB) {
           return new Response(JSON.stringify({ error: 'D1 database binding (DB) is unavailable' }), {
@@ -1563,13 +1926,64 @@ export default {
         if (!env.DB) throw new Error('D1 binding unavailable');
         await ensureD1Schema(env.DB);
 
-        const body = (await request.json()) as Partial<TransientMessageRecord>;
+        const body = (await request.json()) as Partial<TransientMessageRecord> & {
+          tenant_blind_id?: string | null;
+          attachment_count?: number;
+          attachment_total_bytes?: number;
+          attachment_r2_chunks?: string[] | null;
+          client_platform?: 'desktop' | 'mobile' | 'web' | 'worker';
+          actor_role?: string;
+        };
         if (!body.ticket_id || !body.recipient_blind_id || !body.sender_blind_id || !body.encrypted_payload) {
           return new Response(JSON.stringify({ error: 'Missing required transient fields' }), {
             status: 400,
             headers: { 'Content-Type': 'application/json', ...corsHeaders },
           });
         }
+
+        // Dispatch-layer attachment limit verification (enforced whenever attachments/R2 keys are present)
+        const allR2Keys = parseR2KeyList(body.attachment_r2_key, body.attachment_r2_chunks);
+        const reportedCount = Number(body.attachment_count || 0);
+        const reportedBytes = Number(body.attachment_total_bytes || 0);
+        const hasAttachmentSignal = allR2Keys.length > 0 || reportedCount > 0 || reportedBytes > 0;
+        if (hasAttachmentSignal) {
+          const limits = await resolveTenantAttachmentLimits(env.DB, body.tenant_blind_id || body.recipient_blind_id);
+          const effectiveCount = Math.max(reportedCount, allR2Keys.length > 0 ? 1 : 0);
+          if (effectiveCount > limits.no_attachment_limit || reportedBytes > limits.maxBytes) {
+            await writeSystemLog(env.DB, {
+              module: body.ticket_type === 'discussion' ? 'whitedesk.discussion' : 'whitedesk.ticket',
+              event_code: 'DISPATCH_LIMIT_REJECTED',
+              severity: 'warn',
+              platform: body.client_platform || 'worker',
+              actor_blind_id: body.sender_blind_id || null,
+              actor_role: body.actor_role || null,
+              description: 'Message dispatch rejected: attachment count or total size exceeded tenant limit.',
+              meta: {
+                plan_id: limits.planId,
+                limit_mb: limits.file_transfer_limit,
+                max_count: limits.no_attachment_limit,
+                reported_count: effectiveCount,
+                reported_bytes: reportedBytes,
+              },
+            });
+            return new Response(
+              JSON.stringify({
+                error: 'ERR_WORKER_ATTACHMENT_LIMIT_EXCEEDED',
+                limit_mb: limits.file_transfer_limit,
+                max_count: limits.no_attachment_limit,
+              }),
+              {
+                status: 413,
+                headers: { 'Content-Type': 'application/json', ...corsHeaders },
+              }
+            );
+          }
+        }
+
+        const storedR2Key =
+          allR2Keys.length > 1
+            ? JSON.stringify(allR2Keys)
+            : (allR2Keys[0] || body.attachment_r2_key || null);
 
         const id = body.id || 'msg_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16);
         const now = Date.now();
@@ -1597,14 +2011,16 @@ export default {
             body.encrypted_payload,
             keyEnvelopes,
             pendingAdmins,
-            body.attachment_r2_key || null,
+            storedR2Key,
             now,
             expiresAt
           ).run();
         } catch (dbErr) {
-          // Yetim R2 dosyası kalmaması için D1 yazımı başarısız olursa R2 nesnesini anında geri sil (Rollback)
-          if (body.attachment_r2_key && env.BUCKET) {
-            try { await env.BUCKET.delete(body.attachment_r2_key); } catch {}
+          // Yetim R2 dosyası kalmaması için D1 yazımı başarısız olursa tüm R2 parçalarını anında geri sil (Rollback)
+          if (allR2Keys.length > 0 && env.BUCKET) {
+            for (const rk of allR2Keys) {
+              try { await env.BUCKET.delete(rk); } catch {}
+            }
           }
           throw dbErr;
         }
@@ -1705,7 +2121,12 @@ export default {
     if (request.method === 'POST' && url.pathname === '/api/relay/ack') {
       try {
         if (!env.DB) return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
-        const { id, r2_key, admin_blind_id } = (await request.json()) as { id?: string; r2_key?: string; admin_blind_id?: string };
+        const { id, r2_key, r2_keys, admin_blind_id } = (await request.json()) as {
+          id?: string;
+          r2_key?: string;
+          r2_keys?: string[];
+          admin_blind_id?: string;
+        };
         let resolvedR2Key: string | null = r2_key || null;
 
         if (id) {
@@ -1742,19 +2163,135 @@ export default {
           }
         }
 
-        // R2 Ek Dosyası Güvenli Buharlaştırma: Başka bekleyen D1 referansı kalmadıysa (COUNT(*) === 0) sil!
-        if (resolvedR2Key && env.BUCKET) {
+        // R2 Ek Dosyası Güvenli Buharlaştırma: Tekil ve çok parçalı (_pXXX.enc) tüm anahtarlar için referans kalmadıysa sil!
+        const keysToBurn = parseR2KeyList(resolvedR2Key, r2_keys);
+        if (keysToBurn.length > 0 && env.BUCKET) {
           try {
-            const refCheck = await env.DB.prepare(
-              'SELECT COUNT(*) AS cnt FROM transient_messages WHERE attachment_r2_key = ?'
-            ).bind(resolvedR2Key).first<{ cnt: number }>();
-            if (!refCheck || Number(refCheck.cnt || 0) === 0) {
-              await env.BUCKET.delete(resolvedR2Key);
+            let canBurn = true;
+            if (resolvedR2Key) {
+              const refCheck = await env.DB.prepare(
+                'SELECT COUNT(*) AS cnt FROM transient_messages WHERE attachment_r2_key = ?'
+              ).bind(resolvedR2Key).first<{ cnt: number }>();
+              if (refCheck && Number(refCheck.cnt || 0) > 0) {
+                canBurn = false;
+              }
+            }
+            if (canBurn) {
+              for (const k of keysToBurn) {
+                try { await env.BUCKET.delete(k); } catch {}
+              }
             }
           } catch {}
         }
 
-        return new Response(JSON.stringify({ success: true, vaporized: true, id }), {
+        return new Response(JSON.stringify({ success: true, vaporized: true, id, burned_keys: keysToBurn.length }), {
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      } catch (err: any) {
+        return new Response(JSON.stringify({ error: err.message }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+    }
+
+    // 24 MB Multi-Part Binary Chunk Upload (/api/relay/upload-chunk & /api/attachment/chunk)
+    if (request.method === 'POST' && (url.pathname === '/api/relay/upload-chunk' || url.pathname === '/api/attachment/chunk')) {
+      try {
+        if (!env.BUCKET) throw new Error('R2 Bucket binding unavailable');
+        if (env.DB) await ensureD1Schema(env.DB);
+
+        const tenantBlindId = request.headers.get('x-tenant-blind-id') || '';
+        const actorBlindId = request.headers.get('x-actor-blind-id') || '';
+        const actorRole = request.headers.get('x-actor-role') || '';
+        const clientPlatform = (request.headers.get('x-client-platform') || 'mobile') as 'desktop' | 'mobile' | 'web' | 'worker';
+        const totalBytes = Number(request.headers.get('x-total-bytes') || 0);
+        const attachmentCount = Number(request.headers.get('x-attachment-count') || 1);
+        const contentLength = Number(request.headers.get('content-length') || 0);
+
+        // Enforce 24 MB max chunk boundary (+ 64 byte AES-GCM overhead)
+        if (contentLength > MAX_R2_CHUNK_BYTES + 1024) {
+          await writeSystemLog(env.DB, {
+            module: 'whitedesk.attachment',
+            event_code: 'CHUNK_UPLOAD_REJECTED',
+            severity: 'warn',
+            platform: clientPlatform,
+            actor_blind_id: actorBlindId || null,
+            actor_role: actorRole || null,
+            description: 'Chunk upload exceeded 24 MB binary chunk boundary.',
+            meta: { content_length: contentLength, max_chunk_bytes: MAX_R2_CHUNK_BYTES },
+          });
+          return new Response(
+            JSON.stringify({ error: 'ERR_WORKER_ATTACHMENT_LIMIT_EXCEEDED', max_chunk_bytes: MAX_R2_CHUNK_BYTES }),
+            { status: 413, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+          );
+        }
+
+        const limits = await resolveTenantAttachmentLimits(env.DB, tenantBlindId);
+        if (attachmentCount > limits.no_attachment_limit || totalBytes > limits.maxBytes || contentLength > limits.maxBytes + 1024) {
+          await writeSystemLog(env.DB, {
+            module: 'whitedesk.attachment',
+            event_code: 'CHUNK_UPLOAD_REJECTED',
+            severity: 'warn',
+            platform: clientPlatform,
+            actor_blind_id: actorBlindId || null,
+            actor_role: actorRole || null,
+            description: 'Chunk upload rejected: attachment count or total size exceeded tenant limit.',
+            meta: {
+              plan_id: limits.planId,
+              limit_mb: limits.file_transfer_limit,
+              max_count: limits.no_attachment_limit,
+              total_bytes: totalBytes,
+              attachment_count: attachmentCount,
+            },
+          });
+          return new Response(
+            JSON.stringify({
+              error: 'ERR_WORKER_ATTACHMENT_LIMIT_EXCEEDED',
+              limit_mb: limits.file_transfer_limit,
+              max_count: limits.no_attachment_limit,
+            }),
+            { status: 413, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+          );
+        }
+
+        const requestedKey = (request.headers.get('x-chunk-key') || '').trim().replace(/^\/+/, '');
+        const safeKey =
+          requestedKey && /^tickets\/[a-zA-Z0-9._\-\/]+\.enc$/.test(requestedKey) && !requestedKey.includes('..')
+            ? requestedKey
+            : `tickets/misc/att_${crypto.randomUUID().replace(/-/g, '')}_p000.enc`;
+
+        const arrayBuffer = await request.arrayBuffer();
+        if (arrayBuffer.byteLength > MAX_R2_CHUNK_BYTES + 1024) {
+          return new Response(
+            JSON.stringify({ error: 'ERR_WORKER_ATTACHMENT_LIMIT_EXCEEDED' }),
+            { status: 413, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+          );
+        }
+        await env.BUCKET.put(safeKey, arrayBuffer, {
+          httpMetadata: { contentType: 'application/octet-stream' },
+        });
+        return new Response(JSON.stringify({ success: true, r2_key: safeKey, byte_length: arrayBuffer.byteLength }), {
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      } catch (err: any) {
+        return new Response(JSON.stringify({ error: err.message }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+    }
+
+    // Abort cleanup for failed multi-part R2 chunk uploads
+    if (request.method === 'POST' && url.pathname === '/api/relay/cleanup-chunks') {
+      try {
+        if (!env.BUCKET) return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        const body = (await request.json()) as { r2_keys?: string[] };
+        const keys = parseR2KeyList(null, body.r2_keys);
+        for (const k of keys) {
+          try { await env.BUCKET.delete(k); } catch {}
+        }
+        return new Response(JSON.stringify({ success: true, deleted: keys.length }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         });
       } catch (err: any) {
@@ -2163,9 +2700,10 @@ export default {
             ).bind(now).all<{ attachment_r2_key: string }>();
 
             for (const item of expiredItems || []) {
-              if (item.attachment_r2_key) {
+              const expiredKeys = parseR2KeyList(item.attachment_r2_key);
+              for (const rk of expiredKeys) {
                 try {
-                  await env.BUCKET.delete(item.attachment_r2_key);
+                  await env.BUCKET.delete(rk);
                 } catch {}
               }
             }

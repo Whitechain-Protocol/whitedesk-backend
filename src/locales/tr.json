@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Ad soyad girişi kapalı olduğunda bilet devri yapılamaz.",
     "err_transfer_disabled_title": "Bilet Devredilemez",
     "grantAuthority": "Yetkilendir",
-    "integrity_receipt_dialog_title": "Değişmezlik Makbuzu (.json)",
+    "integrity_receipt_dialog_title": "Değişmezlik Makbuzu",
     "invalid_code_title": "Geçersiz Kod",
     "license_file_customer_note1": "Lisans Yükseltme alanında bu anahtarı doğrulatarak",
     "license_file_customer_note2": "25 kişilik kullanıcı kotanızı anında aktif edebilirsiniz.",
@@ -432,7 +432,7 @@
       "card12_body": "Biletiniz çözüme kavuşturulduğunda aldığınız desteğe 1 ile 5 arasında yıldız puanı verebilir ve görüşlerinizi belirtebilirsiniz. Ayrıca ana sayfadaki karekod simgesiyle cihaz, envanter veya bilet karekodlarını kameranızla saniyeler içinde tarayabilirsiniz."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk Sistem Tanılama Paketi (.txt / .json)",
+      "file_picker_desc": "WhiteDesk Sistem Tanılama Paketi",
       "export_dialog_title": "Sistem Tanılamasını Dışa Aktar",
       "badge_navigation": "EKRAN",
       "badge_action": "EYLEM",
@@ -512,14 +512,14 @@
       "card2_title": "2. Uçtan Uca Şifreleme (E2EE)",
       "card2_body": "Tüm destek biletleri, mesajlar ve dosya ekleri (kamera, fotoğraf, PDF) gönderilmeden önce istemci cihazında AES-256-GCM ve Curve25519 standartlarıyla şifrelenir. Sunucular ve veri tabanı yalnızca okunamaz şifreli blokları (ciphertext) aktarır; sunucu yöneticileri dahi mesaj içeriklerini asla göremez.",
       "card3_title": "3. Gerçek Zamanlı Ses ve Telsiz Güvenliği",
-      "card3_body": "Sesli görüşmeler doğrudan WebRTC P2P tüneli üzerinden uçtan uca şifreli olarak gerçekleşir. Bas-Konuş (PTT) ses patlamaları yalnızca bilet anahtarıyla mühürlenir, karşı cihazda oynatıldıktan sonra tampon bellekten (RAM) ve depolamadan kalıcı olarak imha edilir.",
+      "card3_body": "Sesli görüşmeler doğrudan WebRTC P2P tüneli üzerinden uçtan uca şifreli olarak gerçekleşir. Bas-Konuş ses patlamaları yalnızca bilet anahtarıyla mühürlenir, karşı cihazda oynatıldıktan sonra tampon bellekten (RAM) ve depolamadan kalıcı olarak imha edilir.",
       "card4_title": "4. Kriptografik Anahtar İmhası (Self-Destruct)",
       "card4_body": "Çözüme kavuşturulup kapatılan biletlerin simetrik oturum anahtarları, belirlenen saklama süresi (24 saat, 72 saat veya 7 gün) dolduğunda cihazların güvenli donanım deposundan kalıcı olarak sıfırlanır (CryptoKey.destroy). Süresi dolan veriler çözülemez gürültüye dönüşür.",
       "card5_title": "5. Değişmezlik İspatı (Cryptographic Receipts)",
       "card5_body": "Kapanan biletler için tüm mesaj hash’lerinin kronolojik dizilimiyle bir Merkle Kök Özeti hesaplanır. Tarafların dijital imzalarıyla mühürlenen .json formatındaki Değişmezlik Makbuzu, hizmet sağlayıcı veya kullanıcı tarafından tek taraflı değiştirilemez kanıt niteliği taşır.",
       "card6_title": "6. Reklam ve Üçüncü Taraf İzleyici Yoktur",
       "card6_body": "WhiteDesk uygulamasında hiçbir reklam kütüphanesi, kullanıcı davranış takipçisi (analytics SDK) veya veri simsarı entegrasyonu yer almaz. Google Play Store ve Apple App Store gizlilik gereksinimleriyle %100 uyumludur.",
-      "card7_title": "7. Veri Silme ve Kullanıcı Hakları (KVKK / GDPR)",
+      "card7_title": "7. Veri Silme ve Kullanıcı Hakları",
       "card7_body": "Kullanıcı dilediği zaman uygulamanın verilerini temizleyerek tüm yerel anahtarlarını cihazından silebilir. Sistemde hiçbir kişisel kimlik verisi tutulmadığı için silme işlemi kriptografik olarak anında tamamlanır."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Teknik Arıza",
     "cat_fatura": "Lisans & Ödeme",
     "cat_oneri": "Öneri & İstek",
-    "cat_kurumsal": "Kurumsal Yönetim"
+    "cat_kurumsal": "Kurumsal Yönetim",
+    "attachmentLimitTitle": "Ek sınırı aşıldı",
+    "attachmentLimitDesc": "Seçilen dosyalar izin verilen ek sınırını aşıyor. İzin verilen sınır: {limitMb} MB / {maxCount} ek. Devam etmek için dosya sayısını veya toplam boyutu azaltın."
   },
   "license": {
     "grace_acknowledge_btn": "Anladım",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Değişmezlik İspatı (Kriptografik Makbuz)",
         "description": "Kapanan her bilet için iki tarafın cihazında karşılıklı doğrulanabilir matematiksel kapanış özeti üretir.",
-        "auto_download_label": "Bilet kapandığında Değişmezlik Makbuzunu otomatik indir (.json)"
+        "auto_download_label": "Bilet kapandığında Değişmezlik Makbuzunu otomatik indir"
       },
       "user_preferences": {
         "title": "Gelişmiş Tercihler",

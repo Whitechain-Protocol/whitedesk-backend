@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Ticket handover is unavailable when full name entry is disabled.",
     "err_transfer_disabled_title": "Handover Unavailable",
     "grantAuthority": "Authorize",
-    "integrity_receipt_dialog_title": "Cryptographic Integrity Receipt (.json)",
+    "integrity_receipt_dialog_title": "Cryptographic Integrity Receipt",
     "invalid_code_title": "Invalid Code",
     "license_file_customer_note1": "By verifying this key in the License Upgrade section,",
     "license_file_customer_note2": "you can immediately activate your 25-user quota.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatic On-Device Masking of Sensitive Data",
       "card6_body": "Credit card numbers, national ID numbers, bank account details (IBAN), or passwords typed into the message box are detected by local security filters before leaving your device. Sensitive data is never sent to the server in plain text; it is automatically masked with asterisks on your device to protect your privacy.",
       "card7_title": "7. In-Ticket Voice Calls & Push-to-Talk",
-      "card7_body": "You can use two real-time voice communication channels during support sessions:\n\n• Encrypted Live Voice Call: Tap the phone icon at the top right of the ticket screen to start a direct voice call with the specialist. Once accepted, a direct peer-to-peer encrypted audio line is established between devices.\n• Push-to-Talk (PTT): Press and hold the microphone icon on the top bar to record and send up to 15 seconds of audio. As soon as you release your finger, the audio is encrypted and transmitted to the specialist. Slide your finger away to cancel before releasing.\n• Zero-Trace Audio Destruction: Transmitted push-to-talk audio bursts are never stored on any server. Once playback finishes, the audio recording is permanently shredded from both device memory and disk.",
+      "card7_body": "You can use two real-time voice communication channels during support sessions:\n\n• Encrypted Live Voice Call: Tap the phone icon at the top right of the ticket screen to start a direct voice call with the specialist. Once accepted, a direct peer-to-peer encrypted audio line is established between devices.\n• Push-to-Talk: Press and hold the microphone icon on the top bar to record and send up to 15 seconds of audio. As soon as you release your finger, the audio is encrypted and transmitted to the specialist. Slide your finger away to cancel before releasing.\n• Zero-Trace Audio Destruction: Transmitted push-to-talk audio bursts are never stored on any server. Once playback finishes, the audio recording is permanently shredded from both device memory and disk.",
       "card8_title": "8. Remote Desktop Support",
       "card8_body": "No third-party remote access software is needed for technical troubleshooting. Upon mutual approval, the specialist can establish a live remote desktop session to your device and perform technical repairs directly. Password and personal information fields are automatically blacked out on the specialist's screen.",
       "card9_title": "9. Attaching System & Error Diagnostics",
@@ -432,7 +432,7 @@
       "card12_body": "Once your request is resolved, you can rate the support you received from 1 to 5 stars and share your feedback. You can also use the QR code icon on the home screen to scan device, inventory, or ticket QR codes in seconds with your camera."
     },
     "diagnostics": {
-      "file_picker_desc": "WhiteDesk System Diagnostic Package (.txt / .json)",
+      "file_picker_desc": "WhiteDesk System Diagnostic Package",
       "export_dialog_title": "Export System Diagnostics",
       "badge_navigation": "SCREEN",
       "badge_action": "ACTION",
@@ -512,14 +512,14 @@
       "card2_title": "2. End-to-End Encryption (E2EE)",
       "card2_body": "All support tickets, messages, and file attachments (camera, photos, PDFs) are encrypted on the client device using AES-256-GCM and Curve25519 standards before transmission. Servers and databases only relay unreadable ciphertext blocks; even server administrators can never view message contents.",
       "card3_title": "3. Real-Time Voice & Radio Security",
-      "card3_body": "Voice calls take place end-to-end encrypted directly over a WebRTC P2P tunnel. Push-to-Talk (PTT) audio bursts are sealed exclusively with the ticket key and permanently destroyed from RAM and storage immediately after playback on the receiving device.",
+      "card3_body": "Voice calls take place end-to-end encrypted directly over a WebRTC P2P tunnel. Push-to-Talk audio bursts are sealed exclusively with the ticket key and permanently destroyed from RAM and storage immediately after playback on the receiving device.",
       "card4_title": "4. Cryptographic Key Destruction (Self-Destruct)",
       "card4_body": "Symmetric session keys of resolved and closed tickets are permanently wiped (CryptoKey.destroy) from the devices' secure hardware keystore once the configured retention period (24 hours, 72 hours, or 7 days) expires. Expired data turns into indecipherable noise.",
       "card5_title": "5. Proof of Immutability (Cryptographic Receipts)",
       "card5_body": "For closed tickets, a Merkle Root Digest is computed from the chronological sequence of all message hashes. Sealed with the digital signatures of the parties, the .json Immutability Receipt serves as tamper-proof evidence that cannot be unilaterally altered by either the service provider or the user.",
       "card6_title": "6. No Ads or Third-Party Trackers",
       "card6_body": "WhiteDesk contains no advertising libraries, user behavior analytics SDKs, or data broker integrations. It is 100% compliant with Google Play Store and Apple App Store privacy requirements.",
-      "card7_title": "7. Data Deletion & User Rights (GDPR / KVKK)",
+      "card7_title": "7. Data Deletion & User Rights",
       "card7_body": "Users can delete all local cryptographic keys from their device at any time by clearing the application data. Because no personal identity data is held in the system, deletion is completed cryptographically and instantaneously."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Technical Issue",
     "cat_fatura": "License & Billing",
     "cat_oneri": "Feature Request",
-    "cat_kurumsal": "Enterprise Admin"
+    "cat_kurumsal": "Enterprise Admin",
+    "attachmentLimitTitle": "Attachment limit exceeded",
+    "attachmentLimitDesc": "The selected files exceed the allowed attachment limit. Allowed limit: {limitMb} MB / {maxCount} attachments. Reduce the number of files or total size to continue."
   },
   "license": {
     "grace_acknowledge_btn": "Got It",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Proof of Integrity (Cryptographic Receipt)",
         "description": "Generates a mutually verifiable mathematical closure digest on both parties' devices for every closed ticket.",
-        "auto_download_label": "Automatically download Integrity Receipt (.json) when ticket closes"
+        "auto_download_label": "Automatically download Integrity Receipt when ticket closes"
       },
       "user_preferences": {
         "title": "Advanced Preferences",

@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Predarea tichetelor nu este disponibilă atunci când introducerea numelui complet este dezactivată.",
     "err_transfer_disabled_title": "Predare indisponibilă",
     "grantAuthority": "Autorizează",
-    "integrity_receipt_dialog_title": "Chitanță criptografică de integritate (.json)",
+    "integrity_receipt_dialog_title": "Chitanță criptografică de integritate",
     "invalid_code_title": "Cod nevalid",
     "license_file_customer_note1": "Verificând această cheie în secțiunea Upgrade licență,",
     "license_file_customer_note2": "vă puteți activa imediat cota de 25 de clienți utilizatori.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Mascarea automată pe dispozitiv a datelor sensibile",
       "card6_body": "Numerele cardurilor de credit, codurile numerice personale, detaliile conturilor bancare (IBAN) sau parolele tastate în caseta de mesaje sunt detectate de filtrele locale de securitate înainte de a părăsi dispozitivul dvs. Datele sensibile nu sunt trimise niciodată către server în text clar; acestea sunt mascate automat cu asteriscuri pe dispozitivul dvs. pentru a vă proteja confidențialitatea.",
       "card7_title": "7. Apeluri vocale în tichet și Apasă și vorbește",
-      "card7_body": "Puteți utiliza două canale de comunicare vocală în timp real în timpul sesiunilor de asistență:\n\n• Apel vocal live criptat: Atingeți pictograma telefon din colțul din dreapta sus al ecranului tichetului pentru a începe un apel vocal direct cu specialistul. Odată acceptat, se stabilește o linie audio criptată directă peer-to-peer între dispozitive.\n• Apasă și vorbește (PTT): Țineți apăsată pictograma microfon din bara superioară pentru a înregistra și trimite până la 15 secunde de sunet. De îndată ce eliberați degetul, sunetul este criptat și transmis specialistului. Glisați degetul în lateral pentru a anula înainte de eliberare.\n• Distrugere audio fără urme: Mesajele audio Apasă și vorbește transmise nu sunt stocate niciodată pe niciun server. Odată ce redarea se termină, înregistrarea audio este distrusă definitiv atât din memoria dispozitivului, cât și de pe disc.",
+      "card7_body": "Puteți utiliza două canale de comunicare vocală în timp real în timpul sesiunilor de asistență:\n\n• Apel vocal live criptat: Atingeți pictograma telefon din colțul din dreapta sus al ecranului tichetului pentru a începe un apel vocal direct cu specialistul. Odată acceptat, se stabilește o linie audio criptată directă peer-to-peer între dispozitive.\n• Apasă și vorbește: Țineți apăsată pictograma microfon din bara superioară pentru a înregistra și trimite până la 15 secunde de sunet. De îndată ce eliberați degetul, sunetul este criptat și transmis specialistului. Glisați degetul în lateral pentru a anula înainte de eliberare.\n• Distrugere audio fără urme: Mesajele audio Apasă și vorbește transmise nu sunt stocate niciodată pe niciun server. Odată ce redarea se termină, înregistrarea audio este distrusă definitiv atât din memoria dispozitivului, cât și de pe disc.",
       "card8_title": "8. Asistență Desktop la distanță",
       "card8_body": "Nu este nevoie de software terț de acces la distanță pentru depanarea tehnică. Cu aprobare reciprocă, specialistul poate stabili o sesiune live de desktop la distanță către dispozitivul dvs. și poate efectua reparații tehnice direct. Câmpurile pentru parole și informații personale sunt înnegrite automat pe ecranul specialistului.",
       "card9_title": "9. Atașarea diagnosticării sistemului și a erorilor",
@@ -432,7 +432,7 @@
       "card12_body": "Odată ce solicitarea dvs. este rezolvată, puteți evalua asistența primită de la 1 la 5 stele și vă puteți împărtăși părerile. De asemenea, puteți utiliza pictograma cod QR de pe ecranul principal pentru a scana în câteva secunde cu camera coduri QR pentru dispozitive, inventar sau tichete."
     },
     "diagnostics": {
-      "file_picker_desc": "Pachet de diagnosticare a sistemului WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Pachet de diagnosticare a sistemului WhiteDesk",
       "export_dialog_title": "Exportă diagnosticarea sistemului",
       "badge_navigation": "ECRAN",
       "badge_action": "ACȚIUNE",
@@ -512,14 +512,14 @@
       "card2_title": "2. Criptare de la un capăt la altul (E2EE)",
       "card2_body": "Toate tichetele de asistență, mesajele și fișierele atașate (cameră, fotografii, PDF-uri) sunt criptate pe dispozitivul client folosind standardele AES-256-GCM și Curve25519 înainte de transmitere. Serverele și bazele de date retransmit doar blocuri de text cifrat ilizibil; nici măcar administratorii de server nu pot vizualiza vreodată conținutul mesajelor.",
       "card3_title": "3. Securitatea vocii și a radioului în timp real",
-      "card3_body": "Apelurile vocale au loc criptate de la un capăt la altul direct printr-un tunel P2P WebRTC. Mesajele audio Apasă și vorbește (PTT) sunt sigilate exclusiv cu cheia tichetului și distruse definitiv din memoria RAM și din stocare imediat după redarea pe dispozitivul receptor.",
+      "card3_body": "Apelurile vocale au loc criptate de la un capăt la altul direct printr-un tunel P2P WebRTC. Mesajele audio Apasă și vorbește sunt sigilate exclusiv cu cheia tichetului și distruse definitiv din memoria RAM și din stocare imediat după redarea pe dispozitivul receptor.",
       "card4_title": "4. Distrugerea cheilor criptografice (Autodistrugere)",
       "card4_body": "Cheile simetrice de sesiune ale tichetelor rezolvate și închise sunt șterse definitiv (CryptoKey.destroy) din depozitul hardware securizat de chei al dispozitivelor odată ce expiră perioada de păstrare configurată (24 de ore, 72 de ore sau 7 zile). Datele expirate se transformă în zgomot indescifrabil.",
       "card5_title": "5. Dovada imuabilității (Chitanțe criptografice)",
       "card5_body": "Pentru tichetele închise, se calculează un rezumat rădăcină Merkle din secvența cronologică a tuturor hash-urilor mesajelor. Sigilată cu semnăturile digitale ale părților, Chitanța de imuabilitate .json servește drept dovadă inviolabilă care nu poate fi modificată unilateral nici de furnizorul de servicii, nici de utilizator.",
       "card6_title": "6. Fără reclame sau instrumente de urmărire terțe",
       "card6_body": "WhiteDesk nu conține biblioteci publicitare, SDK-uri de analiză a comportamentului utilizatorilor sau integrări cu brokeri de date. Este 100% conform cu cerințele de confidențialitate Google Play Store și Apple App Store.",
-      "card7_title": "7. Ștergerea datelor și drepturile utilizatorilor (GDPR / KVKK)",
+      "card7_title": "7. Ștergerea datelor și drepturile utilizatorilor",
       "card7_body": "Utilizatorii pot șterge oricând toate cheile criptografice locale de pe dispozitivul lor prin ștergerea datelor aplicației. Deoarece în sistem nu sunt păstrate date de identitate personală, ștergerea este finalizată criptografic și instantaneu."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Problemă tehnică",
     "cat_fatura": "Licență și facturare",
     "cat_oneri": "Solicitare de funcționalitate",
-    "cat_kurumsal": "Administrare corporativă"
+    "cat_kurumsal": "Administrare corporativă",
+    "attachmentLimitTitle": "Limită de atașamente depășită",
+    "attachmentLimitDesc": "Fișierele selectate depășesc limita permisă pentru atașamente. Limită permisă: {limitMb} MB / {maxCount} atașamente. Reduceți numărul de fișiere sau dimensiunea totală pentru a continua."
   },
   "license": {
     "grace_acknowledge_btn": "Am înțeles",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Dovada integrității (Chitanță criptografică)",
         "description": "Generează un rezumat matematic de închidere verificabil reciproc pe dispozitivele ambelor părți pentru fiecare tichet închis.",
-        "auto_download_label": "Descarcă automat Chitanța de integritate (.json) la închiderea tichetului"
+        "auto_download_label": "Descarcă automat Chitanța de integritate la închiderea tichetului"
       },
       "user_preferences": {
         "title": "Preferințe avansate",

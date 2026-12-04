@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "El traspàs de tiquets no està disponible quan la introducció del nom complet està desactivada.",
     "err_transfer_disabled_title": "Traspàs no disponible",
     "grantAuthority": "Autoritza",
-    "integrity_receipt_dialog_title": "Rebut d'integritat criptogràfica (.json)",
+    "integrity_receipt_dialog_title": "Rebut d'integritat criptogràfica",
     "invalid_code_title": "Codi no vàlid",
     "license_file_customer_note1": "En verificar aquesta clau a la secció d'Actualització de llicència,",
     "license_file_customer_note2": "podeu activar immediatament la vostra quota de 25 usuaris clients.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Emmascarament automàtic al dispositiu de dades sensibles",
       "card6_body": "Els números de targetes de crèdit, números de document d'identitat, dades de comptes bancaris (IBAN) o contrasenyes escrits al quadre de missatge són detectats pels filtres de seguretat locals abans de sortir del dispositiu. Les dades sensibles mai no s'envien al servidor en text pla; s'emmascaren automàticament amb asteriscs al dispositiu per protegir la vostra privadesa.",
       "card7_title": "7. Trucades de veu dins del tiquet i Prem per parlar",
-      "card7_body": "Podeu utilitzar dos canals de comunicació de veu en temps real durant les sessions de suport:\n\n• Trucada de veu en directe xifrada: Toqueu la icona del telèfon a la part superior dreta de la pantalla del tiquet per iniciar una trucada de veu directa amb l'especialista. Un cop acceptada, s'estableix una línia d'àudio xifrada d'igual a igual entre els dispositius.\n• Prem per parlar (PTT): Manteniu premuda la icona del micròfon a la barra superior per enregistrar i enviar fins a 15 segons d'àudio. Tan bon punt deixeu anar el dit, l'àudio es xifra i es transmet a l'especialista. Feu lliscar el dit cap enfora per cancel·lar abans de deixar anar.\n• Destrucció d'àudio sense rastre: Les ràfegues d'àudio de prem per parlar transmeses mai no s'emmagatzemen en cap servidor. Un cop finalitzada la reproducció, l'enregistrament d'àudio es destrueix permanentment tant de la memòria com del disc del dispositiu.",
+      "card7_body": "Podeu utilitzar dos canals de comunicació de veu en temps real durant les sessions de suport:\n\n• Trucada de veu en directe xifrada: Toqueu la icona del telèfon a la part superior dreta de la pantalla del tiquet per iniciar una trucada de veu directa amb l'especialista. Un cop acceptada, s'estableix una línia d'àudio xifrada d'igual a igual entre els dispositius.\n• Prem per parlar: Manteniu premuda la icona del micròfon a la barra superior per enregistrar i enviar fins a 15 segons d'àudio. Tan bon punt deixeu anar el dit, l'àudio es xifra i es transmet a l'especialista. Feu lliscar el dit cap enfora per cancel·lar abans de deixar anar.\n• Destrucció d'àudio sense rastre: Les ràfegues d'àudio de prem per parlar transmeses mai no s'emmagatzemen en cap servidor. Un cop finalitzada la reproducció, l'enregistrament d'àudio es destrueix permanentment tant de la memòria com del disc del dispositiu.",
       "card8_title": "8. Suport d'escriptori remot",
       "card8_body": "No cal cap programari d'accés remot de tercers per a la resolució de problemes tècnics. Amb aprovació mútua, l'especialista pot establir una sessió d'escriptori remot en directe amb el vostre dispositiu i dur a terme reparacions tècniques directament. Els camps de contrasenyes i d'informació personal s'enfosqueixen automàticament a la pantalla de l'especialista.",
       "card9_title": "9. Adjunció de diagnòstics del sistema i d'errors",
@@ -432,7 +432,7 @@
       "card12_body": "Un cop resolta la vostra sol·licitud, podeu valorar el suport rebut d'1 a 5 estrelles i compartir els vostres comentaris. També podeu utilitzar la icona de codi QR a la pantalla d'inici per escanejar codis QR de dispositius, inventari o tiquets en pocs segons amb la càmera."
     },
     "diagnostics": {
-      "file_picker_desc": "Paquet de diagnòstic del sistema de WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Paquet de diagnòstic del sistema de WhiteDesk",
       "export_dialog_title": "Exporta el diagnòstic del sistema",
       "badge_navigation": "PANTALLA",
       "badge_action": "ACCIÓ",
@@ -512,14 +512,14 @@
       "card2_title": "2. Xifratge d'extrem a extrem (E2EE)",
       "card2_body": "Tots els tiquets de suport, missatges i fitxers adjunts (càmera, fotos, PDF) es xifren al dispositiu client mitjançant els estàndards AES-256-GCM i Curve25519 abans de la transmissió. Els servidors i les bases de dades només retransmeten blocs de text xifrat il·legibles; ni tan sols els administradors del servidor poden veure mai el contingut dels missatges.",
       "card3_title": "3. Seguretat de veu i ràdio en temps real",
-      "card3_body": "Les trucades de veu tenen lloc amb xifratge d'extrem a extrem directament a través d'un túnel WebRTC P2P. Les ràfegues d'àudio de Prem per parlar (PTT) se segellen exclusivament amb la clau del tiquet i es destrueixen permanentment de la memòria RAM i de l'emmagatzematge immediatament després de reproduir-se al dispositiu receptor.",
+      "card3_body": "Les trucades de veu tenen lloc amb xifratge d'extrem a extrem directament a través d'un túnel WebRTC P2P. Les ràfegues d'àudio de Prem per parlar se segellen exclusivament amb la clau del tiquet i es destrueixen permanentment de la memòria RAM i de l'emmagatzematge immediatament després de reproduir-se al dispositiu receptor.",
       "card4_title": "4. Destrucció de claus criptogràfiques (Autodestrucció)",
       "card4_body": "Les claus de sessió simètriques dels tiquets resolts i tancats s'esborren definitivament (CryptoKey.destroy) del magatzem de claus de maquinari segur dels dispositius un cop expira el període de retenció configurat (24 hores, 72 hores o 7 dies). Les dades caducades es converteixen en soroll indesxifrable.",
       "card5_title": "5. Prova d'immutabilitat (Rebuts criptogràfics)",
       "card5_body": "Per als tiquets tancats, es calcula un resum arrel de Merkle a partir de la seqüència cronològica de tots els resums hash dels missatges. Segellat amb les signatures digitals de les parts, el rebut d'immutabilitat .json serveix com a prova a prova de manipulacions que no pot ser alterada unilateralment ni pel proveïdor del servei ni per l'usuari.",
       "card6_title": "6. Sense anuncis ni rastrejadors de tercers",
       "card6_body": "WhiteDesk no conté biblioteques publicitàries, SDK d'analítica de comportament d'usuaris ni integracions amb intermediaris de dades. Compleix al 100 % els requisits de privadesa de Google Play Store i Apple App Store.",
-      "card7_title": "7. Supressió de dades i drets dels usuaris (RGPD / KVKK)",
+      "card7_title": "7. Supressió de dades i drets dels usuaris",
       "card7_body": "Els usuaris poden suprimir totes les claus criptogràfiques locals del seu dispositiu en qualsevol moment esborrant les dades de l'aplicació. Com que no es conserva cap dada d'identitat personal al sistema, la supressió es completa criptogràficament i de manera instantània."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Incidència tècnica",
     "cat_fatura": "Llicència i facturació",
     "cat_oneri": "Sol·licitud de funció",
-    "cat_kurumsal": "Administració corporativa"
+    "cat_kurumsal": "Administració corporativa",
+    "attachmentLimitTitle": "Límit de fitxers adjunts superat",
+    "attachmentLimitDesc": "Els fitxers seleccionats superen el límit permès de fitxers adjunts. Límit permès: {limitMb} MB / {maxCount} fitxers adjunts. Reduïu el nombre de fitxers o la mida total per continuar."
   },
   "license": {
     "grace_acknowledge_btn": "Entesos",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Prova d'integritat (Rebut criptogràfic)",
         "description": "Genera un resum matemàtic de tancament mútuament verificable als dispositius d'ambdues parts per a cada tiquet tancat.",
-        "auto_download_label": "Baixa automàticament el rebut d'integritat (.json) quan es tanqui el tiquet"
+        "auto_download_label": "Baixa automàticament el rebut d'integritat quan es tanqui el tiquet"
       },
       "user_preferences": {
         "title": "Preferències avançades",

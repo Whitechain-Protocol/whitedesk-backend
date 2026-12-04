@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Ba a samun damar miƙa tikiti lokacin da aka kashe shigar da cikakken suna.",
     "err_transfer_disabled_title": "Babu Damar Miƙawa",
     "grantAuthority": "Ba da Izini",
-    "integrity_receipt_dialog_title": "Shaidar Tabbatar da Cikar Sirri (.json)",
+    "integrity_receipt_dialog_title": "Shaidar Tabbatar da Cikar Sirri",
     "invalid_code_title": "Lamba Ba Daidai Ba",
     "license_file_customer_note1": "Ta hanyar tabbatar da wannan maɓalli a ɓangaren Haɓaka Lasisi,",
     "license_file_customer_note2": "kuna iya kunna kason abokan ciniki 25 nan take.",
@@ -322,7 +322,7 @@
     "pdf_logo_notice_title": "Sanarwar PDF",
     "promotion_granted_desc": "An haɓaka matsayin ikonku: {{role}}",
     "promotion_granted_title": "Barka da Ƙoƙari",
-    "ptt_alert_title": "Danna-ka-yi-magana (PTT)",
+    "ptt_alert_title": "Danna-ka-yi-magana",
     "ptt_confirm_admin_desc": "Fara zaman danna-ka-yi-magana da {{alias}}?",
     "ptt_confirm_title": "Buƙatar Danna-ka-yi-magana",
     "ptt_confirm_user_desc": "Fara zaman danna-ka-yi-magana tare da ƙwararren tallafinmu?",
@@ -392,7 +392,7 @@
       "card9_body": "• Inda za a Daidaita: Menu mai ɗigo 3 > \"Lissafin Amincewa\".\n• Ƙa'idoji: Buƙatun ƙarin matsayi zuwa Babban Mai Gudanarwa da aikin goge bayanai.\n• Yadda Yake Aiki: Ayyuka masu haɗari sosai ba sa aiki nan take; suna buƙatar amincewa biyu daga Wanda Ya Kafa ko wani Babban Mai Gudanarwa daban domin tabbatar da tsaro.",
       "card10_title": "10. Manhajar Tebur ta Nesa (Remote Desktop)",
       "card10_body": "• Inda za a Daidaita: Gunkin na'urar tebur a saman allon tikiti.\n• Ƙa'idoji: Izinin haɗin P2P E2EE kai-tsaye.\n• Yadda Yake Aiki: Lokacin da mai amfani ya amince, ƙwararren tallafi zai iya ganin allon na'urar mai amfani kai-tsaye domin gyara matsala. Ana ɓoye wuraren kalmar sirri ta atomatik.",
-      "card11_title": "11. Tashar Kiran Murya & Danna-ka-yi-magana (PTT)",
+      "card11_title": "11. Tashar Kiran Murya & Danna-ka-yi-magana",
       "card11_body": "• Inda za a Daidaita: Gunkin waya da gunkin makirufo a allon tikiti.\n• Ƙa'idoji: Kiran murya na WebRTC da saƙon sauti na PTT na daƙiƙa 15.\n• Yadda Yake Aiki: Sadarwar murya tana gudana ne ta hanyar rufaffen sirri. Saƙonnin PTT suna gogewa dindindin da zarar an saurara.",
       "card12_title": "12. Watsa Shirye-shiryen Rediyo na Gaggawa",
       "card12_body": "• Inda za a Daidaita: Babban menu > \"Watsa Rediyo\".\n• Ƙa'idoji: Watsa sauti na kai-tsaye ga dukkan masu gudanarwa na ƙungiya.\n• Yadda Yake Aiki: Yana ba da damar isar da saƙon gaggawa na murya ga dukkan ma'aikata a lokaci guda ta tashar rediyo amintacciya.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Ɓoye Mahimman Bayanan Sirri ta Atomatik a Na'ura",
       "card6_body": "Lambobin katin kuɗi, lambobin shaidar ƙasa, bayanan asusun banki (IBAN), ko kalmomin sirri da aka rubuta a cikin akwatin saƙo matatun tsaro na gida suna gano su kafin su bar na'urarku. Ba a taɓa tura mahimman bayanai zuwa sabar a fili ba; ana maye gurbinsu ta atomatik da taurari (*) a na'urarku domin kare sirrinku.",
       "card7_title": "7. Kiran Murya & Danna-ka-yi-magana a Cikin Tikiti",
-      "card7_body": "Kuna iya amfani da hanyoyin sadarwar murya na kai-tsaye guda biyu yayin zaman tallafi:\n\n• Kiran Murya na Kai-tsaye Mai Rufaffen Sirri: Taɓa gunkin waya a saman dama na allon tikiti domin fara kiran murya kai-tsaye tare da ƙwararren. Da zaran an karɓa, ana kafa layin sauti mai rufaffen sirri tsakanin na'urorin biyu kai-tsaye.\n• Danna-ka-yi-magana (PTT): Latsa ka riƙe gunkin makirufo a saman mashaya domin ɗaukar sauti har na daƙiƙa 15 sannan a tura shi. Da zaran ka ɗaga yatsanka, ana rufe sautin da sirri kuma a tura shi ga ƙwararren. Zame yatsanka waje domin soke kiran kafin ka saki.\n• Rushe Sautin Ba Tare da Alama Ba: Sautin da aka tura na danna-ka-yi-magana ba a taɓa adana shi a kowace sabar ba. Da zaran an gama sauraro, ana goge faifan sautin dindindin daga ƙwaƙwalwar na'ura da faifan ajiya.",
+      "card7_body": "Kuna iya amfani da hanyoyin sadarwar murya na kai-tsaye guda biyu yayin zaman tallafi:\n\n• Kiran Murya na Kai-tsaye Mai Rufaffen Sirri: Taɓa gunkin waya a saman dama na allon tikiti domin fara kiran murya kai-tsaye tare da ƙwararren. Da zaran an karɓa, ana kafa layin sauti mai rufaffen sirri tsakanin na'urorin biyu kai-tsaye.\n• Danna-ka-yi-magana: Latsa ka riƙe gunkin makirufo a saman mashaya domin ɗaukar sauti har na daƙiƙa 15 sannan a tura shi. Da zaran ka ɗaga yatsanka, ana rufe sautin da sirri kuma a tura shi ga ƙwararren. Zame yatsanka waje domin soke kiran kafin ka saki.\n• Rushe Sautin Ba Tare da Alama Ba: Sautin da aka tura na danna-ka-yi-magana ba a taɓa adana shi a kowace sabar ba. Da zaran an gama sauraro, ana goge faifan sautin dindindin daga ƙwaƙwalwar na'ura da faifan ajiya.",
       "card8_title": "8. Tallafin Na'urar Tebur ta Nesa",
       "card8_body": "Babu buƙatar wata manhajar waje ta shiga na'ura daga nesa domin warware matsalar fasaha. Bayan amincewar juna, ƙwararren zai iya kafa zaman na'urar tebur na kai-tsaye zuwa na'urarku kuma ya yi gyare-gyaren fasaha kai-tsaye. Wuraren kalmar sirri da bayanan sirri ana baƙanta su ta atomatik a allon ƙwararren.",
       "card9_title": "9. Haɗa Binciken Tsari & Kuskure",
@@ -432,7 +432,7 @@
       "card12_body": "Da zaran an warware buƙatarku, kuna iya ba da ƙimar tallafin da kuka samu daga tauraro 1 zuwa 5 sannan ku raba ra'ayoyinku. Kuna iya amfani da gunkin lambar QR a babban allo domin duba na'ura, kaya, ko lambobin QR na tikiti a cikin daƙiƙoƙi kaɗan tare da kyamararku."
     },
     "diagnostics": {
-      "file_picker_desc": "Kunshin Binciken Tsari na WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Kunshin Binciken Tsari na WhiteDesk",
       "export_dialog_title": "Fitar da Binciken Tsari",
       "badge_navigation": "ALLO",
       "badge_action": "AIKI",
@@ -512,14 +512,14 @@
       "card2_title": "2. Rufaffen Sirri Daga Ƙarshe-zuwa-Ƙarshe (E2EE)",
       "card2_body": "Dukkan tikitin tallafi, saƙonni, da maƙalan fayiloli (kyamara, hotuna, PDFs) ana rufe su da sirri a na'urar mai amfani ta amfani da ƙa'idojin AES-256-GCM da Curve25519 kafin a tura su. Sabarori da rumbun adana bayanai kawai suna isar da ɓangarorin rubutun sirri marasa karantawa; ko masu kula da sabar ba za su taɓa iya ganin abin da ke cikin saƙon ba.",
       "card3_title": "3. Tsaron Murya na Kai-tsaye & Rediyo",
-      "card3_body": "Kiran murya yana gudana ne a rufe da sirri daga ƙarshe-zuwa-ƙarshe kai-tsaye a kan ramin WebRTC P2P. Sautin Danna-ka-yi-magana (PTT) ana hatimce shi ne kawai da maɓallin tikiti kuma ana goge shi dindindin daga RAM da ma'ajiyar na'ura nan take bayan an gama sauraro a na'urar da ta karɓa.",
+      "card3_body": "Kiran murya yana gudana ne a rufe da sirri daga ƙarshe-zuwa-ƙarshe kai-tsaye a kan ramin WebRTC P2P. Sautin Danna-ka-yi-magana ana hatimce shi ne kawai da maɓallin tikiti kuma ana goge shi dindindin daga RAM da ma'ajiyar na'ura nan take bayan an gama sauraro a na'urar da ta karɓa.",
       "card4_title": "4. Lalata Maɓallan Sirri (Rushe Kai)",
       "card4_body": "Maɓallan zama na asymmetric na tikitin da aka warware kuma aka rufe ana goge su dindindin (CryptoKey.destroy) daga ma'ajiyar kayan aiki amintacciya ta na'urorin da zaran lokacin adanawa da aka saita (awanni 24, awanni 72, ko kwanaki 7) ya ƙare. Bayanan da lokacinsu ya ƙare suna komawa sautin kura da ba a iya fassarawa.",
       "card5_title": "5. Shaidar Rashin Sauyawa (Rasitocin Kripto)",
       "card5_body": "Domin tikitin da aka rufe, ana ƙididdige Merkle Root Digest daga jerin lokutan dukkan lambobin hash na saƙonni. Tare da hatimin sa hannun dijital na ɓangarorin, Rasitin Rashin Sauyawa na .json yana aiki a matsayin amintacciyar shaida wadda ko mai ba da sabis ko mai amfani ba zai iya canza ta da kansa ba.",
       "card6_title": "6. Babu Talla ko Masu Bibiya na Waje",
       "card6_body": "WhiteDesk ba ya ɗauke da ɗakunan karatu na talla, SDKs na nazarin ɗabi'ar mai amfani, ko haɗin dillalan bayanai. Yana bin ƙa'idojin sirri na Google Play Store da Apple App Store dari bisa dari (100%).",
-      "card7_title": "7. Gogewar Bayanai & Haƙƙoƙin Mai Amfani (GDPR / KVKK)",
+      "card7_title": "7. Gogewar Bayanai & Haƙƙoƙin Mai Amfani",
       "card7_body": "Masu amfani za su iya goge dukkan maɓallan sirri na gida daga na'urarsu a kowane lokaci ta hanyar share bayanan manhaja. Saboda ba a riƙe wani bayanin shaidar mutum a cikin tsarin, ana kammala gogewa ta hanyar sirri nan take."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Matsalar Fasaha",
     "cat_fatura": "Lasisi & Biyan Kuɗi",
     "cat_oneri": "Buƙatar Sabuwar Fasaha",
-    "cat_kurumsal": "Mai Gudanarwar Kamfani"
+    "cat_kurumsal": "Mai Gudanarwar Kamfani",
+    "attachmentLimitTitle": "An wuce iyakar abin da aka makala",
+    "attachmentLimitDesc": "Fayilolin da aka zaba sun wuce iyakar abin da aka makala da aka yarda. Iyakar da aka yarda: {limitMb} MB / abubuwan da aka makala {maxCount}. Rage yawan fayiloli ko jimlar girman don ci gaba."
   },
   "license": {
     "grace_acknowledge_btn": "Na Fahimta",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Shaidar Inganci (Rasitin Kripto)",
         "description": "Yana samar da taƙaitaccen bayanin lissafi na rufe aiki da za a iya tabbatarwa a na'urorin ɓangarorin biyu domin kowane tikiti da aka rufe.",
-        "auto_download_label": "Sauke Rasitin Inganci (.json) ta atomatik lokacin da aka rufe tikiti"
+        "auto_download_label": "Sauke Rasitin Inganci ta atomatik lokacin da aka rufe tikiti"
       },
       "user_preferences": {
         "title": "Zaɓuɓɓuka na Gaba",

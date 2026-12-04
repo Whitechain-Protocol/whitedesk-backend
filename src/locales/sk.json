@@ -299,7 +299,7 @@
     "err_transfer_disabled_desc": "Odovzdanie tiketu nie je k dispozícii, keď je zadávanie celého mena vypnuté.",
     "err_transfer_disabled_title": "Odovzdanie nedostupné",
     "grantAuthority": "Autorizovať",
-    "integrity_receipt_dialog_title": "Potvrdenie kryptografickej integrity (.json)",
+    "integrity_receipt_dialog_title": "Potvrdenie kryptografickej integrity",
     "invalid_code_title": "Neplatný kód",
     "license_file_customer_note1": "Overením tohto kľúča v časti Navýšenie licencie",
     "license_file_customer_note2": "môžete okamžite aktivovať svoju zákaznícku kvótu pre 25 používateľov.",
@@ -419,7 +419,7 @@
       "card6_title": "6. Automatické maskovanie citlivých údajov v zariadení",
       "card6_body": "Čísla platobných kariet, čísla občianskych preukazov, čísla bankových účtov (IBAN) alebo heslá napísané do poľa správy sú pred opustením vášho zariadenia zachytené lokálnymi bezpečnostnými filtrami. Citlivé údaje sa nikdy neodosielajú na server v otvorenom texte; na ochranu vášho súkromia sa vo vašom zariadení automaticky maskujú hviezdičkami.",
       "card7_title": "7. Hlasové hovory v tikete a vysielačka Push-to-Talk",
-      "card7_body": "Počas relácií podpory môžete využívať dva kanály hlasovej komunikácie v reálnom čase:\n\n• Šifrovaný živý hlasový hovor: Ťuknutím na ikonu telefónu vpravo hore na obrazovke tiketu začnete priamy hlasový hovor so špecialistom. Po prijatí sa medzi zariadeniami nadviaže priama šifrovaná zvuková linka typu peer-to-peer.\n• Vysielačka Push-to-Talk (PTT): Podržaním ikony mikrofónu na hornej lište nahráte a odošlete až 15 sekúnd zvuku. Hneď ako prst uvoľníte, zvuk sa zašifruje a odošle špecialistovi. Posunutím prsta nabok pred uvoľnením nahrávanie zrušíte.\n• Zničenie zvuku bez stôp: Odoslané zvukové správy Push-to-Talk sa nikdy neukladajú na žiadnom serveri. Po skončení prehrávania sa zvukový záznam trvalo skartuje z pamäte aj z disku zariadenia.",
+      "card7_body": "Počas relácií podpory môžete využívať dva kanály hlasovej komunikácie v reálnom čase:\n\n• Šifrovaný živý hlasový hovor: Ťuknutím na ikonu telefónu vpravo hore na obrazovke tiketu začnete priamy hlasový hovor so špecialistom. Po prijatí sa medzi zariadeniami nadviaže priama šifrovaná zvuková linka typu peer-to-peer.\n• Vysielačka Push-to-Talk: Podržaním ikony mikrofónu na hornej lište nahráte a odošlete až 15 sekúnd zvuku. Hneď ako prst uvoľníte, zvuk sa zašifruje a odošle špecialistovi. Posunutím prsta nabok pred uvoľnením nahrávanie zrušíte.\n• Zničenie zvuku bez stôp: Odoslané zvukové správy Push-to-Talk sa nikdy neukladajú na žiadnom serveri. Po skončení prehrávania sa zvukový záznam trvalo skartuje z pamäte aj z disku zariadenia.",
       "card8_title": "8. Podpora vzdialenej plochy",
       "card8_body": "Na riešenie technických problémov nie je potrebný žiadny softvér pre vzdialený prístup od tretích strán. Po vzájomnom schválení môže špecialista nadviazať živú reláciu vzdialenej plochy s vaším zariadením a priamo vykonať technické opravy. Polia pre heslá a osobné údaje sú na obrazovke špecialistu automaticky začiernené.",
       "card9_title": "9. Priloženie diagnostiky systému a chýb",
@@ -432,7 +432,7 @@
       "card12_body": "Po vyriešení vašej požiadavky môžete poskytnutú podporu ohodnotiť 1 až 5 hviezdičkami a podeliť sa o svoju spätnú väzbu. Pomocou ikony kódu QR na domovskej obrazovke môžete tiež v priebehu niekoľkých sekúnd fotoaparátom naskenovať kódy QR zariadení, inventára alebo tiketov."
     },
     "diagnostics": {
-      "file_picker_desc": "Balík diagnostiky systému WhiteDesk (.txt / .json)",
+      "file_picker_desc": "Balík diagnostiky systému WhiteDesk",
       "export_dialog_title": "Exportovať diagnostiku systému",
       "badge_navigation": "OBRAZOVKA",
       "badge_action": "AKCIA",
@@ -512,14 +512,14 @@
       "card2_title": "2. Koncové šifrovanie (E2EE)",
       "card2_body": "Všetky tikety podpory, správy a súborové prílohy (fotoaparát, fotografie, PDF) sa pred prenosom šifrujú v klientskom zariadení pomocou štandardov AES-256-GCM a Curve25519. Servery a databázy prenášajú iba nečitateľné bloky šifrovaného textu; obsah správ si nikdy nemôžu zobraziť ani správcovia serverov.",
       "card3_title": "3. Bezpečnosť hlasu a vysielačky v reálnom čase",
-      "card3_body": "Hlasové hovory prebiehajú s koncovým šifrovaním priamo cez tunel WebRTC P2P. Zvukové správy vysielačky Push-to-Talk (PTT) sú zapečatené výlučne kľúčom tiketu a okamžite po prehratí v prijímajúcom zariadení sa trvalo zničia z pamäte RAM aj z úložiska.",
+      "card3_body": "Hlasové hovory prebiehajú s koncovým šifrovaním priamo cez tunel WebRTC P2P. Zvukové správy vysielačky Push-to-Talk sú zapečatené výlučne kľúčom tiketu a okamžite po prehratí v prijímajúcom zariadení sa trvalo zničia z pamäte RAM aj z úložiska.",
       "card4_title": "4. Zničenie kryptografických kľúčov (Samodeštrukcia)",
       "card4_body": "Symetrické relačné kľúče vyriešených a uzavretých tiketov sa po uplynutí nastavenej doby uchovávania (24 hodín, 72 hodín alebo 7 dní) trvalo vymažú (CryptoKey.destroy) zo zabezpečeného hardvérového úložiska kľúčov v zariadeniach. Exspirované údaje sa premenia na nerozlúštiteľný šum.",
       "card5_title": "5. Dôkaz nemennosti (Kryptografické potvrdenia)",
       "card5_body": "Pre uzavreté tikety sa z chronologickej postupnosti odtlačkov všetkých správ vypočíta koreňový odtlačok Merkle. Potvrdenie o nemennosti vo formáte .json, zapečatené digitálnymi podpismi zúčastnených strán, slúži ako dôkaz odolný voči falšovaniu, ktorý nemôže jednostranne zmeniť poskytovateľ služby ani používateľ.",
       "card6_title": "6. Žiadne reklamy ani sledovacie prvky tretích strán",
       "card6_body": "WhiteDesk neobsahuje žiadne reklamné knižnice, analytické súpravy SDK na sledovanie správania používateľov ani integrácie so sprostredkovateľmi údajov. Je 100 % v súlade s požiadavkami na ochranu súkromia obchodov Google Play Store a Apple App Store.",
-      "card7_title": "7. Odstránenie údajov a práva používateľov (GDPR / KVKK)",
+      "card7_title": "7. Odstránenie údajov a práva používateľov",
       "card7_body": "Používatelia môžu kedykoľvek odstrániť všetky lokálne kryptografické kľúče zo svojho zariadenia vymazaním údajov aplikácie. Keďže sa v systéme neuchovávajú žiadne osobné identifikačné údaje, odstránenie prebehne kryptograficky a okamžite."
     },
     "ticket_action": {
@@ -653,7 +653,9 @@
     "cat_teknik": "Technický problém",
     "cat_fatura": "Licencia a fakturácia",
     "cat_oneri": "Návrh funkcie",
-    "cat_kurumsal": "Podniková správa"
+    "cat_kurumsal": "Podniková správa",
+    "attachmentLimitTitle": "Prekročený limit príloh",
+    "attachmentLimitDesc": "Vybraté súbory prekračujú povolený limit príloh. Povolený limit: {limitMb} MB / {maxCount} príloh. Ak chcete pokračovať, znížte počet súborov alebo celkovú veľkosť."
   },
   "license": {
     "grace_acknowledge_btn": "Rozumiem",
@@ -1086,7 +1088,7 @@
       "proof_of_integrity": {
         "title": "Dôkaz integrity (Kryptografické potvrdenie)",
         "description": "Pre každý uzavretý tiket vygeneruje v zariadeniach oboch strán vzájomne overiteľný matematický odtlačok uzavretia.",
-        "auto_download_label": "Automaticky stiahnuť potvrdenie o integrite (.json) pri uzavretí tiketu"
+        "auto_download_label": "Automaticky stiahnuť potvrdenie o integrite pri uzavretí tiketu"
       },
       "user_preferences": {
         "title": "Pokročilé predvoľby",

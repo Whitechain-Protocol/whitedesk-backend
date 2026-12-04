@@ -49,9 +49,27 @@ CREATE TABLE IF NOT EXISTS whitedesk_license_plans (
   features TEXT DEFAULT '[]',
   grace_period TEXT DEFAULT '3',
   grace_period_warning_interval TEXT DEFAULT '12',
+  file_transfer_limit INTEGER NOT NULL DEFAULT 25,
+  no_attachment_limit INTEGER NOT NULL DEFAULT 2,
   is_active INTEGER DEFAULT 1,
   created_at TEXT DEFAULT (datetime('now'))
 );
+
+-- 2.5 GENEL ZERO-KNOWLEDGE SİSTEM LOGU (whitedesk_system_logs)
+CREATE TABLE IF NOT EXISTS whitedesk_system_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  module TEXT NOT NULL,
+  event_code TEXT NOT NULL,
+  severity TEXT DEFAULT 'info',
+  platform TEXT DEFAULT 'worker',
+  actor_blind_id TEXT,
+  actor_role TEXT,
+  description TEXT,
+  meta_json TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_created ON whitedesk_system_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_module ON whitedesk_system_logs(module, created_at DESC);
 
 -- 3. UYGULAMALAR (whitedesk_apps)
 CREATE TABLE IF NOT EXISTS whitedesk_apps (
