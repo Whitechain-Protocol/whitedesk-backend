@@ -283,32 +283,12 @@ export function useHelpDeskTicketState({
       setIsMasterAdmin(isFounderUser || effectiveRole === 'global_admin');
       if (alias) setCustomAlias(alias);
 
-      // Self-Healing Firma ve Grup İzolasyonu: Eğer yerel kasada tenant blind ID veya org ID yoksa DB'den otomatik çöz
-      let resolvedLocalEntBlindId = localEntBlindId;
-      let resolvedLocalEntName = localEntName;
-      let resolvedUserEntBlindId = userEntBlindId;
-      let resolvedUserEntName = userEntName;
-      let resolvedOrgId = admin ? (localAdminOrgId || null) : (localUserOrgId || null);
-
-      if ((!resolvedLocalEntBlindId && !resolvedUserEntBlindId) || !resolvedOrgId) {
-        if (myId && myId !== 'anonymous') {
-          if (admin) {
-            const admEnt = await helpDeskService.getAdminEnterprise(myId);
-            if (admEnt.enterpriseBlindId) {
-              resolvedLocalEntBlindId = admEnt.enterpriseBlindId;
-              if (admEnt.enterpriseName) resolvedLocalEntName = admEnt.enterpriseName;
-            }
-            if (admEnt.orgId) resolvedOrgId = admEnt.orgId;
-          } else {
-            const usrEnt = await helpDeskService.getUserEnterprise(myId);
-            if (usrEnt.enterpriseBlindId) {
-              resolvedUserEntBlindId = usrEnt.enterpriseBlindId;
-              if (usrEnt.enterpriseName) resolvedUserEntName = usrEnt.enterpriseName;
-            }
-            if (usrEnt.orgId) resolvedOrgId = usrEnt.orgId;
-          }
-        }
-      }
+      // ⚡ 0ms ANINDA YEREL KASA OKUMASI: Hiçbir sunucu isteği beklemeden doğrudan yerel değerlerle biletleri ekrana bas
+      const resolvedLocalEntBlindId = localEntBlindId;
+      const resolvedLocalEntName = localEntName;
+      const resolvedUserEntBlindId = userEntBlindId;
+      const resolvedUserEntName = userEntName;
+      const resolvedOrgId = admin ? (localAdminOrgId || null) : (localUserOrgId || null);
 
       const resolvedEntName = opts?.overrideTenantName || paramEntName || resolvedLocalEntName || resolvedUserEntName || (isFounderUser ? i18nService.t('helpdesk.founder_enterprise_default') : i18nService.t('helpdesk.tenant_enterprise_default'));
       setCurrentEnterpriseName(resolvedEntName);
@@ -333,6 +313,35 @@ export function useHelpDeskTicketState({
       const list = await helpDeskService.getTickets(myId, admin, CURRENT_APP_ID, tenantFilter, effectiveRole);
       setTickets(list);
       setLoading(false);
+
+      // Arka Plan Self-Healing: Eksik tenant/org bilgisi varsa biletler ekrana geldikten SONRA D1'den sessizce tamamla
+      if ((!resolvedLocalEntBlindId && !resolvedUserEntBlindId) || !resolvedOrgId) {
+        if (myId && myId !== 'anonymous') {
+          void (async () => {
+            try {
+              const healed = admin
+                ? await helpDeskService.getAdminEnterprise(myId)
+                : await helpDeskService.getUserEnterprise(myId);
+              if (healed.enterpriseBlindId && !targetTenantId) {
+                setActiveEnterpriseBlindId(healed.enterpriseBlindId);
+                setPttTenantId(healed.enterpriseBlindId);
+                NotificationService.setOwnTenantId(healed.enterpriseBlindId);
+                voiceCallService.setActiveEnterpriseBlindId(healed.enterpriseBlindId);
+                if (healed.enterpriseName) {
+                  setCurrentEnterpriseName(healed.enterpriseName);
+                  setPttTenantName(healed.enterpriseName);
+                }
+                const refreshed = await helpDeskService.getTickets(myId, admin, CURRENT_APP_ID, healed.enterpriseBlindId, effectiveRole);
+                setTickets(refreshed);
+              }
+              if (healed.orgId && healed.orgId !== 'all' && healed.orgId !== '*') {
+                voiceCallService.setActiveOrgId(healed.orgId);
+                NotificationService.setOwnOrgId(healed.orgId);
+              }
+            } catch {}
+          })();
+        }
+      }
 
       // ⚡ ANINDA D1 RELAY HAVUZU SENKRONİZASYONU: Yenileme / giriş anında 1.5sn beklemeden bekleyen biletleri çek
       void (async () => {

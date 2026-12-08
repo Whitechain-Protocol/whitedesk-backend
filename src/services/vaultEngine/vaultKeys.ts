@@ -161,7 +161,8 @@ class VaultKeyManager {
         this.configKeyBytes = hkdf(sha256, ikm, salt, utf8ToBytes('whitedesk-config'), 32);
         this.deskKeyBytes = hkdf(sha256, ikm, salt, utf8ToBytes('whitedesk-desk'), 32);
 
-        await this.syncNativeAndroidDeskKey(false);
+        // Non-blocking native AndroidKeyStore wrap (derived keys remain cached in RAM for the session)
+        void this.syncNativeAndroidDeskKey(false);
       } finally {
         this.initPromise = null;
       }

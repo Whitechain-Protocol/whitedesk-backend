@@ -1,10 +1,10 @@
 import { DeviceEventEmitter } from 'react-native';
 import { SafeSecureStore } from '../storageService';
 import { keystoreConfigVault } from '../keystoreConfigVault';
-import { CryptoVaultService } from '../crypto-vault.service';
+import { CryptoService } from '../cryptoService';
 import { WhiteDeskCrypto } from '../../whitedesk-sdk';
 import { i18nService } from '../i18nService';
-import { executeSql, escapeSqlString, generateCosmoAlias, invalidateHelpDeskRoleCache } from './db';
+import { signedApiFetch, invalidateHelpDeskRoleCache } from './db';
 import { STORAGE_KEYS, TenantEntry, TenantLicenseData } from './types';
 import { mergeAdvancedFeaturesConfig } from './featurePolicyResolver';
 import {
@@ -118,9 +118,8 @@ export function computeDynamicLicenseState(lic: TenantLicenseData): TenantLicens
   const warningIntervals = resolveWarningIntervals(lic.planId, lic.billingCycle, lic.warningIntervals);
 
   const baseEndAt = lic.subscriptionEndAt || lic.trialEndAt;
-
-  const graceEndsAt = lic.graceEndsAt
-    || (baseEndAt ? baseEndAt + gracePeriodDays * 24 * 60 * 60 * 1000 : undefined);
+  const graceEndsAt =
+    lic.graceEndsAt || (baseEndAt ? baseEndAt + gracePeriodDays * 24 * 60 * 60 * 1000 : undefined);
 
   let trialDaysRemaining = lic.trialDaysRemaining ?? 7;
   const trialRefEnd = lic.trialEndAt || (isTrialPlan ? lic.subscriptionEndAt : undefined);
@@ -138,8 +137,11 @@ export function computeDynamicLicenseState(lic: TenantLicenseData): TenantLicens
   let graceDaysRemaining = gracePeriodDays;
   if (graceEndsAt) {
     if (graceEndsAt > now) {
-      const refStart = baseEndAt && now > baseEndAt ? now : (baseEndAt || now);
-      graceDaysRemaining = Math.max(1, Math.min(gracePeriodDays, Math.ceil((graceEndsAt - refStart) / (1000 * 60 * 60 * 24))));
+      const refStart = baseEndAt && now > baseEndAt ? now : baseEndAt || now;
+      graceDaysRemaining = Math.max(
+        1,
+        Math.min(gracePeriodDays, Math.ceil((graceEndsAt - refStart) / (1000 * 60 * 60 * 24)))
+      );
     } else {
       graceDaysRemaining = 0;
     }
@@ -168,54 +170,35 @@ export function computeDynamicLicenseState(lic: TenantLicenseData): TenantLicens
 }
 
 /**
- * WhiteDesk License & Enterprise Service:
- * Manages tenant creation, licensing, Genesis access keys, branding,
+ * WhiteDesk License & Enterprise Service (Signed REST API — Zero Raw SQL):
+ * Manages tenant creation, licensing, server-generated access codes, branding,
  * custom fields, catalog, and advanced enterprise configurations.
  */
 export const helpDeskLicenseService = {
-  /**
-   * Retrieves all registered tenants from whitedesk_enterprises (Level 0 - Founder visibility)
-   */
   async getAllTenants(): Promise<TenantEntry[]> {
-    try {
-      const cached = await keystoreConfigVault.getAllTenants();
-      if (cached && cached.length > 0) {
-        void (async () => {
-          try {
-            const rows = await executeSql(
-              `SELECT enterprise_blind_id, name, org_pub, is_founder_tenant, created_at 
-               FROM whitedesk_enterprises 
-               ORDER BY is_founder_tenant DESC, created_at ASC;`
-            );
-            if (rows && rows.length > 0) {
-              const refreshed = rows.map((r) => ({
-                enterprise_blind_id: String(r.enterprise_blind_id),
-                name: String(r.name),
-                org_pub: String(r.org_pub),
-                is_founder_tenant: Boolean(r.is_founder_tenant),
-                created_at: Number(r.created_at || Date.now()),
-              }));
-              await keystoreConfigVault.setAllTenants(refreshed);
-            }
-          } catch {}
-        })();
-        return cached;
-      }
-
-      const rows = await executeSql(
-        `SELECT enterprise_blind_id, name, org_pub, is_founder_tenant, created_at 
-         FROM whitedesk_enterprises 
-         ORDER BY is_founder_tenant DESC, created_at ASC;`
-      );
-      const res = rows.map((r) => ({
+    const fetchRemote = async (): Promise<TenantEntry[]> => {
+      const res = await signedApiFetch<{ success?: boolean; tenants?: any[] }>('/api/enterprises/list');
+      const rows = Array.isArray(res.data?.tenants) ? res.data.tenants : [];
+      const mapped: TenantEntry[] = rows.map((r: any) => ({
         enterprise_blind_id: String(r.enterprise_blind_id),
         name: String(r.name),
-        org_pub: String(r.org_pub),
+        org_pub: String(r.org_pub || ''),
         is_founder_tenant: Boolean(r.is_founder_tenant),
         created_at: Number(r.created_at || Date.now()),
       }));
-      await keystoreConfigVault.setAllTenants(res);
-      return res;
+      if (mapped.length > 0) {
+        await keystoreConfigVault.setAllTenants(mapped);
+      }
+      return mapped;
+    };
+
+    try {
+      const cached = await keystoreConfigVault.getAllTenants();
+      if (cached && cached.length > 0) {
+        void fetchRemote().catch(() => {});
+        return cached;
+      }
+      return await fetchRemote();
     } catch (e) {
       console.warn('[HelpDeskLicenseService] getAllTenants error:', e);
       return [];
@@ -223,12 +206,9 @@ export const helpDeskLicenseService = {
   },
 
   /**
-   * Self-Service Multi-Tenant Provisioning:
-   * 1. Inserts into whitedesk_enterprises.
-   * 2. Provisions 14-day trial cryptographic hashes:
-   *    - Global Admin Hash (1 use)
-   *    - Admin Hash (3 uses)
-   *    - User Hash (10 uses)
+   * Self-Service Multi-Tenant Provisioning via Server-Authoritative `/api/enterprises/create`.
+   * The server creates the enterprise, registers the caller as Global Admin of THAT enterprise only,
+   * and generates CSPRNG 48-hex Genesis Bundle keys (`adm_rec_` + 10x `usr_acc_`) stored hashed in D1.
    */
   async createSelfServiceTenant(
     tenantName: string,
@@ -241,6 +221,8 @@ export const helpDeskLicenseService = {
     globalAdminHash?: string;
     adminHash?: string;
     userHash?: string;
+    adminRecoveryKey?: string;
+    userAccessKeys?: string[];
     message?: string;
   }> {
     const cleanName = (tenantName || '').trim();
@@ -249,55 +231,39 @@ export const helpDeskLicenseService = {
     }
 
     try {
-      const now = Date.now();
-      const randHex = (len: number = 12) => {
-        const chars = 'abcdef0123456789';
-        let res = '';
-        for (let i = 0; i < len; i++) {
-          res += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        return res;
-      };
+      const identity = await CryptoService.ensureDeviceIdentity();
+      const alias = (await SafeSecureStore.getItemAsync(STORAGE_KEYS.CUSTOM_ALIAS)) || 'Global Admin';
+      const res = await signedApiFetch<any>('/api/enterprises/create', {
+        method: 'POST',
+        body: {
+          name: cleanName,
+          alias,
+          custom_fields: customFields || [],
+          catalog: catalog || [],
+        },
+      });
 
-      const enterpriseBlindId = 'ent_' + randHex(12);
-      const globalAdminHash = 'ga_cosmos_' + randHex(16);
-      const adminHash = 'adm_oper_' + randHex(16);
-      const userHash = 'usr_div_' + randHex(16);
+      if (!res.ok || !res.data?.success || !res.data?.enterprise_blind_id) {
+        return {
+          success: false,
+          message: i18nService.t('license_service.tenant_create_error', {
+            error: String(res.error || 'Server rejected enterprise creation'),
+          }),
+        };
+      }
+
+      const enterpriseBlindId = String(res.data.enterprise_blind_id);
+      const adminRecoveryKey = String(res.data.admin_recovery_key || '');
+      const userAccessKeys: string[] = Array.isArray(res.data.user_access_keys)
+        ? res.data.user_access_keys.map(String)
+        : [];
+
+      const now = Date.now();
       const trialExpiresAt = now + 7 * 24 * 60 * 60 * 1000;
       const trialGraceDays = 3;
       const trialWarningIntervals = 12;
       const trialGraceEndsAt = trialExpiresAt + trialGraceDays * 24 * 60 * 60 * 1000;
-      const trialStartIso = new Date(now).toISOString();
-      const trialEndIso = new Date(trialExpiresAt).toISOString();
-      const graceEndsIso = new Date(trialGraceEndsAt).toISOString();
 
-      const fieldsJson = customFields && customFields.length > 0 ? JSON.stringify(customFields) : '[]';
-      const catalogJson = catalog && catalog.length > 0 ? JSON.stringify(catalog) : '[]';
-
-      // 1. whitedesk_enterprises record (Consolidated Tenant + License)
-      await executeSql(`
-        INSERT INTO whitedesk_enterprises (
-          enterprise_blind_id, name, org_pub, created_at, is_founder_tenant,
-          custom_fields, catalog, plan_id, billing_cycle,
-          subscription_start_at, subscription_end_at
-        )
-        VALUES (
-          ${escapeSqlString(enterpriseBlindId)}, 
-          ${escapeSqlString(cleanName)}, 
-          '',
-          ${now}, 
-          FALSE,
-          ${escapeSqlString(fieldsJson)}::jsonb,
-          ${escapeSqlString(catalogJson)}::jsonb,
-          'trial',
-          'monthly',
-          ${escapeSqlString(trialStartIso)},
-          ${escapeSqlString(trialEndIso)}
-        )
-        ON CONFLICT (enterprise_blind_id) DO NOTHING;
-      `);
-
-      // Seed local Keystore vault for 0ms startup license read
       await keystoreConfigVault.setTenantLicense(enterpriseBlindId, {
         enterpriseBlindId,
         planId: 'trial',
@@ -328,27 +294,28 @@ export const helpDeskLicenseService = {
         hasAuditLogs: true,
       });
 
-      // 2. whitedesk_recovery_hashes 3-tier hash provisioning
-      await executeSql(`
-        INSERT INTO whitedesk_recovery_hashes (hash, type, tenant_blind_id, org_id, app_id, max_uses, uses_count, used, expires_at, created_at)
-        VALUES 
-          (${escapeSqlString(globalAdminHash)}, 'global_admin', ${escapeSqlString(enterpriseBlindId)}, 'default', 'inwhite', 1, 0, FALSE, NULL, ${now}),
-          (${escapeSqlString(adminHash)}, 'admin', ${escapeSqlString(enterpriseBlindId)}, 'default', 'inwhite', 3, 0, FALSE, ${trialExpiresAt}, ${now}),
-          (${escapeSqlString(userHash)}, 'user', ${escapeSqlString(enterpriseBlindId)}, 'default', 'inwhite', 10, 0, FALSE, ${trialExpiresAt}, ${now});
-      `);
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, 'global_admin');
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID, enterpriseBlindId);
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME, cleanName);
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.ACTIVE_TENANT_BLIND_ID, enterpriseBlindId);
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_WHITE_ID, identity.blindId);
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID, enterpriseBlindId);
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME, cleanName);
+      invalidateHelpDeskRoleCache();
 
       try {
-        await SafeSecureStore.setItemAsync(`custom_fields_${enterpriseBlindId}`, fieldsJson);
-        await SafeSecureStore.setItemAsync(`catalog_${enterpriseBlindId}`, catalogJson);
+        await SafeSecureStore.setItemAsync(`custom_fields_${enterpriseBlindId}`, JSON.stringify(customFields || []));
+        await SafeSecureStore.setItemAsync(`catalog_${enterpriseBlindId}`, JSON.stringify(catalog || []));
       } catch {}
 
       return {
         success: true,
         enterpriseBlindId,
         tenantName: cleanName,
-        globalAdminHash,
-        adminHash,
-        userHash,
+        adminHash: adminRecoveryKey,
+        userHash: userAccessKeys[0] || '',
+        adminRecoveryKey,
+        userAccessKeys,
         message: i18nService.t('license_service.tenant_created_success', { tenantName: cleanName }),
       };
     } catch (e: any) {
@@ -360,9 +327,6 @@ export const helpDeskLicenseService = {
     }
   },
 
-  /**
-   * Returns active enterprise blind ID for either admin or user
-   */
   async getActiveEnterpriseBlindId(): Promise<string | null> {
     const adminEnt = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID);
     if (adminEnt) return adminEnt;
@@ -371,9 +335,6 @@ export const helpDeskLicenseService = {
     return null;
   },
 
-  /**
-   * Fetches tenant custom field definitions and product catalog
-   */
   async getTenantCustomFieldsAndCatalog(enterpriseBlindId?: string): Promise<{
     customFields: Array<{ key: string; label: string; required?: boolean }>;
     catalog: Array<Record<string, string>>;
@@ -389,19 +350,16 @@ export const helpDeskLicenseService = {
         };
       }
 
-      const rows = await executeSql(`
-        SELECT custom_fields, catalog FROM whitedesk_enterprises 
-        WHERE enterprise_blind_id = ${escapeSqlString(tenantId)} LIMIT 1;
-      `);
-      if (rows && rows.length > 0) {
-        const rawFields = rows[0].custom_fields;
-        const rawCatalog = rows[0].catalog;
-        const customFields = typeof rawFields === 'string' ? JSON.parse(rawFields) : (rawFields || []);
-        const catalog = typeof rawCatalog === 'string' ? JSON.parse(rawCatalog) : (rawCatalog || []);
-        
+      const res = await signedApiFetch<any>(
+        `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(tenantId)}`
+      );
+      const ent = res.data?.enterprise;
+      if (res.ok && ent) {
+        const customFields =
+          typeof ent.custom_fields === 'string' ? JSON.parse(ent.custom_fields || '[]') : ent.custom_fields || [];
+        const catalog = typeof ent.catalog === 'string' ? JSON.parse(ent.catalog || '[]') : ent.catalog || [];
         await SafeSecureStore.setItemAsync(`custom_fields_${tenantId}`, JSON.stringify(customFields));
         await SafeSecureStore.setItemAsync(`catalog_${tenantId}`, JSON.stringify(catalog));
-
         return { customFields, catalog };
       }
     } catch (e) {
@@ -410,25 +368,23 @@ export const helpDeskLicenseService = {
     return { customFields: [], catalog: [] };
   },
 
-  /**
-   * Updates tenant custom fields and catalog
-   */
   async updateTenantCustomFieldsAndCatalog(
     enterpriseBlindId: string,
     customFields: Array<{ key: string; label: string; required?: boolean }>,
     catalog?: Array<Record<string, string>>
   ): Promise<boolean> {
     try {
-      const fieldsJson = JSON.stringify(customFields || []);
-      const catalogJson = JSON.stringify(catalog || []);
-      await executeSql(`
-        UPDATE whitedesk_enterprises 
-        SET custom_fields = ${escapeSqlString(fieldsJson)}::jsonb,
-            catalog = ${escapeSqlString(catalogJson)}::jsonb
-        WHERE enterprise_blind_id = ${escapeSqlString(enterpriseBlindId)};
-      `);
-      await SafeSecureStore.setItemAsync(`custom_fields_${enterpriseBlindId}`, fieldsJson);
-      await SafeSecureStore.setItemAsync(`catalog_${enterpriseBlindId}`, catalogJson);
+      const res = await signedApiFetch<any>('/api/enterprises/config', {
+        method: 'POST',
+        body: {
+          enterprise_blind_id: enterpriseBlindId,
+          custom_fields: customFields || [],
+          catalog: catalog || [],
+        },
+      });
+      if (!res.ok) return false;
+      await SafeSecureStore.setItemAsync(`custom_fields_${enterpriseBlindId}`, JSON.stringify(customFields || []));
+      await SafeSecureStore.setItemAsync(`catalog_${enterpriseBlindId}`, JSON.stringify(catalog || []));
       return true;
     } catch (e) {
       console.warn('[HelpDeskLicenseService] updateTenantCustomFieldsAndCatalog error:', e);
@@ -436,18 +392,15 @@ export const helpDeskLicenseService = {
     }
   },
 
-  /**
-   * Updates enterprise / company name
-   */
   async updateEnterpriseName(enterpriseBlindId: string, newName: string): Promise<boolean> {
     try {
       const cleanName = (newName || '').trim();
       if (!cleanName) return false;
-      await executeSql(`
-        UPDATE whitedesk_enterprises 
-        SET name = ${escapeSqlString(cleanName)}
-        WHERE enterprise_blind_id = ${escapeSqlString(enterpriseBlindId)};
-      `);
+      const res = await signedApiFetch<any>('/api/enterprises/config', {
+        method: 'POST',
+        body: { enterprise_blind_id: enterpriseBlindId, name: cleanName },
+      });
+      if (!res.ok) return false;
       await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME, cleanName);
       await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME, cleanName);
       return true;
@@ -457,9 +410,6 @@ export const helpDeskLicenseService = {
     }
   },
 
-  /**
-   * Retrieves enterprise Advanced Features configuration (from Cloudflare D1 whitedesk_enterprises with local fallback)
-   */
   async getAdvancedFeaturesConfig(
     enterpriseBlindId?: string,
     forceRemote: boolean = true
@@ -479,17 +429,12 @@ export const helpDeskLicenseService = {
       }
 
       if (cleanTenantId && cleanTenantId !== 'default') {
-        const rows = await executeSql(`
-          SELECT advanced_features_config
-          FROM whitedesk_enterprises
-          WHERE enterprise_blind_id = ${escapeSqlString(cleanTenantId)}
-          LIMIT 1;
-        `);
-        if (rows && rows.length > 0 && rows[0].advanced_features_config) {
-          const remoteConfig =
-            typeof rows[0].advanced_features_config === 'string'
-              ? JSON.parse(rows[0].advanced_features_config)
-              : rows[0].advanced_features_config;
+        const res = await signedApiFetch<any>(
+          `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(cleanTenantId)}`
+        );
+        const rawCfg = res.data?.enterprise?.advanced_features_config;
+        if (res.ok && rawCfg) {
+          const remoteConfig = typeof rawCfg === 'string' ? JSON.parse(rawCfg) : rawCfg;
           if (remoteConfig && typeof remoteConfig === 'object' && Object.keys(remoteConfig).length > 0) {
             const merged = mergeAdvancedFeaturesConfig(remoteConfig);
             const serialized = JSON.stringify(merged);
@@ -523,9 +468,6 @@ export const helpDeskLicenseService = {
     return mergeAdvancedFeaturesConfig(DEFAULT_ADVANCED_FEATURES_CONFIG);
   },
 
-  /**
-   * Updates enterprise Advanced Features configuration in Cloudflare D1 whitedesk_enterprises
-   */
   async updateAdvancedFeaturesConfig(
     enterpriseBlindId: string,
     config: AdvancedFeaturesConfig
@@ -534,29 +476,16 @@ export const helpDeskLicenseService = {
       const cleanTenantId = await this.resolveEnterpriseBlindIdForLicense(enterpriseBlindId);
       const normalized = mergeAdvancedFeaturesConfig(config);
       const configJson = JSON.stringify(normalized);
-      const now = Date.now();
-      const defaultEntName =
-        cleanTenantId === 'blind_11fcac28453c3eaa3a06a5db6caf4ca1'
-          ? 'TheWhite Enterprises'
-          : 'Whitechain';
-      const isFounderTenant = cleanTenantId === 'blind_11fcac28453c3eaa3a06a5db6caf4ca1' ? 1 : 0;
 
       if (cleanTenantId && cleanTenantId !== 'default') {
-        await executeSql(`
-          INSERT INTO whitedesk_enterprises (
-            enterprise_blind_id, name, org_pub, is_founder_tenant,
-            advanced_features_config, created_at
-          ) VALUES (
-            ${escapeSqlString(cleanTenantId)},
-            ${escapeSqlString(defaultEntName)},
-            '',
-            ${isFounderTenant},
-            ${escapeSqlString(configJson)}::jsonb,
-            ${now}
-          )
-          ON CONFLICT (enterprise_blind_id) DO UPDATE SET
-            advanced_features_config = EXCLUDED.advanced_features_config;
-        `);
+        const res = await signedApiFetch<any>('/api/enterprises/config', {
+          method: 'POST',
+          body: {
+            enterprise_blind_id: cleanTenantId,
+            advanced_features_config: normalized,
+          },
+        });
+        if (!res.ok) return false;
       }
 
       await SafeSecureStore.setItemAsync(`advanced_config_${cleanTenantId}`, configJson);
@@ -575,9 +504,6 @@ export const helpDeskLicenseService = {
     }
   },
 
-  /**
-   * Retrieves user's personal Advanced Features preferences (100% device-local Zero-Knowledge storage)
-   */
   async getUserAdvancedPreferences(
     whiteId?: string,
     _forceRemote: boolean = false
@@ -599,9 +525,6 @@ export const helpDeskLicenseService = {
     return { ...DEFAULT_USER_ADVANCED_PREFERENCES };
   },
 
-  /**
-   * Updates user's personal Advanced Features preferences strictly on the local device
-   */
   async updateUserAdvancedPreferences(
     whiteId: string,
     prefs: UserAdvancedPreferences
@@ -625,16 +548,14 @@ export const helpDeskLicenseService = {
     }
   },
 
-  /**
-   * Get / Set tenant custom logo
-   */
   async getTenantLogo(enterpriseBlindId?: string): Promise<string | null> {
     try {
-      const ent = enterpriseBlindId && enterpriseBlindId !== 'default' 
-        ? enterpriseBlindId 
-        : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
-          (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
-          'default';
+      const ent =
+        enterpriseBlindId && enterpriseBlindId !== 'default'
+          ? enterpriseBlindId
+          : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
+            (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
+            'default';
 
       const logo = await SafeSecureStore.getItemAsync(`tenant_logo_${ent}`);
       if (logo) return logo;
@@ -646,11 +567,12 @@ export const helpDeskLicenseService = {
 
   async setTenantLogo(enterpriseBlindId: string | undefined, logoUriOrBase64: string | null): Promise<void> {
     try {
-      const ent = enterpriseBlindId && enterpriseBlindId !== 'default' 
-        ? enterpriseBlindId 
-        : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
-          (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
-          'default';
+      const ent =
+        enterpriseBlindId && enterpriseBlindId !== 'default'
+          ? enterpriseBlindId
+          : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
+            (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
+            'default';
 
       if (logoUriOrBase64) {
         await SafeSecureStore.setItemAsync(`tenant_logo_${ent}`, logoUriOrBase64);
@@ -664,19 +586,18 @@ export const helpDeskLicenseService = {
     }
   },
 
-  /**
-   * Get / Set tenant custom logo alignment ('left' | 'center' | 'right')
-   */
   async getTenantLogoAlign(enterpriseBlindId?: string): Promise<'left' | 'center' | 'right'> {
     try {
-      const ent = enterpriseBlindId && enterpriseBlindId !== 'default' 
-        ? enterpriseBlindId 
-        : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
-          (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
-          'default';
+      const ent =
+        enterpriseBlindId && enterpriseBlindId !== 'default'
+          ? enterpriseBlindId
+          : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
+            (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
+            'default';
 
-      const align = (await SafeSecureStore.getItemAsync(`tenant_logo_align_${ent}`)) ||
-                    (await SafeSecureStore.getItemAsync('tenant_logo_align_default'));
+      const align =
+        (await SafeSecureStore.getItemAsync(`tenant_logo_align_${ent}`)) ||
+        (await SafeSecureStore.getItemAsync('tenant_logo_align_default'));
       if (align === 'center' || align === 'right' || align === 'left') {
         return align;
       }
@@ -686,13 +607,17 @@ export const helpDeskLicenseService = {
     }
   },
 
-  async setTenantLogoAlign(enterpriseBlindId: string | undefined, align: 'left' | 'center' | 'right'): Promise<void> {
+  async setTenantLogoAlign(
+    enterpriseBlindId: string | undefined,
+    align: 'left' | 'center' | 'right'
+  ): Promise<void> {
     try {
-      const ent = enterpriseBlindId && enterpriseBlindId !== 'default' 
-        ? enterpriseBlindId 
-        : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
-          (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
-          'default';
+      const ent =
+        enterpriseBlindId && enterpriseBlindId !== 'default'
+          ? enterpriseBlindId
+          : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
+            (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
+            'default';
 
       await SafeSecureStore.setItemAsync(`tenant_logo_align_${ent}`, align);
       await SafeSecureStore.setItemAsync('tenant_logo_align_default', align);
@@ -701,13 +626,16 @@ export const helpDeskLicenseService = {
     }
   },
 
-  async getTenantLoginSettings(enterpriseBlindId?: string | null): Promise<{ allowNameEntry: boolean; loginIssueEnabled: boolean }> {
+  async getTenantLoginSettings(
+    enterpriseBlindId?: string | null
+  ): Promise<{ allowNameEntry: boolean; loginIssueEnabled: boolean }> {
     try {
-      const ent = enterpriseBlindId && enterpriseBlindId !== 'default'
-        ? enterpriseBlindId
-        : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
-          (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
-          'default';
+      const ent =
+        enterpriseBlindId && enterpriseBlindId !== 'default'
+          ? enterpriseBlindId
+          : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
+            (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
+            'default';
       const rawName = await SafeSecureStore.getItemAsync(`tenant_allow_name_entry_${ent}`);
       const rawIssue = await SafeSecureStore.getItemAsync(`tenant_login_issue_${ent}`);
       return {
@@ -719,13 +647,18 @@ export const helpDeskLicenseService = {
     }
   },
 
-  async setTenantLoginSettings(enterpriseBlindId: string | null | undefined, allowNameEntry: boolean, loginIssueEnabled: boolean): Promise<void> {
+  async setTenantLoginSettings(
+    enterpriseBlindId: string | null | undefined,
+    allowNameEntry: boolean,
+    loginIssueEnabled: boolean
+  ): Promise<void> {
     try {
-      const ent = enterpriseBlindId && enterpriseBlindId !== 'default'
-        ? enterpriseBlindId
-        : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
-          (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
-          'default';
+      const ent =
+        enterpriseBlindId && enterpriseBlindId !== 'default'
+          ? enterpriseBlindId
+          : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
+            (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
+            'default';
       await SafeSecureStore.setItemAsync(`tenant_allow_name_entry_${ent}`, String(allowNameEntry));
       await SafeSecureStore.setItemAsync(`tenant_login_issue_${ent}`, String(loginIssueEnabled));
     } catch (e) {
@@ -734,164 +667,136 @@ export const helpDeskLicenseService = {
   },
 
   /**
-   * Generates a new Admin Operator Hash for a tenant
+   * Generates a unified server-only Admin Operator Code (`adm_oper_` + 48 hex, 12-day TTL, single-use).
    */
-  async generateNewAdminHash(enterpriseBlindId: string, maxUses: number = 1, orgId: string = 'default', appId: string = 'inwhite'): Promise<{ success: boolean; hash?: string; message?: string }> {
+  async generateNewAdminHash(
+    enterpriseBlindId: string,
+    _maxUses: number = 1,
+    orgId: string = 'default',
+    appId: string = 'whitedesk',
+    invitedAlias?: string
+  ): Promise<{ success: boolean; hash?: string; expiresAt?: number; message?: string }> {
     try {
-      const now = Date.now();
-      const randHex = (len: number = 12) => {
-        const chars = 'abcdef0123456789';
-        let res = '';
-        for (let i = 0; i < len; i++) res += chars.charAt(Math.floor(Math.random() * chars.length));
-        return res;
-      };
-      const hash = 'adm_oper_' + randHex(16);
-      const trialExpiresAt = now + 7 * 24 * 60 * 60 * 1000;
-      await executeSql(`
-        INSERT INTO whitedesk_recovery_hashes (hash, type, tenant_blind_id, org_id, app_id, max_uses, uses_count, used, expires_at, created_at)
-        VALUES (${escapeSqlString(hash)}, 'admin', ${escapeSqlString(enterpriseBlindId)}, ${escapeSqlString(orgId || 'default')}, ${escapeSqlString(appId || 'inwhite')}, ${maxUses}, 0, FALSE, ${trialExpiresAt}, ${now});
-      `);
-      return { success: true, hash };
+      const res = await signedApiFetch<any>('/api/codes/create', {
+        method: 'POST',
+        body: {
+          type: 'admin',
+          tenant_blind_id: enterpriseBlindId,
+          org_id: orgId || 'default',
+          app_id: appId || 'whitedesk',
+          invited_alias: invitedAlias,
+          max_uses: 1,
+        },
+      });
+      if (!res.ok || !res.data?.hash) {
+        return {
+          success: false,
+          message: res.error || i18nService.t('license_service.hash_generation_failed'),
+        };
+      }
+      return { success: true, hash: String(res.data.hash), expiresAt: Number(res.data.expiresAt || 0) };
     } catch (e: any) {
       return { success: false, message: e?.message || i18nService.t('license_service.hash_generation_failed') };
     }
   },
 
   /**
-   * Generates a new User Onboarding Hash for a tenant
+   * Generates a unified server-only User Onboarding Code (`usr_div_` + 48 hex, 7-day TTL).
    */
-  async generateNewUserHash(enterpriseBlindId: string, maxUses: number = 25, orgId: string = 'default', appId: string = 'inwhite'): Promise<{ success: boolean; hash?: string; message?: string }> {
+  async generateNewUserHash(
+    enterpriseBlindId: string,
+    maxUses: number = 25,
+    orgId: string = 'default',
+    appId: string = 'whitedesk'
+  ): Promise<{ success: boolean; hash?: string; expiresAt?: number; message?: string }> {
     try {
-      const now = Date.now();
-      const randHex = (len: number = 12) => {
-        const chars = 'abcdef0123456789';
-        let res = '';
-        for (let i = 0; i < len; i++) res += chars.charAt(Math.floor(Math.random() * chars.length));
-        return res;
-      };
-      const hash = 'usr_div_' + randHex(16);
-      const trialExpiresAt = now + 7 * 24 * 60 * 60 * 1000;
-      await executeSql(`
-        INSERT INTO whitedesk_recovery_hashes (hash, type, tenant_blind_id, org_id, app_id, max_uses, uses_count, used, expires_at, created_at)
-        VALUES (${escapeSqlString(hash)}, 'user', ${escapeSqlString(enterpriseBlindId)}, ${escapeSqlString(orgId || 'default')}, ${escapeSqlString(appId || 'inwhite')}, ${maxUses}, 0, FALSE, ${trialExpiresAt}, ${now});
-      `);
-      return { success: true, hash };
+      const res = await signedApiFetch<any>('/api/codes/create', {
+        method: 'POST',
+        body: {
+          type: 'user',
+          tenant_blind_id: enterpriseBlindId,
+          org_id: orgId || 'default',
+          app_id: appId || 'whitedesk',
+          max_uses: Math.max(1, Number(maxUses || 25)),
+        },
+      });
+      if (!res.ok || !res.data?.hash) {
+        return {
+          success: false,
+          message: res.error || i18nService.t('license_service.hash_generation_failed'),
+        };
+      }
+      return { success: true, hash: String(res.data.hash), expiresAt: Number(res.data.expiresAt || 0) };
     } catch (e: any) {
       return { success: false, message: e?.message || i18nService.t('license_service.hash_generation_failed') };
     }
   },
 
   /**
-   * Generates a new Global Admin Hash for a tenant (TheWhite Founder only)
+   * Generates a unified server-only Global Admin Code (`ga_cosmos_` + 48 hex, 24h TTL, single-use; Founder only).
    */
-  async generateNewGlobalAdminHash(enterpriseBlindId: string): Promise<{ success: boolean; hash?: string; message?: string }> {
+  async generateNewGlobalAdminHash(
+    enterpriseBlindId: string
+  ): Promise<{ success: boolean; hash?: string; expiresAt?: number; message?: string }> {
     try {
-      const now = Date.now();
-      const randHex = (len: number = 12) => {
-        const chars = 'abcdef0123456789';
-        let res = '';
-        for (let i = 0; i < len; i++) res += chars.charAt(Math.floor(Math.random() * chars.length));
-        return res;
-      };
-      const hash = 'ga_cosmos_' + randHex(16);
-      await executeSql(`
-        INSERT INTO whitedesk_recovery_hashes (hash, type, tenant_blind_id, org_id, app_id, max_uses, uses_count, used, created_at)
-        VALUES (${escapeSqlString(hash)}, 'global_admin', ${escapeSqlString(enterpriseBlindId)}, 'default', 'all', 1, 0, FALSE, ${now});
-      `);
-      return { success: true, hash };
+      const res = await signedApiFetch<any>('/api/codes/create', {
+        method: 'POST',
+        body: {
+          type: 'global_admin',
+          tenant_blind_id: enterpriseBlindId,
+          org_id: 'default',
+          app_id: 'all',
+          max_uses: 1,
+        },
+      });
+      if (!res.ok || !res.data?.hash) {
+        return {
+          success: false,
+          message: res.error || i18nService.t('license_service.global_admin_hash_failed'),
+        };
+      }
+      return { success: true, hash: String(res.data.hash), expiresAt: Number(res.data.expiresAt || 0) };
     } catch (e: any) {
       return { success: false, message: e?.message || i18nService.t('license_service.global_admin_hash_failed') };
     }
   },
 
-  /**
-   * Retrieves active operator & user counts for a tenant
-   */
   async getTenantStats(enterpriseBlindId: string): Promise<{ adminCount: number; userCount: number }> {
     try {
-      const ent = escapeSqlString(enterpriseBlindId);
-      const [adminRows, userRows] = await Promise.all([
-        executeSql(`SELECT COUNT(*) as cnt FROM whitedesk_admins WHERE enterprise_blind_id = ${ent};`),
-        executeSql(`SELECT COUNT(*) as cnt FROM whitedesk_user_bindings WHERE tenant_blind_id = ${ent};`),
-      ]);
-      return {
-        adminCount: Number(adminRows[0]?.cnt || 0),
-        userCount: Number(userRows[0]?.cnt || 0),
-      };
+      const res = await signedApiFetch<any>(
+        `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(enterpriseBlindId)}`
+      );
+      if (res.ok && res.data?.stats) {
+        return {
+          adminCount: Number(res.data.stats.admin_count || 0),
+          userCount: Number(res.data.stats.user_count || 0),
+        };
+      }
+      return { adminCount: 0, userCount: 0 };
     } catch {
       return { adminCount: 0, userCount: 0 };
     }
   },
 
   /**
-   * Registers genesis access bundle keys in Neon DB
+   * Genesis bundle hashes are now created atomically on the server inside `/api/enterprises/create`.
+   * Retained as a safe no-op for caller compatibility.
    */
-  async registerGenesisBundleHashes(params: {
+  async registerGenesisBundleHashes(_params: {
     enterpriseBlindId: string;
     tenantName: string;
     adminRecoveryKey: string;
     userAccessKeys: string[];
   }): Promise<void> {
-    try {
-      const now = Date.now();
-      const expiresAt = now + (7 * 24 * 60 * 60 * 1000);
-      const inserts: string[] = [];
-
-      const adminVault = CryptoVaultService.deriveVaultFromAccessKey(params.adminRecoveryKey);
-      inserts.push(`(
-        ${escapeSqlString(params.adminRecoveryKey)},
-        'admin',
-        ${escapeSqlString(params.enterpriseBlindId)},
-        'default',
-        '*',
-        '["*"]'::jsonb,
-        FALSE,
-        ${escapeSqlString(adminVault.blindId)},
-        ${now},
-        10,
-        0,
-        ${expiresAt}
-      )`);
-
-      for (const uKey of params.userAccessKeys) {
-        const uVault = CryptoVaultService.deriveVaultFromAccessKey(uKey);
-        inserts.push(`(
-          ${escapeSqlString(uKey)},
-          'user',
-          ${escapeSqlString(params.enterpriseBlindId)},
-          'default',
-          'inwhite',
-          '["*"]'::jsonb,
-          FALSE,
-          ${escapeSqlString(uVault.blindId)},
-          ${now},
-          10,
-          0,
-          ${expiresAt}
-        )`);
-      }
-
-      const sql = `
-        INSERT INTO whitedesk_recovery_hashes (
-          hash, type, tenant_blind_id, org_id, app_id, categories, used, used_by_blind_id, created_at, max_uses, uses_count, expires_at
-        ) VALUES ${inserts.join(',\n')}
-        ON CONFLICT (hash) DO UPDATE SET
-          tenant_blind_id = EXCLUDED.tenant_blind_id,
-          expires_at = EXCLUDED.expires_at,
-          used_by_blind_id = EXCLUDED.used_by_blind_id;
-      `;
-      await executeSql(sql);
-      console.log(`[HelpDeskLicenseService] Registered ${inserts.length} genesis bundle hashes for tenant: ${params.tenantName}`);
-    } catch (err) {
-      console.warn('[HelpDeskLicenseService] registerGenesisBundleHashes error:', err);
-    }
+    return;
   },
 
   /**
-   * Unified Cryptographic Access Key Verification and Role Claim Engine.
+   * Single unified code claim path (O5): delegates directly to server-authoritative `POST /api/codes/claim`
+   * via `helpDeskAuthService.claimCodeViaServer`. Never derives identity from the access key.
    */
   async claimUnifiedHash(
-    ownWhiteId: string,
+    _ownWhiteId: string,
     rawHashInput: string
   ): Promise<{
     success: boolean;
@@ -900,388 +805,10 @@ export const helpDeskLicenseService = {
     enterpriseBlindId: string;
     message: string;
   }> {
-    const rawInput = (rawHashInput || '').trim();
-    if (!rawInput || rawInput.length < 8) {
-      return {
-        success: false,
-        role: 'user',
-        enterpriseName: '',
-        enterpriseBlindId: '',
-        message: i18nService.t('license_service.provide_valid_access_key'),
-      };
-    }
-
-    // GİRİŞ NORMALİZASYONU: Kullanıcı QR / derin bağlantı yükünü
-    // (whitedesk://claim/<type>?hash=XXXX) veya komut biçimini
-    // ("admin <hash>" / "user <hash>" / "desktop <hash>") yapıştırabilir.
-    // Her ikisini de ham hash'e indirge ki DB araması doğru çalışsın.
-    let input = rawInput;
-    const uriHash = input.match(/[?&]hash=([a-zA-Z0-9_\-\.]+)/i);
-    if (uriHash && uriHash[1]) {
-      input = uriHash[1];
-    } else {
-      const cmdHash = input.match(/^(?:admin|user|desktop)\s+([a-zA-Z0-9_\-\.]+)/i);
-      if (cmdHash && cmdHash[1]) {
-        input = cmdHash[1];
-      }
-    }
-    if (!input || input.length < 8) {
-      return {
-        success: false,
-        role: 'user',
-        enterpriseName: '',
-        enterpriseBlindId: '',
-        message: i18nService.t('license_service.provide_valid_access_key'),
-      };
-    }
-
-    const now = Date.now();
-    const derivedVault = CryptoVaultService.deriveVaultFromAccessKey(input);
-    const effectiveWhiteId = derivedVault.whiteId;
-    let blindId = derivedVault.blindId;
-
-    if (input.startsWith('wd_prof_')) {
-      const { helpDeskAuthService } = require('./helpDeskAuthService');
-      const claimRes = await helpDeskAuthService.handleProfilePasskeyClaim(ownWhiteId || effectiveWhiteId, input);
-      const restoredTenantBlindId =
-        claimRes.enterpriseBlindId ||
-        (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ACTIVE_TENANT_BLIND_ID)) ||
-        '';
-      return {
-        success: claimRes.success,
-        role: (claimRes.type || 'user') as any,
-        enterpriseName: claimRes.enterpriseName || '',
-        enterpriseBlindId: restoredTenantBlindId,
-        message: claimRes.message,
-      };
-    }
-
-    await SafeSecureStore.setItemAsync(STORAGE_KEYS.OWN_WHITE_ID, derivedVault.whiteId);
-    await SafeSecureStore.setItemAsync('inwhite_public_key', derivedVault.publicKey);
-    await SafeSecureStore.setItemAsync('inwhite_private_key', derivedVault.privateKey);
-    await SafeSecureStore.setItemAsync('inwhite_is_registered', 'true');
-
-    try {
-      const hashRows = await executeSql(
-        `SELECT * FROM whitedesk_recovery_hashes WHERE hash = ${escapeSqlString(input)} OR used_by_blind_id = ${escapeSqlString(derivedVault.blindId)} LIMIT 1;`
-      );
-
-      let record = hashRows.length > 0 ? hashRows[0] : null;
-      let existingAdminAlias = '';
-      let existingAdminOrgId = record?.org_id ? String(record.org_id) : '';
-
-      let detectedType: 'founder' | 'global_admin' | 'admin' | 'user' = 'user';
-      let targetTenantBlind = record?.tenant_blind_id ? String(record.tenant_blind_id) : '';
-
-      if (record) {
-        detectedType = record.type as any;
-        if (record.used_by_blind_id && String(record.used_by_blind_id).trim().startsWith('blind_')) {
-          blindId = WhiteDeskCrypto.generateBlindId(String(record.used_by_blind_id).trim());
-          await SafeSecureStore.setItemAsync(STORAGE_KEYS.OWN_WHITE_ID, blindId);
-        }
-        if (record.expires_at && Number(record.expires_at) < now) {
-          return {
-            success: false,
-            role: detectedType,
-            enterpriseName: '',
-            enterpriseBlindId: targetTenantBlind,
-            message: i18nService.t('license_service.access_key_trial_expired'),
-          };
-        }
-        if (record.used) {
-          return {
-            success: false,
-            role: detectedType,
-            enterpriseName: '',
-            enterpriseBlindId: targetTenantBlind,
-            message: i18nService.t('license_service.access_key_already_used'),
-          };
-        }
-        if (record.max_uses && Number(record.uses_count || 0) >= Number(record.max_uses)) {
-          return {
-            success: false,
-            role: detectedType,
-            enterpriseName: '',
-            enterpriseBlindId: targetTenantBlind,
-            message: i18nService.t('license_service.access_key_quota_exhausted'),
-          };
-        }
-      } else {
-        if (input.startsWith('tw_founder_')) {
-          detectedType = 'founder';
-          targetTenantBlind = 'blind_thewhite_root';
-        } else if (input.startsWith('ga_cosmos_')) {
-          detectedType = 'global_admin';
-        } else if (input.startsWith('adm_oper_') || input.startsWith('adm_rec_')) {
-          detectedType = 'admin';
-        } else if (input.startsWith('usr_div_') || input.startsWith('usr_acc_')) {
-          detectedType = 'user';
-        } else {
-          const cleanInput = input.startsWith('wh-') ? input.slice(3).trim() : input.trim();
-          const cleanBlindInput = WhiteDeskCrypto.generateBlindId(cleanInput);
-
-          // 1. Check if input or cleanInput is an existing admin (e.g. blind_... from wdrun)
-          const adminSearch = await executeSql(
-            `SELECT white_id, blind_id, enterprise_blind_id, org_id, role, alias
-             FROM whitedesk_admins
-             WHERE white_id = ${escapeSqlString(cleanInput)}
-                OR blind_id = ${escapeSqlString(cleanInput)}
-                OR white_id = ${escapeSqlString(cleanBlindInput)}
-                OR blind_id = ${escapeSqlString(cleanBlindInput)}
-                OR white_id = ${escapeSqlString(derivedVault.blindId)}
-                OR blind_id = ${escapeSqlString(derivedVault.blindId)}
-             LIMIT 1;`
-          );
-          if (adminSearch.length > 0) {
-            detectedType = (adminSearch[0].role as any) || 'admin';
-            targetTenantBlind = String(adminSearch[0].enterprise_blind_id || '');
-            const matchedAdminId = String(adminSearch[0].white_id || adminSearch[0].blind_id || cleanBlindInput);
-            blindId = WhiteDeskCrypto.generateBlindId(matchedAdminId);
-            await SafeSecureStore.setItemAsync(STORAGE_KEYS.OWN_WHITE_ID, blindId);
-            if (adminSearch[0].alias) existingAdminAlias = String(adminSearch[0].alias);
-            if (adminSearch[0].org_id) existingAdminOrgId = String(adminSearch[0].org_id);
-          } else {
-            // 2. Check enterprises
-            const entSearch = await executeSql(
-              `SELECT enterprise_blind_id, name FROM whitedesk_enterprises WHERE enterprise_blind_id = ${escapeSqlString(cleanInput)} OR enterprise_blind_id = ${escapeSqlString(input)} OR org_pub = ${escapeSqlString(cleanInput)} OR org_pub = ${escapeSqlString(input)} LIMIT 1;`
-            );
-            if (entSearch.length > 0) {
-              detectedType = 'user';
-              targetTenantBlind = String(entSearch[0].enterprise_blind_id);
-            } else {
-              return {
-                success: false,
-                role: 'user',
-                enterpriseName: '',
-                enterpriseBlindId: '',
-                message: i18nService.t('license_service.identity_code_not_found'),
-              };
-            }
-          }
-        }
-      }
-
-      let tenantName = '';
-      if (targetTenantBlind) {
-        const entRows = await executeSql(
-          `SELECT name FROM whitedesk_enterprises WHERE enterprise_blind_id = ${escapeSqlString(targetTenantBlind)} LIMIT 1;`
-        );
-        if (entRows.length > 0 && entRows[0].name) {
-          tenantName = String(entRows[0].name);
-        }
-      }
-
-      if (!tenantName || !targetTenantBlind) {
-        const entFallback = await executeSql(
-          `SELECT enterprise_blind_id, name FROM whitedesk_enterprises WHERE is_founder_tenant = FALSE AND LOWER(name) NOT LIKE '%atlas%' ORDER BY created_at DESC LIMIT 1;`
-        );
-        if (entFallback.length > 0) {
-          tenantName = String(entFallback[0].name);
-          targetTenantBlind = String(entFallback[0].enterprise_blind_id);
-        } else {
-          tenantName = 'Whitechain';
-          targetTenantBlind = 'ent_443edea35ad8';
-        }
-      }
-
-      if (detectedType === 'founder') {
-        const fAlias = existingAdminAlias || 'TheWhite';
-        await executeSql(`
-          INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, alias, role, is_active, created_at)
-          VALUES (${escapeSqlString(blindId)}, ${escapeSqlString(blindId)}, 'blind_thewhite_root', ${escapeSqlString(fAlias)}, 'founder', TRUE, ${now})
-          ON CONFLICT (white_id) DO UPDATE SET 
-            blind_id = EXCLUDED.blind_id,
-            enterprise_blind_id = EXCLUDED.enterprise_blind_id,
-            role = 'founder',
-            alias = COALESCE(whitedesk_admins.alias, EXCLUDED.alias),
-            is_active = TRUE;
-        `);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, 'founder');
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME, 'TheWhite Enterprises');
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID, 'blind_thewhite_root');
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ACTIVE_TENANT_BLIND_ID, 'blind_thewhite_root');
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_WHITE_ID, blindId);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, fAlias);
-        invalidateHelpDeskRoleCache();
-
-        if (record) {
-          await executeSql(`DELETE FROM whitedesk_recovery_hashes WHERE hash = ${escapeSqlString(input)};`);
-        }
-
-        return {
-          success: true,
-          role: 'founder',
-          enterpriseName: 'TheWhite Enterprises',
-          enterpriseBlindId: 'blind_thewhite_root',
-          message: i18nService.t('license_service.founder_verified_success'),
-        };
-      }
-
-      if (detectedType === 'global_admin') {
-        const gaAlias = existingAdminAlias || 'WhiteCosmos';
-        await executeSql(`
-          DELETE FROM whitedesk_admins
-          WHERE enterprise_blind_id = ${escapeSqlString(targetTenantBlind)}
-            AND role = 'global_admin'
-            AND white_id != ${escapeSqlString(blindId)};
-        `);
-        await executeSql(`
-          INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, alias, role, is_active, created_at)
-          VALUES (${escapeSqlString(blindId)}, ${escapeSqlString(blindId)}, ${escapeSqlString(targetTenantBlind)}, ${escapeSqlString(gaAlias)}, 'global_admin', TRUE, ${now})
-          ON CONFLICT (white_id) DO UPDATE SET 
-            blind_id = EXCLUDED.blind_id,
-            enterprise_blind_id = EXCLUDED.enterprise_blind_id,
-            role = 'global_admin',
-            alias = COALESCE(whitedesk_admins.alias, EXCLUDED.alias),
-            is_active = TRUE;
-        `);
-
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, 'global_admin');
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID, targetTenantBlind);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME, tenantName);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_WHITE_ID, blindId);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, gaAlias);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ACTIVE_TENANT_BLIND_ID, targetTenantBlind);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME, tenantName);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID, targetTenantBlind);
-        invalidateHelpDeskRoleCache();
-
-        if (record) {
-          await executeSql(`DELETE FROM whitedesk_recovery_hashes WHERE hash = ${escapeSqlString(input)};`);
-        }
-
-        return {
-          success: true,
-          role: 'global_admin',
-          enterpriseName: tenantName,
-          enterpriseBlindId: targetTenantBlind,
-          message: i18nService.t('license_service.global_admin_verified_success', { tenantName }),
-        };
-      }
-
-      if (detectedType === 'admin') {
-        if (!existingAdminAlias || !existingAdminOrgId) {
-          const checkAdm = await executeSql(
-            `SELECT alias, org_id FROM whitedesk_admins WHERE white_id = ${escapeSqlString(blindId)} OR blind_id = ${escapeSqlString(blindId)} LIMIT 1;`
-          );
-          if (!existingAdminAlias && checkAdm[0]?.alias) existingAdminAlias = String(checkAdm[0].alias);
-          if (!existingAdminOrgId && checkAdm[0]?.org_id) existingAdminOrgId = String(checkAdm[0].org_id);
-        }
-        const opAlias = existingAdminAlias || (await generateCosmoAlias('admin'));
-        const effectiveOrgId = existingAdminOrgId || 'merkez';
-        await executeSql(`
-          INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, org_id, alias, role, is_active, created_at)
-          VALUES (${escapeSqlString(blindId)}, ${escapeSqlString(blindId)}, ${escapeSqlString(targetTenantBlind)}, ${escapeSqlString(effectiveOrgId)}, ${escapeSqlString(opAlias)}, 'admin', TRUE, ${now})
-          ON CONFLICT (white_id) DO UPDATE SET 
-            blind_id = EXCLUDED.blind_id,
-            enterprise_blind_id = EXCLUDED.enterprise_blind_id,
-            org_id = COALESCE(whitedesk_admins.org_id, EXCLUDED.org_id),
-            role = 'admin',
-            alias = COALESCE(whitedesk_admins.alias, EXCLUDED.alias),
-            is_active = TRUE;
-        `);
-
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, 'admin');
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID, targetTenantBlind);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME, tenantName);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_WHITE_ID, blindId);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, opAlias);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ACTIVE_TENANT_BLIND_ID, targetTenantBlind);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME, tenantName);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID, targetTenantBlind);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ORG_ID, effectiveOrgId);
-        await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ORG_ID, effectiveOrgId);
-        invalidateHelpDeskRoleCache();
-
-        if (record) {
-          const newUses = Number(record.uses_count || 0) + 1;
-          const maxUses = Number(record.max_uses || 1);
-          if (newUses >= maxUses) {
-            await executeSql(`DELETE FROM whitedesk_recovery_hashes WHERE hash = ${escapeSqlString(input)};`);
-          } else {
-            await executeSql(`
-              UPDATE whitedesk_recovery_hashes 
-              SET uses_count = ${newUses}, used_at = ${now}, used_by_blind_id = ${escapeSqlString(blindId)}
-              WHERE hash = ${escapeSqlString(input)};
-            `);
-          }
-        }
-
-        return {
-          success: true,
-          role: 'admin',
-          enterpriseName: tenantName,
-          enterpriseBlindId: targetTenantBlind,
-          message: i18nService.t('license_service.admin_verified_success', { tenantName, alias: opAlias }),
-        };
-      }
-
-      // detectedType === 'user'
-      await executeSql(`
-        INSERT INTO whitedesk_user_bindings (
-          user_blind_id, tenant_blind_id, org_id, app_id, status, created_at
-        ) VALUES (
-          ${escapeSqlString(blindId)},
-          ${escapeSqlString(targetTenantBlind)},
-          'default',
-          'inwhite',
-          'approved',
-          ${now}
-        )
-        ON CONFLICT (user_blind_id) DO UPDATE SET
-          tenant_blind_id = EXCLUDED.tenant_blind_id,
-          status = 'approved';
-      `);
-
-      await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.ADMIN_ROLE);
-      await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME);
-      await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID);
-      await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.ADMIN_WHITE_ID);
-      await SafeSecureStore.deleteItemAsync('inwhite_helpdesk_admin_role');
-      await SafeSecureStore.deleteItemAsync('inwhite_helpdesk_admin_enterprise_name');
-      await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.CUSTOM_ALIAS);
-
-      await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, 'none');
-      await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID, targetTenantBlind);
-      await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME, tenantName);
-      invalidateHelpDeskRoleCache();
-
-      if (record) {
-        const newUses = Number(record.uses_count || 0) + 1;
-        const maxUses = Number(record.max_uses || 1);
-        if (newUses >= maxUses) {
-          await executeSql(`DELETE FROM whitedesk_recovery_hashes WHERE hash = ${escapeSqlString(input)};`);
-        } else {
-          await executeSql(`
-            UPDATE whitedesk_recovery_hashes 
-            SET uses_count = ${newUses}, used_at = ${now}, used_by_blind_id = ${escapeSqlString(blindId)}
-            WHERE hash = ${escapeSqlString(input)};
-          `);
-        }
-      }
-
-      return {
-        success: true,
-        role: 'user',
-        enterpriseName: tenantName,
-        enterpriseBlindId: targetTenantBlind,
-        message: i18nService.t('license_service.user_verified_success', { tenantName }),
-      };
-    } catch (err: any) {
-      console.warn('[HelpDeskLicenseService] claimUnifiedHash error:', err);
-      return {
-        success: false,
-        role: 'user',
-        enterpriseName: '',
-        enterpriseBlindId: '',
-        message: i18nService.t('license_service.key_verification_error', { error: String(err?.message || err) }),
-      };
-    }
+    const { helpDeskAuthService } = require('./helpDeskAuthService');
+    return helpDeskAuthService.claimCodeViaServer(rawHashInput);
   },
 
-  /**
-   * Resolves canonical enterprise_blind_id for whitedesk_enterprises license operations.
-   */
   async resolveEnterpriseBlindIdForLicense(enterpriseBlindId?: string): Promise<string> {
     let cleanId = (enterpriseBlindId || '').trim();
     if (!cleanId || cleanId === 'all' || cleanId === 'default') {
@@ -1300,21 +827,6 @@ export const helpDeskLicenseService = {
       } catch {}
     }
     if (!cleanId || cleanId === 'all') {
-      try {
-        const ownId = await SafeSecureStore.getItemAsync(STORAGE_KEYS.OWN_WHITE_ID);
-        if (ownId && ownId.trim()) {
-          const ownBlind = WhiteDeskCrypto.generateBlindId(ownId.trim());
-          const rows = await executeSql(
-            `SELECT enterprise_blind_id FROM whitedesk_admins WHERE admin_blind_id = ${escapeSqlString(ownBlind)} AND enterprise_blind_id IS NOT NULL AND enterprise_blind_id != '' LIMIT 1;`
-          );
-          const dbEntId = rows?.[0]?.enterprise_blind_id;
-          if (dbEntId && String(dbEntId).trim() && String(dbEntId).trim() !== 'all' && String(dbEntId).trim() !== 'default') {
-            cleanId = String(dbEntId).trim();
-          }
-        }
-      } catch {}
-    }
-    if (!cleanId || cleanId === 'all') {
       cleanId = 'default';
     }
     if (cleanId === 'blind_thewhite_root' || cleanId === 'thewhite') {
@@ -1323,66 +835,27 @@ export const helpDeskLicenseService = {
     return cleanId;
   },
 
-  /**
-   * Fetches tenant license from consolidated D1 `whitedesk_enterprises` + `whitedesk_license_plans`
-   * and persists it into the local encrypted Keystore vault (`keystoreConfigVault`) for 0ms startup.
-   */
   async fetchAndCacheTenantLicenseFromD1(enterpriseBlindId: string): Promise<TenantLicenseData | null> {
     const rawId = (enterpriseBlindId || 'default').trim();
     const cleanId = await this.resolveEnterpriseBlindIdForLicense(rawId);
     try {
-      const q = `
-        SELECT e.enterprise_blind_id,
-               COALESCE(e.plan_id, 'trial') as resolved_plan_id,
-               COALESCE(e.billing_cycle, 'monthly') as resolved_billing_cycle,
-               e.subscription_start_at, e.subscription_end_at,
-               p.name as plan_name, p.tier_level, p.monthly_price, p.annual_price,
-               p.features, p.grace_period, p.grace_period_warning_interval,
-               p.file_transfer_limit, p.no_attachment_limit
-        FROM whitedesk_enterprises e
-        LEFT JOIN whitedesk_license_plans p ON COALESCE(e.plan_id, 'trial') = p.id
-        WHERE e.enterprise_blind_id = ${escapeSqlString(cleanId)}
-        LIMIT 1;
-      `;
-      let rows = await executeSql(q);
-
-      // If enterprise has no subscription dates set yet, auto-initialize 7-day trial
-      if (rows && rows.length > 0 && !rows[0].subscription_end_at && (rows[0].resolved_plan_id === 'trial' || !rows[0].resolved_plan_id)) {
-        const now = Date.now();
-        const trialEnd = now + 7 * 24 * 60 * 60 * 1000;
-        await executeSql(`
-          UPDATE whitedesk_enterprises SET
-            plan_id = 'trial',
-            billing_cycle = 'monthly',
-            subscription_start_at = ${escapeSqlString(new Date(now).toISOString())},
-            subscription_end_at = ${escapeSqlString(new Date(trialEnd).toISOString())}
-          WHERE enterprise_blind_id = ${escapeSqlString(cleanId)};
-        `);
-        rows = await executeSql(q);
-      }
-
-      if (rows && rows.length > 0) {
-        const r = rows[0];
+      const res = await signedApiFetch<any>(
+        `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(cleanId)}`
+      );
+      const r = res.data?.enterprise;
+      if (res.ok && r) {
         let features: string[] = [];
         try {
-          const parsedFeat = typeof r.features === 'string' ? JSON.parse(r.features) : (r.features || []);
+          const parsedFeat = typeof r.features === 'string' ? JSON.parse(r.features) : r.features || [];
           features = Array.isArray(parsedFeat) ? parsedFeat : [];
         } catch {
           features = [];
         }
 
-        const planId = (String(r.resolved_plan_id || 'trial').toLowerCase() as 'trial' | 'core' | 'live');
-        const billingCycle = (String(r.resolved_billing_cycle || 'monthly').toLowerCase() as 'monthly' | 'annual');
-        const gracePeriodDays = resolveGracePeriodDays(
-          planId,
-          billingCycle,
-          r.grace_period
-        );
-        const warningIntervals = resolveWarningIntervals(
-          planId,
-          billingCycle,
-          r.grace_period_warning_interval
-        );
+        const planId = String(r.resolved_plan_id || 'trial').toLowerCase() as 'trial' | 'core' | 'live';
+        const billingCycle = String(r.resolved_billing_cycle || 'monthly').toLowerCase() as 'monthly' | 'annual';
+        const gracePeriodDays = resolveGracePeriodDays(planId, billingCycle, r.grace_period);
+        const warningIntervals = resolveWarningIntervals(planId, billingCycle, r.grace_period_warning_interval);
 
         const subscriptionStartAt = parseDateTimestamp(r.subscription_start_at);
         const subscriptionEndAt = parseDateTimestamp(r.subscription_end_at);
@@ -1390,11 +863,7 @@ export const helpDeskLicenseService = {
         const trialEndAt = planId === 'trial' ? subscriptionEndAt : undefined;
         const graceEndsAt = subscriptionEndAt ? subscriptionEndAt + gracePeriodDays * 24 * 60 * 60 * 1000 : undefined;
 
-        const attachmentLimits = resolvePlanAttachmentLimits(
-          planId,
-          r.file_transfer_limit,
-          r.no_attachment_limit
-        );
+        const attachmentLimits = resolvePlanAttachmentLimits(planId, r.file_transfer_limit, r.no_attachment_limit);
 
         const computed = computeDynamicLicenseState({
           enterpriseBlindId: String(r.enterprise_blind_id || cleanId),
@@ -1438,37 +907,29 @@ export const helpDeskLicenseService = {
     return null;
   },
 
-  /**
-   * License Plans & Addons (0ms Instant Read from Device Vault + Background D1 Sync)
-   */
   async getTenantActiveLicense(enterpriseBlindId: string, forceRemote: boolean = false): Promise<TenantLicenseData> {
     const rawId = (enterpriseBlindId || 'default').trim();
     const cleanId = await this.resolveEnterpriseBlindIdForLicense(rawId);
     try {
       if (!forceRemote) {
-        const cached = (await keystoreConfigVault.getTenantLicense(cleanId)) || (await keystoreConfigVault.getTenantLicense(rawId));
+        const cached =
+          (await keystoreConfigVault.getTenantLicense(cleanId)) || (await keystoreConfigVault.getTenantLicense(rawId));
         if (cached) {
-          // Non-blocking background sync with D1
           void this.fetchAndCacheTenantLicenseFromD1(cleanId);
           return computeDynamicLicenseState(cached);
         }
       }
 
       const remote = await this.fetchAndCacheTenantLicenseFromD1(cleanId);
-      if (remote) {
-        return remote;
-      }
+      if (remote) return remote;
 
-      // Fallback to cached if offline
-      const offlineCached = (await keystoreConfigVault.getTenantLicense(cleanId)) || (await keystoreConfigVault.getTenantLicense(rawId));
-      if (offlineCached) {
-        return computeDynamicLicenseState(offlineCached);
-      }
+      const offlineCached =
+        (await keystoreConfigVault.getTenantLicense(cleanId)) || (await keystoreConfigVault.getTenantLicense(rawId));
+      if (offlineCached) return computeDynamicLicenseState(offlineCached);
     } catch (e) {
       console.warn('[HelpDeskLicenseService] getTenantActiveLicense error:', e);
     }
 
-    // Default Fallback: 14-day trial (+3 days grace period, 12h warning interval)
     return computeDynamicLicenseState({
       enterpriseBlindId: cleanId,
       planId: 'trial',
@@ -1492,9 +953,6 @@ export const helpDeskLicenseService = {
     });
   },
 
-  /**
-   * Records `inwhite_license_last_grace_warn_ts` when the user taps "Anladım" on the Grace Period sheet.
-   */
   async acknowledgeGraceWarning(): Promise<void> {
     try {
       await SafeSecureStore.setItemAsync(STORAGE_KEYS.LAST_GRACE_WARN_TS, String(Date.now()));
@@ -1503,10 +961,6 @@ export const helpDeskLicenseService = {
     }
   },
 
-  /**
-   * Evaluates whether the Grace Period warning (Stage 1) should be displayed based on `warningIntervals` (in hours)
-   * read from the license schema (`12`h for trial, `24`h for monthly, `48`h for annual) and `inwhite_license_last_grace_warn_ts`.
-   */
   async shouldShowGracePeriodWarning(license: TenantLicenseData): Promise<boolean> {
     if (!license.isInGracePeriod) return false;
     try {
@@ -1515,11 +969,7 @@ export const helpDeskLicenseService = {
       const lastWarnTs = Number(lastWarnRaw);
       if (isNaN(lastWarnTs) || lastWarnTs <= 0) return true;
 
-      const intervalHours = resolveWarningIntervals(
-        license.planId,
-        license.billingCycle,
-        license.warningIntervals
-      );
+      const intervalHours = resolveWarningIntervals(license.planId, license.billingCycle, license.warningIntervals);
       const intervalMs = intervalHours * 60 * 60 * 1000;
       return Date.now() - lastWarnTs >= intervalMs;
     } catch {
@@ -1527,20 +977,22 @@ export const helpDeskLicenseService = {
     }
   },
 
-  async getUpgradePlans(currentTierLevel: number): Promise<Array<{
-    id: 'core' | 'live';
-    name: string;
-    tierLevel: number;
-    monthlyPrice: number;
-    annualMonthlyPrice: number;
-    gracePeriodDays: number;
-    annualGracePeriodDays: number;
-    warningIntervals: number;
-    annualWarningIntervals: number;
-    features: string[];
-    hasRemoteDesktop: boolean;
-    hasAuditLogs: boolean;
-  }>> {
+  async getUpgradePlans(currentTierLevel: number): Promise<
+    Array<{
+      id: 'core' | 'live';
+      name: string;
+      tierLevel: number;
+      monthlyPrice: number;
+      annualMonthlyPrice: number;
+      gracePeriodDays: number;
+      annualGracePeriodDays: number;
+      warningIntervals: number;
+      annualWarningIntervals: number;
+      features: string[];
+      hasRemoteDesktop: boolean;
+      hasAuditLogs: boolean;
+    }>
+  > {
     try {
       const all = await this.getAllPlans();
       return all.filter((p) => p.tierLevel > Number(currentTierLevel));
@@ -1550,20 +1002,22 @@ export const helpDeskLicenseService = {
     }
   },
 
-  async getAllPlans(): Promise<Array<{
-    id: 'core' | 'live';
-    name: string;
-    tierLevel: number;
-    monthlyPrice: number;
-    annualMonthlyPrice: number;
-    gracePeriodDays: number;
-    annualGracePeriodDays: number;
-    warningIntervals: number;
-    annualWarningIntervals: number;
-    features: string[];
-    hasRemoteDesktop: boolean;
-    hasAuditLogs: boolean;
-  }>> {
+  async getAllPlans(): Promise<
+    Array<{
+      id: 'core' | 'live';
+      name: string;
+      tierLevel: number;
+      monthlyPrice: number;
+      annualMonthlyPrice: number;
+      gracePeriodDays: number;
+      annualGracePeriodDays: number;
+      warningIntervals: number;
+      annualWarningIntervals: number;
+      features: string[];
+      hasRemoteDesktop: boolean;
+      hasAuditLogs: boolean;
+    }>
+  > {
     const defaultPlans = [
       {
         id: 'core' as const,
@@ -1598,17 +1052,12 @@ export const helpDeskLicenseService = {
     try {
       const cachedPlans = await keystoreConfigVault.getLicensePlans();
       const fetchRemotePlans = async () => {
-        const q = `
-          SELECT id, name, tier_level, monthly_price, annual_price, features, grace_period, grace_period_warning_interval, is_active, created_at
-          FROM whitedesk_license_plans
-          WHERE tier_level > 0 AND is_active = 1
-          ORDER BY tier_level ASC;
-        `;
-        const rows = await executeSql(q);
-        const mapped = (rows || []).map(r => {
+        const res = await signedApiFetch<{ success?: boolean; plans?: any[] }>('/api/license/plans');
+        const rows = (res.data?.plans || []).filter((r: any) => Number(r.tier_level) > 0);
+        const mapped = rows.map((r: any) => {
           let features: string[] = [];
           try {
-            const parsed = typeof r.features === 'string' ? JSON.parse(r.features) : (r.features || []);
+            const parsed = typeof r.features === 'string' ? JSON.parse(r.features) : r.features || [];
             features = Array.isArray(parsed) ? parsed : [];
           } catch {
             features = [];
@@ -1652,67 +1101,36 @@ export const helpDeskLicenseService = {
     enterpriseBlindId: string,
     targetPlanId: 'core' | 'live',
     billingCycle: 'monthly' | 'annual' = 'monthly',
-    licenseHash?: string
+    _licenseHash?: string
   ): Promise<{ success: boolean; license?: TenantLicenseData; message?: string }> {
     const rawId = (enterpriseBlindId || 'default').trim();
     const cleanId = await this.resolveEnterpriseBlindIdForLicense(rawId);
     try {
+      const res = await signedApiFetch<any>('/api/enterprises/license', {
+        method: 'POST',
+        body: {
+          enterprise_blind_id: cleanId,
+          plan_id: targetPlanId,
+          billing_cycle: billingCycle,
+        },
+      });
+      if (!res.ok) {
+        return {
+          success: false,
+          message: i18nService.t('license_service.license_upgrade_error', {
+            error: String(res.error || 'Forbidden'),
+          }),
+        };
+      }
+
       const now = Date.now();
       const durationDays = billingCycle === 'annual' ? 365 : 30;
       const graceDays = billingCycle === 'annual' ? 15 : 5;
       const warnIntervals = billingCycle === 'annual' ? 48 : 24;
       const subEnd = now + durationDays * 24 * 60 * 60 * 1000;
       const graceEnd = subEnd + graceDays * 24 * 60 * 60 * 1000;
-
-      const subStartIso = new Date(now).toISOString();
-      const subEndIso = new Date(subEnd).toISOString();
-      const defaultEntName = cleanId === 'blind_11fcac28453c3eaa3a06a5db6caf4ca1'
-        ? 'TheWhite Enterprises'
-        : 'Whitechain';
-      const isFounderTenant = cleanId === 'blind_11fcac28453c3eaa3a06a5db6caf4ca1' ? 1 : 0;
-
-      // Check if tenant row already exists in whitedesk_enterprises (preserving its canonical name & fields)
-      const existingRows = await executeSql(
-        `SELECT enterprise_blind_id, name FROM whitedesk_enterprises WHERE enterprise_blind_id = ${escapeSqlString(cleanId)} LIMIT 1;`
-      );
-      if (existingRows && existingRows.length > 0) {
-        await executeSql(`
-          UPDATE whitedesk_enterprises SET
-            plan_id = ${escapeSqlString(targetPlanId)},
-            billing_cycle = ${escapeSqlString(billingCycle)},
-            subscription_start_at = ${escapeSqlString(subStartIso)},
-            subscription_end_at = ${escapeSqlString(subEndIso)}
-          WHERE enterprise_blind_id = ${escapeSqlString(cleanId)};
-        `);
-      } else {
-        // Insert new row only if enterprise does not exist yet in D1
-        await executeSql(`
-          INSERT INTO whitedesk_enterprises (
-            enterprise_blind_id, name, org_pub, is_founder_tenant,
-            plan_id, billing_cycle,
-            subscription_start_at, subscription_end_at,
-            created_at
-          ) VALUES (
-            ${escapeSqlString(cleanId)},
-            ${escapeSqlString(defaultEntName)},
-            '',
-            ${isFounderTenant},
-            ${escapeSqlString(targetPlanId)},
-            ${escapeSqlString(billingCycle)},
-            ${escapeSqlString(subStartIso)},
-            ${escapeSqlString(subEndIso)},
-            ${now}
-          )
-          ON CONFLICT (enterprise_blind_id) DO UPDATE SET
-            plan_id = EXCLUDED.plan_id,
-            billing_cycle = EXCLUDED.billing_cycle,
-            subscription_start_at = EXCLUDED.subscription_start_at,
-            subscription_end_at = EXCLUDED.subscription_end_at;
-        `);
-      }
-
-      // Immediately construct and persist the upgraded license into local device vault
       const isLive = targetPlanId === 'live';
+
       const optimisticLicense = computeDynamicLicenseState({
         enterpriseBlindId: cleanId,
         planId: targetPlanId,
@@ -1739,13 +1157,10 @@ export const helpDeskLicenseService = {
       if (rawId && rawId !== cleanId) {
         await keystoreConfigVault.setTenantLicense(rawId, optimisticLicense);
       }
-
-      // Reset grace period warning timestamp on upgrade
       try {
         await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.LAST_GRACE_WARN_TS);
       } catch {}
 
-      // When upgrading to LIVE, automatically activate all voice, PTT, radio, and remote desktop toggles (including user permissions)
       if (isLive) {
         try {
           const existingCfg = await this.getAdvancedFeaturesConfig(cleanId, true);
@@ -1779,9 +1194,7 @@ export const helpDeskLicenseService = {
       }
 
       const remoteUpdated = await this.fetchAndCacheTenantLicenseFromD1(cleanId);
-      const finalLicense = (remoteUpdated && remoteUpdated.planId === targetPlanId)
-        ? remoteUpdated
-        : optimisticLicense;
+      const finalLicense = remoteUpdated && remoteUpdated.planId === targetPlanId ? remoteUpdated : optimisticLicense;
       DeviceEventEmitter.emit('onTenantLicenseUpdated', finalLicense);
 
       return {
@@ -1806,32 +1219,31 @@ export const helpDeskLicenseService = {
     if (!cleanHash) {
       return { success: false, message: i18nService.t('license_service.provide_valid_license_hash') };
     }
-
-    let targetPlan: 'core' | 'live' = 'core';
-    if (cleanHash.includes('LIVE') || cleanHash.includes('PRO') || cleanHash.startsWith('LIVE-')) {
-      targetPlan = 'live';
-    }
-
+    const targetPlan: 'core' | 'live' =
+      cleanHash.includes('LIVE') || cleanHash.includes('PRO') || cleanHash.startsWith('LIVE-') ? 'live' : 'core';
     return await this.upgradeTenantLicense(enterpriseBlindId, targetPlan, 'annual', cleanHash);
   },
 
-  async getLicensePlans(): Promise<Array<{
-    id: string;
-    name: string;
-    tier_level: number;
-    monthly_price: number;
-    annual_price: number;
-    features: string[];
-    grace_period: string;
-    grace_period_warning_interval: string;
-    is_active: boolean;
-  }>> {
+  async getLicensePlans(): Promise<
+    Array<{
+      id: string;
+      name: string;
+      tier_level: number;
+      monthly_price: number;
+      annual_price: number;
+      features: string[];
+      grace_period: string;
+      grace_period_warning_interval: string;
+      is_active: boolean;
+    }>
+  > {
     try {
-      const rows = await executeSql('SELECT id, name, tier_level, monthly_price, annual_price, features, grace_period, grace_period_warning_interval, is_active, created_at FROM whitedesk_license_plans ORDER BY tier_level ASC;');
-      return (rows || []).map(r => {
+      const res = await signedApiFetch<{ success?: boolean; plans?: any[] }>('/api/license/plans');
+      const rows = res.data?.plans || [];
+      return rows.map((r: any) => {
         let features: string[] = [];
         try {
-          const parsed = typeof r.features === 'string' ? JSON.parse(r.features) : (r.features || []);
+          const parsed = typeof r.features === 'string' ? JSON.parse(r.features) : r.features || [];
           features = Array.isArray(parsed) ? parsed : [];
         } catch {
           features = [];
@@ -1854,27 +1266,16 @@ export const helpDeskLicenseService = {
     }
   },
 
-  async getLicenseAddons(): Promise<Array<{
-    id: string;
-    title: string;
-    price: string;
-    type: string;
-    amount: number;
-    sort_order: number;
-  }>> {
-    try {
-      const rows = await executeSql('SELECT id, title, price, type, amount, sort_order FROM whitedesk_license_addons ORDER BY sort_order ASC;');
-      return (rows || []).map(r => ({
-        id: String(r.id),
-        title: String(r.title),
-        price: String(r.price),
-        type: String(r.type),
-        amount: Number(r.amount || 0),
-        sort_order: Number(r.sort_order || 0),
-      }));
-    } catch (e) {
-      console.warn('[HelpDeskLicenseService] getLicenseAddons error:', e);
-      return [];
-    }
+  async getLicenseAddons(): Promise<
+    Array<{
+      id: string;
+      title: string;
+      price: string;
+      type: string;
+      amount: number;
+      sort_order: number;
+    }>
+  > {
+    return [];
   },
 };

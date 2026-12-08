@@ -42,6 +42,7 @@ import { useTranslation } from '../../services/i18nService';
 import { CryptoVaultService, KeyPairVault, GenesisBundle } from '../../services/crypto-vault.service';
 import { CryptoService } from '../../services/cryptoService';
 import { helpDeskService } from '../../services/helpDeskService';
+import { helpDeskAuthService } from '../../services/helpdesk/helpDeskAuthService';
 import { BottomConfirmationSheet } from '../../components/BottomConfirmationSheet';
 
 // UI State Flow Tipleri
@@ -149,16 +150,27 @@ export default function UnifiedAuthScreen({ navigation }: any) {
         whiteId: derivedVault.whiteId,
       });
 
-      // Rol ve kuruluş kontrolü
-      const role = await helpDeskService.getAdminRole(derivedVault.whiteId);
+      // Sunucu otoritesinden (D1 /api/auth/me) gerçek rol ve kuruluş bilgisini çek
+      const authState = await helpDeskAuthService.syncAuthoritativeRoleFromServer();
+      const role = authState ? authState.role : await helpDeskService.getAdminRole(derivedVault.whiteId);
       const adminEnt = await helpDeskService.getAdminEnterprise();
       const userEnt = await helpDeskService.getUserEnterprise();
 
       // İlgili çalışma alanına yetki parametreleri ile aktar
       navigation.replace('HelpDesk', {
         role,
-        enterpriseName: adminEnt.enterpriseName || userEnt.enterpriseName || '',
-        enterpriseBlindId: adminEnt.enterpriseBlindId || userEnt.enterpriseBlindId || '',
+        enterpriseName:
+          authState?.adminEnterpriseName ||
+          authState?.userEnterpriseName ||
+          adminEnt.enterpriseName ||
+          userEnt.enterpriseName ||
+          '',
+        enterpriseBlindId:
+          authState?.adminEnterpriseBlindId ||
+          authState?.userEnterpriseBlindId ||
+          adminEnt.enterpriseBlindId ||
+          userEnt.enterpriseBlindId ||
+          '',
       });
     } catch (err: any) {
       showAlert(t('auth.login.title'), err?.message || t('auth.login.error_invalid'));
@@ -259,47 +271,27 @@ export default function UnifiedAuthScreen({ navigation }: any) {
         whiteId: vault.whiteId,
       });
 
-      // 2. Neon üzerinde kuruluşu ve 14 günlük deneme anahtarlarını aç
-      let entBlindId = vault.blindId;
-      let tenantRes: any = null;
-      try {
-        tenantRes = await helpDeskService.createSelfServiceTenant(
-          tenantName,
-          customFields.map(f => ({ key: f.id, label: f.name, type: f.type, required: false })),
-          []
-        );
-        if (tenantRes?.enterpriseBlindId) {
-          entBlindId = tenantRes.enterpriseBlindId;
-        }
-      } catch (backendErr) {
-        console.warn('[UnifiedAuth] Backend enterprise register warning:', backendErr);
+      // 2. Sunucu otoritesi üzerinden kuruluşu ve 48-hex CSPRNG başlangıç anahtarlarını aç
+      const tenantRes = await helpDeskService.createSelfServiceTenant(
+        tenantName,
+        customFields.map(f => ({ key: f.id, label: f.name, type: f.type, required: false })),
+        []
+      );
+      if (!tenantRes?.success || !tenantRes.enterpriseBlindId) {
+        showAlert(t('common.error'), tenantRes?.message || t('auth.genesis.create_error_desc'));
+        return;
       }
+      const entBlindId = tenantRes.enterpriseBlindId;
 
-      // 3. Genesis paketini türet (1 Yönetici + 10 Kullanıcı Erişim Anahtarı)
-      const bundle = CryptoVaultService.generateGenesisBundle(
+      // 3. Sunucudan dönen tekil CSPRNG Genesis paketini hazırla (D1'de zaten hashlenerek saklandı)
+      const bundle = CryptoVaultService.buildGenesisBundleFromServer({
         tenantName,
         workspaceName,
-        entBlindId
-      );
-      if (tenantRes?.adminHash) {
-        bundle.adminRecoveryKey = tenantRes.adminHash;
-      }
-      if (tenantRes?.userHash) {
-        bundle.userAccessKeys = [tenantRes.userHash, ...bundle.userAccessKeys.slice(1)];
-      }
+        enterpriseBlindId: entBlindId,
+        adminRecoveryKey: tenantRes.adminRecoveryKey || tenantRes.adminHash || '',
+        userAccessKeys: tenantRes.userAccessKeys || (tenantRes.userHash ? [tenantRes.userHash] : []),
+      });
       setGenesisBundle(bundle);
-
-      // 3B. Neon DB'ye Genesis paketindeki tüm 10 kullanıcı ve 1 admin erişim anahtarlarını kaydet
-      try {
-        await helpDeskService.registerGenesisBundleHashes({
-          enterpriseBlindId: entBlindId,
-          tenantName,
-          adminRecoveryKey: bundle.adminRecoveryKey,
-          userAccessKeys: bundle.userAccessKeys,
-        });
-      } catch (dbHashErr) {
-        console.warn('[UnifiedAuth] registerGenesisBundleHashes error:', dbHashErr);
-      }
 
       // 3C. Logo seçildiyse kuruluşa kaydet
       if (logoUri) {
@@ -360,19 +352,11 @@ export default function UnifiedAuthScreen({ navigation }: any) {
 
     setIsProcessing(true);
     try {
-      // 1. Cihazda kimlik var mı kontrol et, yoksa kök kimlik oluştur
-      let currentWhiteId = await CryptoService.getWhiteId();
-      if (!currentWhiteId) {
-        const newVault = await CryptoVaultService.generateRootVault();
-        await CryptoService.saveIdentity({
-          mnemonic: newVault.mnemonic,
-          whiteId: newVault.whiteId,
-        });
-        currentWhiteId = newVault.whiteId;
-      }
+      // 1. Cihazın kalıcı 12 sözcüklü P-256 kimliğini garanti altına al (koddan kimlik türetilmez)
+      const identity = await CryptoService.ensureDeviceIdentity();
 
-      // 2. Birleşik Erişim Anahtarı Çözümleme Motorunu çağır
-      const result = await helpDeskService.claimUnifiedHash(currentWhiteId, trimmed);
+      // 2. Sunucu otoritesinde (/api/codes/claim) birleşik kod doğrulaması
+      const result = await helpDeskService.claimUnifiedHash(identity.blindId, trimmed);
 
       if (result && result.success) {
         navigation.replace('HelpDesk', {

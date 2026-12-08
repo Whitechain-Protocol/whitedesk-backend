@@ -19,10 +19,23 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
+import java.math.BigInteger
+import java.security.AlgorithmParameters
+import java.security.KeyFactory
 import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
+import java.security.PublicKey
 import java.security.SecureRandom
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
+import java.security.spec.ECPoint
+import java.security.spec.ECPrivateKeySpec
+import java.security.spec.ECPublicKeySpec
 import java.util.UUID
 import javax.crypto.Cipher
+import javax.crypto.KeyAgreement
 import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.SecretKey
@@ -40,14 +53,28 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
         private const val GCM_IV_LENGTH = 12
         private const val GCM_TAG_BITS = 128
         private const val VAULT_V3_PREFIX = "WDV3_GCM:"
-        private const val E2EE_V1_PREFIX = "E2EE_GCM_V1:"
+        private const val WD1_PREFIX = "WD1:"
+        private const val WD1M_PREFIX = "WD1M:"
+        private const val WD1_KDF_INFO = "whitedesk-desk-v1|WD1|aes-256-gcm"
+        private const val WD_AUTH_VERSION = "whitedesk-auth-v1"
         private const val DEFAULT_SYSTEM_SALT = "WhiteDesk_ZeroKnowledge_Salt_2026_Secure"
 
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
         private const val HW_WRAP_KEY_ALIAS = "whitedesk_hw_desk_wrap_key_v1"
         private const val VAULT_KEY_PREFS = "WhiteDeskVaultKeyPrefs"
         private const val PREF_WRAPPED_DESK_KEY = "wrapped_desk_key_b64"
+        private const val PREF_WRAPPED_ID_PRIV_KEY = "wrapped_id_priv_key_b64"
+        private const val PREF_ID_PUB_KEY = "id_pub_key_hex"
+        private const val PREF_ID_BLIND_ID = "id_blind_id"
         private const val PREF_PRIVILEGED_MONITOR = "is_privileged_monitor"
+
+        // NIST P-256 (secp256r1) curve constants
+        private val P256_P = BigInteger("FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF", 16)
+        private val P256_A = BigInteger("FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFC", 16)
+        private val P256_B = BigInteger("5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B", 16)
+        private val P256_N = BigInteger("FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16)
+        private val P256_HALF_N = P256_N.shiftRight(1)
+        private val P256_SQRT_EXP = P256_P.add(BigInteger.ONE).shiftRight(2) // (p+1)/4 since p ≡ 3 mod 4
 
         private val PACK_LOCK = Any()
         private val DB_LOCK = Any()
@@ -138,6 +165,67 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
         fun isPrivilegedMonitor(context: Context): Boolean {
             return context.getSharedPreferences(VAULT_KEY_PREFS, Context.MODE_PRIVATE)
                 .getBoolean(PREF_PRIVILEGED_MONITOR, false)
+        }
+
+        data class UnsealedIdentity(
+            val privateKeyBytes: ByteArray,
+            val publicKeyHex: String,
+            val blindId: String
+        )
+
+        fun sealIdentityKeyBytes(
+            context: Context,
+            privKeyBytes: ByteArray,
+            pubKeyHex: String,
+            blindId: String
+        ): Boolean {
+            if (privKeyBytes.size != 32 || pubKeyHex.trim().length != 66) return false
+            return try {
+                val hwKey = getOrCreateHardwareWrapKey()
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, hwKey)
+                val iv = cipher.iv
+                val ct = cipher.doFinal(privKeyBytes)
+                val combined = ByteArray(1 + iv.size + ct.size)
+                combined[0] = iv.size.toByte()
+                System.arraycopy(iv, 0, combined, 1, iv.size)
+                System.arraycopy(ct, 0, combined, 1 + iv.size, ct.size)
+                val b64 = Base64.encodeToString(combined, Base64.NO_WRAP)
+                context.getSharedPreferences(VAULT_KEY_PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(PREF_WRAPPED_ID_PRIV_KEY, b64)
+                    .putString(PREF_ID_PUB_KEY, pubKeyHex.trim().lowercase())
+                    .putString(PREF_ID_BLIND_ID, blindId.trim().lowercase())
+                    .apply()
+                true
+            } catch (e: Exception) {
+                Log.w(TAG, "sealIdentityKeyBytes failed: ${e.message}")
+                false
+            }
+        }
+
+        fun getUnsealedIdentity(context: Context): UnsealedIdentity? {
+            return try {
+                val prefs = context.getSharedPreferences(VAULT_KEY_PREFS, Context.MODE_PRIVATE)
+                val b64 = prefs.getString(PREF_WRAPPED_ID_PRIV_KEY, null) ?: return null
+                val pubHex = prefs.getString(PREF_ID_PUB_KEY, null) ?: return null
+                val blindId = prefs.getString(PREF_ID_BLIND_ID, null) ?: return null
+                val combined = Base64.decode(b64, Base64.NO_WRAP)
+                if (combined.size < 16) return null
+                val ivLen = combined[0].toInt() and 0xFF
+                if (ivLen <= 0 || combined.size <= 1 + ivLen) return null
+                val iv = combined.copyOfRange(1, 1 + ivLen)
+                val ct = combined.copyOfRange(1 + ivLen, combined.size)
+                val hwKey = getOrCreateHardwareWrapKey()
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, hwKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+                val plain = cipher.doFinal(ct)
+                if (plain.size != 32) return null
+                UnsealedIdentity(plain, pubHex, blindId)
+            } catch (e: Exception) {
+                Log.w(TAG, "getUnsealedIdentity failed: ${e.message}")
+                null
+            }
         }
 
         data class PackWriteResult(
@@ -314,21 +402,204 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
             return "blind_" + bytesToHex(digest).substring(0, 32)
         }
 
-        private fun derivePairKey(blindIdA: String, blindIdB: String): ByteArray {
-            val normA = generateBlindId(blindIdA).lowercase()
-            val normB = generateBlindId(blindIdB).lowercase()
-            val canonicalPair = listOf(normA, normB).sorted().joinToString(":")
-            return hmacSha256(
-                DEFAULT_SYSTEM_SALT.toByteArray(Charsets.UTF_8),
-                canonicalPair.toByteArray(Charsets.UTF_8)
-            )
+        private fun sha256Bytes(data: ByteArray): ByteArray {
+            return MessageDigest.getInstance("SHA-256").digest(data)
         }
 
-        private fun aesGcmEncryptBytes(plain: ByteArray, key32: ByteArray): ByteArray {
+        private fun getP256EcSpec(): ECParameterSpec {
+            val params = AlgorithmParameters.getInstance("EC")
+            params.init(ECGenParameterSpec("secp256r1"))
+            return params.getParameterSpec(ECParameterSpec::class.java)
+        }
+
+        private fun createP256PrivateKey(priv32: ByteArray): PrivateKey {
+            val s = BigInteger(1, priv32)
+            val spec = ECPrivateKeySpec(s, getP256EcSpec())
+            return KeyFactory.getInstance("EC").generatePrivate(spec)
+        }
+
+        private fun createP256PublicKeyFromCompressed(pub33: ByteArray): PublicKey {
+            if (pub33.size != 33 || (pub33[0].toInt() != 0x02 && pub33[0].toInt() != 0x03)) {
+                throw IllegalArgumentException("Invalid compressed P-256 public key")
+            }
+            val x = BigInteger(1, pub33.copyOfRange(1, 33))
+            // y^2 = x^3 + a*x + b mod p
+            val rhs = x.modPow(BigInteger.valueOf(3), P256_P)
+                .add(P256_A.multiply(x))
+                .add(P256_B)
+                .mod(P256_P)
+            var y = rhs.modPow(P256_SQRT_EXP, P256_P)
+            val wantOdd = (pub33[0].toInt() == 0x03)
+            if (y.testBit(0) != wantOdd) {
+                y = P256_P.subtract(y).mod(P256_P)
+            }
+            val spec = ECPublicKeySpec(ECPoint(x, y), getP256EcSpec())
+            return KeyFactory.getInstance("EC").generatePublic(spec)
+        }
+
+        private fun ecdhSharedX32(priv32: ByteArray, peerCompressed33: ByteArray): ByteArray {
+            val privKey = createP256PrivateKey(priv32)
+            val pubKey = createP256PublicKeyFromCompressed(peerCompressed33)
+            val ka = KeyAgreement.getInstance("ECDH")
+            ka.init(privKey)
+            ka.doPhase(pubKey, true)
+            val secret = ka.generateSecret()
+            if (secret.size == 32) return secret
+            // Normalize to exact 32 bytes (big-endian)
+            val out = ByteArray(32)
+            if (secret.size > 32) {
+                System.arraycopy(secret, secret.size - 32, out, 0, 32)
+            } else {
+                System.arraycopy(secret, 0, out, 32 - secret.size, secret.size)
+            }
+            return out
+        }
+
+        private fun hkdfSha256(ikm: ByteArray, salt: ByteArray, info: ByteArray, outLen: Int): ByteArray {
+            val prk = hmacSha256(salt, ikm)
+            val out = ByteArray(outLen)
+            var t = ByteArray(0)
+            var offset = 0
+            var counter = 1
+            while (offset < outLen) {
+                val input = ByteArray(t.size + info.size + 1)
+                System.arraycopy(t, 0, input, 0, t.size)
+                System.arraycopy(info, 0, input, t.size, info.size)
+                input[t.size + info.size] = counter.toByte()
+                t = hmacSha256(prk, input)
+                val take = minOf(t.size, outLen - offset)
+                System.arraycopy(t, 0, out, offset, take)
+                offset += take
+                counter++
+            }
+            return out
+        }
+
+        private fun bigIntToFixed32(bi: BigInteger): ByteArray {
+            val raw = bi.toByteArray()
+            val out = ByteArray(32)
+            if (raw.size >= 32) {
+                System.arraycopy(raw, raw.size - 32, out, 0, 32)
+            } else {
+                System.arraycopy(raw, 0, out, 32 - raw.size, raw.size)
+            }
+            return out
+        }
+
+        private fun derToCompact64LowS(der: ByteArray): ByteArray {
+            var idx = 0
+            if (der[idx++].toInt() != 0x30) throw IllegalArgumentException("Invalid DER")
+            var seqLen = der[idx++].toInt() and 0xFF
+            if ((seqLen and 0x80) != 0) {
+                val lenBytes = seqLen and 0x7F
+                idx += lenBytes
+            }
+            if (der[idx++].toInt() != 0x02) throw IllegalArgumentException("Invalid DER R")
+            val rLen = der[idx++].toInt() and 0xFF
+            val r = BigInteger(1, der.copyOfRange(idx, idx + rLen))
+            idx += rLen
+            if (der[idx++].toInt() != 0x02) throw IllegalArgumentException("Invalid DER S")
+            val sLen = der[idx++].toInt() and 0xFF
+            var s = BigInteger(1, der.copyOfRange(idx, idx + sLen))
+            if (s > P256_HALF_N) {
+                s = P256_N.subtract(s)
+            }
+            val out = ByteArray(64)
+            System.arraycopy(bigIntToFixed32(r), 0, out, 0, 32)
+            System.arraycopy(bigIntToFixed32(s), 0, out, 32, 32)
+            return out
+        }
+
+        private fun encodeDerInt(bytes32: ByteArray): ByteArray {
+            val bi = BigInteger(1, bytes32)
+            val raw = bi.toByteArray()
+            val out = ByteArray(2 + raw.size)
+            out[0] = 0x02
+            out[1] = raw.size.toByte()
+            System.arraycopy(raw, 0, out, 2, raw.size)
+            return out
+        }
+
+        private fun compact64ToDer(compact64: ByteArray): ByteArray {
+            val rDer = encodeDerInt(compact64.copyOfRange(0, 32))
+            val sDer = encodeDerInt(compact64.copyOfRange(32, 64))
+            val total = rDer.size + sDer.size
+            val out = ByteArray(2 + total)
+            out[0] = 0x30
+            out[1] = total.toByte()
+            System.arraycopy(rDer, 0, out, 2, rDer.size)
+            System.arraycopy(sDer, 0, out, 2 + rDer.size, sDer.size)
+            return out
+        }
+
+        private fun signUtf8WithP256(text: String, priv32: ByteArray): String {
+            val sig = Signature.getInstance("SHA256withECDSA")
+            sig.initSign(createP256PrivateKey(priv32))
+            sig.update(text.toByteArray(Charsets.UTF_8))
+            val der = sig.sign()
+            return bytesToHex(derToCompact64LowS(der))
+        }
+
+        private fun verifyUtf8WithP256(text: String, compactSigHex: String, pubHex66: String): Boolean {
+            return try {
+                val sigBytes = hexToBytes(compactSigHex)
+                val pubBytes = hexToBytes(pubHex66)
+                if (sigBytes.size != 64 || pubBytes.size != 33) return false
+                val sig = Signature.getInstance("SHA256withECDSA")
+                sig.initVerify(createP256PublicKeyFromCompressed(pubBytes))
+                sig.update(text.toByteArray(Charsets.UTF_8))
+                sig.verify(compact64ToDer(sigBytes))
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        /**
+         * Signs an outgoing HTTP request (`whitedesk-auth-v1`) for background FCM service calls.
+         * Returns null if device P-256 identity has not been sealed into AndroidKeyStore yet.
+         */
+        fun signHttpRequestHeaders(
+            context: Context,
+            method: String,
+            pathWithQuery: String,
+            bodyBytes: ByteArray = ByteArray(0)
+        ): Map<String, String>? {
+            val id = getUnsealedIdentity(context) ?: return null
+            return try {
+                val ts = System.currentTimeMillis().toString()
+                val nonceBytes = ByteArray(16)
+                secureRandom.nextBytes(nonceBytes)
+                val nonce = bytesToHex(nonceBytes)
+                val bodyHash = bytesToHex(sha256Bytes(bodyBytes))
+                val canonical = listOf(
+                    WD_AUTH_VERSION,
+                    method.uppercase(),
+                    pathWithQuery,
+                    bodyHash,
+                    id.blindId.lowercase(),
+                    ts,
+                    nonce
+                ).joinToString("\n")
+                val signature = signUtf8WithP256(canonical, id.privateKeyBytes)
+                mapOf(
+                    "X-WD-Blind-Id" to id.blindId.lowercase(),
+                    "X-WD-Public-Key" to id.publicKeyHex.lowercase(),
+                    "X-WD-Timestamp" to ts,
+                    "X-WD-Nonce" to nonce,
+                    "X-WD-Signature" to signature
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "signHttpRequestHeaders failed: ${e.message}")
+                null
+            }
+        }
+
+        private fun aesGcmEncryptBytes(plain: ByteArray, key32: ByteArray, aad: ByteArray? = null): ByteArray {
             val iv = ByteArray(GCM_IV_LENGTH)
             secureRandom.nextBytes(iv)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key32, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+            if (aad != null) cipher.updateAAD(aad)
             val ctWithTag = cipher.doFinal(plain)
             val out = ByteArray(GCM_IV_LENGTH + ctWithTag.size)
             System.arraycopy(iv, 0, out, 0, GCM_IV_LENGTH)
@@ -336,7 +607,7 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
             return out
         }
 
-        private fun aesGcmDecryptBytes(ivAndCt: ByteArray, key32: ByteArray): ByteArray {
+        private fun aesGcmDecryptBytes(ivAndCt: ByteArray, key32: ByteArray, aad: ByteArray? = null): ByteArray {
             if (ivAndCt.size < GCM_IV_LENGTH + 16) {
                 throw IllegalArgumentException("GCM payload too short")
             }
@@ -344,6 +615,7 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
             val ct = ivAndCt.copyOfRange(GCM_IV_LENGTH, ivAndCt.size)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key32, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+            if (aad != null) cipher.updateAAD(aad)
             return cipher.doFinal(ct)
         }
 
@@ -358,22 +630,147 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
             return String(aesGcmDecryptBytes(raw, deskKey32), Charsets.UTF_8)
         }
 
-        private fun decryptPairText(cipherOrPlain: String, senderBlindId: String, recipientBlindId: String): String {
-            if (!cipherOrPlain.startsWith(E2EE_V1_PREFIX)) return cipherOrPlain
-            val pairKey = derivePairKey(senderBlindId, recipientBlindId)
-            val raw = hexToBytes(cipherOrPlain.substring(E2EE_V1_PREFIX.length))
-            return String(aesGcmDecryptBytes(raw, pairKey), Charsets.UTF_8)
+        private fun openWd1Container(priv32: ByteArray, container: ByteArray): ByteArray? {
+            if (container.size < 62 || container[0].toInt() != 1) return null
+            val ephPub33 = container.copyOfRange(1, 34)
+            val ivAndCt = container.copyOfRange(34, container.size)
+            val sharedX = ecdhSharedX32(priv32, ephPub33)
+            val aesKey = hkdfSha256(sharedX, ephPub33, WD1_KDF_INFO.toByteArray(Charsets.UTF_8), 32)
+            return aesGcmDecryptBytes(ivAndCt, aesKey, "WD1".toByteArray(Charsets.UTF_8))
         }
 
-        private fun decryptR2Base64(rawB64: String, senderBlindId: String, recipientBlindId: String): String {
-            if (rawB64.isEmpty()) return ""
-            // "RTJFRV9HQ01fVjE6" is ASCII base64 prefix of "E2EE_GCM_V1:"
-            if (rawB64.startsWith("RTJFRV9HQ01fVjE6")) {
-                val asciiBytes = Base64.decode(rawB64, Base64.DEFAULT)
-                val sealedAscii = String(asciiBytes, Charsets.ISO_8859_1)
-                return decryptPairText(sealedAscii, senderBlindId, recipientBlindId)
+        private fun openWd1OrMultiText(ownBlindId: String, priv32: ByteArray, envelope: String): String? {
+            val clean = envelope.trim()
+            if (clean.startsWith(WD1_PREFIX)) {
+                val container = hexToBytes(clean.substring(WD1_PREFIX.length))
+                val plain = openWd1Container(priv32, container) ?: return null
+                return String(plain, Charsets.UTF_8)
             }
-            return rawB64
+            if (clean.startsWith(WD1M_PREFIX)) {
+                val parsed = JSONObject(clean.substring(WD1M_PREFIX.length))
+                if (parsed.optInt("v", 0) != 1) return null
+                val iv = hexToBytes(parsed.optString("iv", ""))
+                val ct = hexToBytes(parsed.optString("ct", ""))
+                if (iv.size != 12 || ct.size < 16) return null
+                val wraps = parsed.optJSONArray("wraps") ?: return null
+                val normOwn = ownBlindId.trim().lowercase()
+                val candidates = mutableListOf<String>()
+                val others = mutableListOf<String>()
+                for (i in 0 until wraps.length()) {
+                    val w = wraps.optJSONObject(i) ?: continue
+                    val env = w.optString("env", "")
+                    if (!env.startsWith(WD1_PREFIX)) continue
+                    if (w.optString("to", "").lowercase() == normOwn) candidates.add(env) else others.add(env)
+                }
+                for (env in (if (candidates.isNotEmpty()) candidates else others)) {
+                    try {
+                        val cek = openWd1Container(priv32, hexToBytes(env.substring(WD1_PREFIX.length)))
+                        if (cek != null && cek.size == 32) {
+                            val combined = ByteArray(iv.size + ct.size)
+                            System.arraycopy(iv, 0, combined, 0, iv.size)
+                            System.arraycopy(ct, 0, combined, iv.size, ct.size)
+                            val plain = aesGcmDecryptBytes(combined, cek, "WD1".toByteArray(Charsets.UTF_8))
+                            return String(plain, Charsets.UTF_8)
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+            return null
+        }
+
+        private data class OpenedRelayEnvelope(
+            val body: String,
+            val attachmentKeys: Map<String, String>,
+            val senderBlindId: String
+        )
+
+        private fun openAndVerifyRelayEnvelope(
+            context: Context,
+            ownBlindId: String,
+            rawEnvelope: String,
+            expectedTicketId: String
+        ): OpenedRelayEnvelope? {
+            val id = getUnsealedIdentity(context) ?: return null
+            val decrypted = try {
+                openWd1OrMultiText(ownBlindId, id.privateKeyBytes, rawEnvelope)
+            } catch (_: Exception) {
+                null
+            } ?: return null
+
+            val inner = try {
+                JSONObject(decrypted)
+            } catch (_: Exception) {
+                return null
+            }
+            if (inner.optInt("v", 0) != 1) return null
+            val senderPub = inner.optString("senderPubKey", "").trim().lowercase()
+            val senderBlind = inner.optString("senderBlindId", "").trim().lowercase()
+            val sig = inner.optString("sig", "").trim().lowercase()
+            val body = inner.optString("body", "")
+            val tId = inner.optString("ticketId", "")
+            val mId = inner.optString("msgId", "")
+            val recBlind = inner.optString("recipientBlindId", "").trim().lowercase()
+            val ts = inner.optLong("ts", 0L)
+            val roomKeyHex = inner.optString("roomKeyHex", "")
+
+            if (senderPub.length != 66 || sig.length != 128) return null
+            if (expectedTicketId.isNotEmpty() && tId.isNotEmpty() && tId != expectedTicketId) return null
+            val derivedBlind = "blind_" + bytesToHex(
+                hmacSha256(DEFAULT_SYSTEM_SALT.toByteArray(Charsets.UTF_8), senderPub.toByteArray(Charsets.UTF_8))
+            ).substring(0, 32)
+            if (derivedBlind != senderBlind) return null
+
+            val attKeysMap = mutableMapOf<String, String>()
+            val attObj = inner.optJSONObject("attachmentKeys")
+            var attPart = ""
+            if (attObj != null) {
+                val sortedKeys = mutableListOf<String>()
+                val it = attObj.keys()
+                while (it.hasNext()) sortedKeys.add(it.next())
+                sortedKeys.sort()
+                val sortedJson = JSONObject()
+                for (k in sortedKeys) {
+                    val v = attObj.optString(k, "")
+                    attKeysMap[k] = v
+                    sortedJson.put(k, v)
+                }
+                attPart = sortedJson.toString()
+            }
+
+            val canonical = listOf(
+                "whitedesk-msg-v1",
+                tId,
+                mId,
+                senderBlind,
+                senderPub,
+                recBlind,
+                ts.toString(),
+                attPart,
+                roomKeyHex,
+                bytesToHex(sha256Bytes(body.toByteArray(Charsets.UTF_8)))
+            ).joinToString("\n")
+
+            if (!verifyUtf8WithP256(canonical, sig, senderPub)) return null
+            return OpenedRelayEnvelope(body, attKeysMap, senderBlind)
+        }
+
+        private fun decryptWda1Base64(rawB64: String, fileKeyHex: String?): String? {
+            if (rawB64.isEmpty() || fileKeyHex.isNullOrEmpty() || fileKeyHex.length != 64) return null
+            return try {
+                val rawBytes = Base64.decode(rawB64, Base64.DEFAULT)
+                if (rawBytes.size < 4 + 12 + 16) return null
+                // Check magic "WDA1"
+                if (rawBytes[0] != 0x57.toByte() || rawBytes[1] != 0x44.toByte() ||
+                    rawBytes[2] != 0x41.toByte() || rawBytes[3] != 0x31.toByte()
+                ) return null
+                val key32 = hexToBytes(fileKeyHex)
+                val ivAndCt = rawBytes.copyOfRange(4, rawBytes.size)
+                val plainBytes = aesGcmDecryptBytes(ivAndCt, key32, "WDA1".toByteArray(Charsets.UTF_8))
+                Base64.encodeToString(plainBytes, Base64.NO_WRAP)
+            } catch (e: Exception) {
+                Log.w(TAG, "decryptWda1Base64 failed: ${e.message}")
+                null
+            }
         }
 
         private fun isImageAttachment(fileName: String?, attType: String?, mimeType: String?): Boolean {
@@ -838,16 +1235,17 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
         ): NativeSealOutcome {
             val deskKey32 = getUnsealedDeskKeyBytes(context) ?: return NativeSealOutcome.DEFER_TO_FOREGROUND
             val senderBlindId = relayItem.optString("sender_blind_id", "").trim()
-            val recipientBlindId = relayItem.optString("recipient_blind_id", "").trim()
+            val expectedTicketId = relayItem.optString("ticket_id", "").trim()
+            val r2Key = relayItem.optString("attachment_r2_key", "").trim()
             val rawEncryptedPayload = relayItem.optString("encrypted_payload", "")
             if (rawEncryptedPayload.isEmpty()) return NativeSealOutcome.DEFER_TO_FOREGROUND
 
-            val decryptedPayloadStr = try {
-                decryptPairText(rawEncryptedPayload, senderBlindId, recipientBlindId)
-            } catch (e: Exception) {
-                Log.w(TAG, "Background E2EE payload decrypt failed: ${e.message}")
+            val opened = openAndVerifyRelayEnvelope(context, myBlindId, rawEncryptedPayload, expectedTicketId)
+            if (opened == null) {
+                Log.w(TAG, "Background WD1 envelope open/verify failed — deferring to foreground")
                 return NativeSealOutcome.DEFER_TO_FOREGROUND
             }
+            val decryptedPayloadStr = opened.body
 
             val payloadData = try {
                 JSONObject(decryptedPayloadStr)
@@ -865,13 +1263,13 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
             }
 
             val decryptedR2B64: String? = if (!rawR2Base64.isNullOrEmpty()) {
-                try {
-                    val res = decryptR2Base64(rawR2Base64, senderBlindId, recipientBlindId)
-                    if (res.isEmpty()) return NativeSealOutcome.DEFER_TO_FOREGROUND else res
-                } catch (e: Exception) {
-                    Log.w(TAG, "Background R2 attachment decrypt failed: ${e.message}")
+                val fileKeyHex = opened.attachmentKeys[r2Key]
+                val res = decryptWda1Base64(rawR2Base64, fileKeyHex)
+                if (res.isNullOrEmpty()) {
+                    Log.w(TAG, "Background WDA1 attachment decrypt failed — deferring to foreground")
                     return NativeSealOutcome.DEFER_TO_FOREGROUND
                 }
+                res
             } else {
                 null
             }
@@ -1118,6 +1516,22 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
     }
 
     override fun getName(): String = "VaultPackModule"
+
+    @ReactMethod
+    fun sealIdentityKey(privateKeyHex: String, publicKeyHex: String, blindId: String, promise: Promise) {
+        try {
+            val cleanPriv = privateKeyHex.trim().lowercase()
+            if (cleanPriv.length != 64) {
+                promise.resolve(false)
+                return
+            }
+            val privBytes = hexToBytes(cleanPriv)
+            val ok = sealIdentityKeyBytes(reactContext, privBytes, publicKeyHex, blindId)
+            promise.resolve(ok)
+        } catch (e: Exception) {
+            promise.reject("SEAL_ID_ERR", e.message, e)
+        }
+    }
 
     @ReactMethod
     fun sealDeskKey(deskKeyHex: String, isPrivilegedMonitor: Boolean, promise: Promise) {

@@ -161,7 +161,12 @@ class DeskVaultDb {
       }
 
       this.db = database;
-      this.hydrateTempFtsSync(database);
+      // Defer RAM-only TEMP FTS5 hydration until after initial ticket list renders (0ms boot)
+      setTimeout(() => {
+        if (this.db && !this.ftsHydrated) {
+          this.hydrateTempFtsSync(this.db);
+        }
+      }, 150);
       return database;
     })();
 
@@ -280,6 +285,9 @@ class DeskVaultDb {
     const matchExpr = buildFtsMatchQuery(query);
     if (!matchExpr) return null;
     try {
+      if (!this.ftsHydrated) {
+        this.hydrateTempFtsSync(this.db);
+      }
       this.syncBackgroundUnindexedFtsSync();
       const rows = this.db.getAllSync<{ ticket_id: string }>(
         `SELECT DISTINCT ticket_id FROM temp.messages_fts WHERE temp.messages_fts MATCH ? LIMIT 500`,

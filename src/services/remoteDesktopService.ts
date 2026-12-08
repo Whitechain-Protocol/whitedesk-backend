@@ -8,6 +8,13 @@ import { P2P_STUN_SERVERS } from './voice/types';
 import { diagnosticRecorder } from './diagnosticRecorder';
 import { i18nService } from './i18nService';
 import { WhiteDeskCrypto } from '../whitedesk-sdk';
+import {
+  csprngHex,
+  signRemoteDesktopPacket,
+  verifyRemoteDesktopPacket,
+} from '../whitedesk-sdk/core/wdEnvelopeCrypto';
+import { CryptoService } from './cryptoService';
+import { keystoreTicketVault } from './keystoreTicketVault';
 import { InWhiteRingtone } from '../../modules/inwhite-ringtone';
 import { NotificationService } from './notificationService';
 import { helpDeskLicenseService } from './helpdesk/helpDeskLicenseService';
@@ -59,6 +66,12 @@ class RemoteDesktopService {
   private handledAnswerSdp: boolean = false;
   private cachedOfferSdp: string | null = null;
   private frameSeq: number = 0;
+
+  // K4 Remote Desktop Cryptographic Command Signing & Verification State
+  private sessionId: string = '';
+  private cmdSeq: number = 0;
+  private lastVerifiedCmdSeq: number = 0;
+  private expectedAdminBlindId: string | null = null;
 
   public subscribe(listener: SessionListener): () => void {
     this.listeners.add(listener);
@@ -355,6 +368,8 @@ class RemoteDesktopService {
 
     this.handledOfferSdp = false;
     this.handledAnswerSdp = false;
+    this.sessionId = csprngHex(12);
+    this.cmdSeq = 0;
 
     // 1. Modalı ANINDA aç ve kullanıcıya hissettir (0ms gecikme)
     this.currentSession = {
@@ -646,6 +661,17 @@ class RemoteDesktopService {
 
     const hasAccess = await this.isNativeAccessibilityEnabled();
     this.handledAnswerSdp = false;
+    this.lastVerifiedCmdSeq = 0;
+    this.expectedAdminBlindId = null;
+    try {
+      const tickets = await keystoreTicketVault.getTickets();
+      const matched = tickets.find(
+        (t) => String(t.id || '').replace(/^#/, '').toLowerCase().trim() === cleanIncoming
+      );
+      if (matched?.assigned_admin_blind_id && matched.assigned_admin_blind_id !== 'unassigned') {
+        this.expectedAdminBlindId = WhiteDeskCrypto.generateBlindId(matched.assigned_admin_blind_id);
+      }
+    } catch {}
     const nowTs = Math.max(this.lastHandledInviteTs, inviteTs || 0, Date.now());
     this.lastHandledInviteTs = nowTs;
     this.handledTicketTimestamps.set(cleanIncoming, nowTs);
@@ -901,24 +927,28 @@ class RemoteDesktopService {
   }
 
   /**
-   * 4. ADMIN: Canlı ekran üzerinde dokunma (tap) veya sürükleme (swipe) gönderir (<5ms P2P)
+   * K4: Signs every outgoing remote control input packet with the admin's P-256 private key,
+   * binding ticketId, sessionId, monotonic seq, and timestamp.
    */
-  public async sendRemoteTap(normX: number, normY: number): Promise<void> {
+  private async dispatchSignedRdInput(payload: Record<string, any>): Promise<void> {
     if (!this.currentSession || this.currentSession.role !== 'admin') return;
-    const clampedX = Math.max(0.01, Math.min(0.99, normX));
-    const clampedY = Math.max(0.01, Math.min(0.99, normY));
-
-    const cmd = {
-      type: 'rd_input',
-      action: 'tap',
-      x: clampedX,
-      y: clampedY,
-      timestamp: Date.now(),
-    };
+    const identity = await CryptoService.ensureDeviceIdentity();
+    const seq = ++this.cmdSeq;
+    const signedCmd = signRemoteDesktopPacket(
+      {
+        ...payload,
+        type: 'rd_input',
+        ticketId: this.currentSession.ticketId,
+        sessionId: this.sessionId || this.currentSession.roomName,
+        seq,
+        timestamp: Date.now(),
+      },
+      identity.privateKeyHex
+    );
 
     if (this.isP2pOpen && this.dataChannel && this.dataChannel.readyState === 'open') {
       try {
-        this.dataChannel.send(JSON.stringify(cmd));
+        this.dataChannel.send(JSON.stringify(signedCmd));
         return;
       } catch {}
     }
@@ -927,9 +957,19 @@ class RemoteDesktopService {
       this.currentSession.roomName,
       'caller',
       'offer',
-      JSON.stringify(cmd),
+      JSON.stringify(signedCmd),
       'rd_input'
     );
+  }
+
+  /**
+   * 4. ADMIN: Canlı ekran üzerinde dokunma (tap) veya sürükleme (swipe) gönderir (<5ms P2P)
+   */
+  public async sendRemoteTap(normX: number, normY: number): Promise<void> {
+    if (!this.currentSession || this.currentSession.role !== 'admin') return;
+    const clampedX = Math.max(0.01, Math.min(0.99, normX));
+    const clampedY = Math.max(0.01, Math.min(0.99, normY));
+    await this.dispatchSignedRdInput({ action: 'tap', x: clampedX, y: clampedY });
   }
 
   public async sendRemoteSwipe(
@@ -944,137 +984,49 @@ class RemoteDesktopService {
     const sy = Math.max(0.01, Math.min(0.99, startY));
     const ex = Math.max(0.01, Math.min(0.99, endX));
     const ey = Math.max(0.01, Math.min(0.99, endY));
-
-    const cmd = {
-      type: 'rd_input',
-      action: 'swipe',
-      x: sx,
-      y: sy,
-      endX: ex,
-      endY: ey,
-      durationMs,
-      timestamp: Date.now(),
-    };
-
-    if (this.isP2pOpen && this.dataChannel && this.dataChannel.readyState === 'open') {
-      try {
-        this.dataChannel.send(JSON.stringify(cmd));
-        return;
-      } catch {}
-    }
-
-    await apiClient.publishFastSignal(
-      this.currentSession.roomName,
-      'caller',
-      'offer',
-      JSON.stringify(cmd),
-      'rd_input'
-    );
+    await this.dispatchSignedRdInput({ action: 'swipe', x: sx, y: sy, endX: ex, endY: ey, durationMs });
   }
 
   public async sendRemoteLongPress(normX: number, normY: number): Promise<void> {
     if (!this.currentSession || this.currentSession.role !== 'admin') return;
-    const cmd = {
-      type: 'rd_input',
-      action: 'long_press',
-      x: normX,
-      y: normY,
-      timestamp: Date.now(),
-    };
-
-    if (this.isP2pOpen && this.dataChannel && this.dataChannel.readyState === 'open') {
-      try {
-        this.dataChannel.send(JSON.stringify(cmd));
-        return;
-      } catch {}
-    }
-
-    await apiClient.publishFastSignal(
-      this.currentSession.roomName,
-      'caller',
-      'offer',
-      JSON.stringify(cmd),
-      'rd_input'
-    );
+    await this.dispatchSignedRdInput({ action: 'long_press', x: normX, y: normY });
   }
 
   public async sendRemoteText(text: string): Promise<void> {
     if (!this.currentSession || this.currentSession.role !== 'admin' || !text) return;
-    const cmd = {
-      type: 'rd_input',
-      action: 'type_text',
-      text,
-      timestamp: Date.now(),
-    };
-
-    if (this.isP2pOpen && this.dataChannel && this.dataChannel.readyState === 'open') {
-      try {
-        this.dataChannel.send(JSON.stringify(cmd));
-        return;
-      } catch {}
-    }
-
-    await apiClient.publishFastSignal(
-      this.currentSession.roomName,
-      'caller',
-      'offer',
-      JSON.stringify(cmd),
-      'rd_input'
-    );
+    await this.dispatchSignedRdInput({ action: 'type_text', text });
   }
 
   public async sendRemoteKey(key: string): Promise<void> {
     if (!this.currentSession || this.currentSession.role !== 'admin' || !key) return;
-    const cmd = {
-      type: 'rd_input',
-      action: 'key',
-      key,
-      timestamp: Date.now(),
-    };
-
-    if (this.isP2pOpen && this.dataChannel && this.dataChannel.readyState === 'open') {
-      try {
-        this.dataChannel.send(JSON.stringify(cmd));
-        return;
-      } catch {}
-    }
-
-    await apiClient.publishFastSignal(
-      this.currentSession.roomName,
-      'caller',
-      'offer',
-      JSON.stringify(cmd),
-      'rd_input'
-    );
+    await this.dispatchSignedRdInput({ action: 'key', key });
   }
 
   public async sendRemoteSystemKey(key: string): Promise<void> {
     if (!this.currentSession || this.currentSession.role !== 'admin') return;
-    const cmd = {
-      type: 'rd_input',
-      action: 'system_key',
-      key,
-      timestamp: Date.now(),
-    };
-
-    if (this.isP2pOpen && this.dataChannel && this.dataChannel.readyState === 'open') {
-      try {
-        this.dataChannel.send(JSON.stringify(cmd));
-        return;
-      } catch {}
-    }
-
-    await apiClient.publishFastSignal(
-      this.currentSession.roomName,
-      'caller',
-      'offer',
-      JSON.stringify(cmd),
-      'rd_input'
-    );
+    await this.dispatchSignedRdInput({ action: 'system_key', key });
   }
 
   private async executeIncomingRemoteCommand(cmd: any): Promise<void> {
     if (Platform.OS !== 'android') return;
+    if (!this.currentSession || this.currentSession.role !== 'user' || this.currentSession.status !== 'active') {
+      return;
+    }
+
+    // K4: Cryptographically verify P-256 signature, ticketId binding, assigned admin identity, and monotonic seq!
+    const isValid = verifyRemoteDesktopPacket(
+      cmd,
+      this.currentSession.ticketId,
+      this.expectedAdminBlindId || '',
+      null,
+      this.lastVerifiedCmdSeq
+    );
+    if (!isValid) {
+      console.warn('[RemoteDesktopService] Rejected unverified remote input command');
+      return;
+    }
+    this.lastVerifiedCmdSeq = Number(cmd.seq || this.lastVerifiedCmdSeq);
+
     const mod = NativeModules.WhiteDeskNotificationModule;
     if (!mod) return;
 

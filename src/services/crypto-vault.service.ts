@@ -1,23 +1,16 @@
 /**
  * WhiteDesk Sovereign Zero-Knowledge Crypto Vault Service
  *
- * MİMARİ VE KRİPTOGRAFİK İLKELER:
- * 1. Asymmetric KeyPair: 12 sözcüklü kurtarma ifadesinden (Mnemonic) türetilen anahtar çifti.
- * 2. Key Set Türevli Erişim Anahtarları: Onboarding'de oluşturulan kodlar rastgele kör ID değil,
- *    asimetrik anahtar kümesinden (Key Set: P-256 / Ed25519) türevlenen hash kodlarıdır.
- * 3. İki Kademeli Türevleme (Derivation -> Blind ID): Kullanıcı veya Yönetici bu Erişim Anahtarını
- *    girdiğinde sistem anahtardan cihaz tarafında Private/Public Key çiftini yeniden türetir
- *    (böylece biletleri E2EE çözebilir), ardından Neon DB'ye yazılacak/aranacak Blind ID'yi
- *    tek yönlü hash ile türetir. DB'de ham anahtarlar asla saklanmaz.
- * 4. Genesis Bundle: 1 Yönetici Erişim Anahtarı + 10 Kullanıcı Erişim Anahtarı paketi.
+ * MİMARİ VE KRİPTOGRAFİK İLKELER (Aşama 1–3 Güncellemesi):
+ * 1. Asymmetric KeyPair: Cihaz özel anahtarı YALNIZCA 12 sözcüklü BIP-39 kurtarma ifadesinden türetilir.
+ * 2. Yetki Kodları (Invite/Recovery Codes): Sunucuda CSPRNG 24 bayt (48 hex) olarak üretilir;
+ *    asla özel anahtar türetmek için kullanılmaz, yalnızca cihazın kendi P-256 kimliğine ROL bağlar.
+ * 3. Blind ID: Yalnızca cihazın kendi 66-hex sıkıştırılmış P-256 açık anahtarından HMAC-SHA256 ile türetilir.
  */
 
-import { CryptoService, CryptoIdentity } from './cryptoService';
-import { WhiteDeskCrypto } from '../whitedesk-sdk';
+import { CryptoService } from './cryptoService';
+import { WhiteDeskCrypto, csprngHex } from '../whitedesk-sdk';
 import { i18nService } from './i18nService';
-import { p256 } from '@noble/curves/nist.js';
-import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex, utf8ToBytes, concatBytes } from '@noble/ciphers/utils.js';
 
 export interface KeyPairVault {
   mnemonic: string;
@@ -27,26 +20,18 @@ export interface KeyPairVault {
   privateKey?: string;
 }
 
-export interface DerivedKeyVault {
-  accessKey: string;      // 60 Karakterlik Erişim Anahtarı
-  whiteId: string;        // P-256 Sıkıştırılmış Public Key Hex (E2EE Kimliği)
-  blindId: string;        // Neon DB'de aranan/yazılan tek yönlü Kör Kimlik
-  publicKey: string;      // Public Key Hex
-  privateKey: string;     // Private Key Hex (Bilet şifreleme/çözme için cihaz kasasında saklanır)
-}
-
 export interface GenesisBundle {
   tenantName: string;
   workspaceName: string;
   createdAt: number;
   founderBlindId: string;
-  adminRecoveryKey: string;      // 1 Yönetici Erişim Anahtarı (60 karakter)
-  userAccessKeys: string[];       // 10 Kullanıcı Erişim Anahtarı (60 karakter)
+  adminRecoveryKey: string;
+  userAccessKeys: string[];
 }
 
 export class CryptoVaultService {
   /**
-   * 12 Sözcüklü yeni bir kök kurtarma ifadesi ve anahtar kümesi türetir
+   * 12 Sözcüklü yeni bir kök kurtarma ifadesi ve P-256 anahtar kümesi türetir
    */
   static async generateRootVault(): Promise<KeyPairVault> {
     const mnemonic = CryptoService.generateMnemonic();
@@ -54,18 +39,18 @@ export class CryptoVaultService {
   }
 
   /**
-   * 12 Sözcükten deterministik olarak KeyPair ve 60 karakterlik Blind ID türetir
+   * 12 Sözcükten deterministik olarak P-256 KeyPair ve Blind ID türetir
    */
   static async deriveVaultFromMnemonic(mnemonic: string): Promise<KeyPairVault> {
     const cleanMnemonic = mnemonic.trim().toLowerCase();
-    const whiteId = await CryptoService.deriveWhiteId(cleanMnemonic);
-    const blindId = WhiteDeskCrypto.generateBlindId(whiteId);
+    const publicKey = CryptoService.derivePublicKeyHexFromMnemonic(cleanMnemonic);
+    const blindId = WhiteDeskCrypto.deriveBlindIdStrict(publicKey);
 
     return {
       mnemonic: cleanMnemonic,
-      whiteId,
+      whiteId: blindId,
       blindId,
-      publicKey: whiteId,
+      publicKey,
     };
   }
 
@@ -79,69 +64,30 @@ export class CryptoVaultService {
   }
 
   /**
-   * 60 Karakterlik Deterministik Erişim Anahtarı Üretir
+   * CSPRNG 48-hex kodu ön ekle üretir (yerel önizleme / sunucu yedek biçimi; gerçek tescil sunucudadır)
    */
-  static generate60CharKey(prefix: string, seed: string, index: number): string {
-    const raw = bytesToHex(sha256(utf8ToBytes(`${seed}:${prefix}:${index}:${Date.now()}`)));
-    const body = raw.substring(0, 60 - prefix.length - 1);
-    return `${prefix}_${body}`;
+  static generateCsprngPrefixedCode(prefix: string): string {
+    const cleanPrefix = prefix.replace(/_+$/, '');
+    return `${cleanPrefix}_${csprngHex(24)}`;
   }
 
   /**
-   * Erişim Anahtarından (Access Key) deterministik olarak Key Set (Private/Public Key)
-   * ve Neon DB için Blind ID türetir.
-   *
-   * Bu sayede kullanıcılar biletleri uçtan uca (E2EE) şifreleyebilir ve çözebilir;
-   * Neon DB'de ise ham erişim anahtarı değil, bu anahtardan türetilen blind_id tutulur.
+   * Kuruluş Kurulumu (Genesis Ceremony) için sunucudan dönen anahtarları paketler.
    */
-  static deriveVaultFromAccessKey(accessKey: string): DerivedKeyVault {
-    const cleanKey = accessKey.trim();
-    // Deterministik 48-byte seed türetimi
-    const seed = sha256(utf8ToBytes(`WhiteDesk_AccessKey_Seed_2026:${cleanKey}`));
-    const extendedSeed = concatBytes(seed, sha256(seed));
-    const privateKey = p256.utils.randomSecretKey(extendedSeed.subarray(0, 48));
-    const publicKey = p256.getPublicKey(privateKey, true);
-    const publicKeyHex = bytesToHex(publicKey);
-
-    // Kökten tek yönlü Kör Kimlik (Blind ID) üretimi — açık white_id asla dışarı çıkmaz
-    const blindId = WhiteDeskCrypto.generateBlindId(publicKeyHex);
-
+  static buildGenesisBundleFromServer(params: {
+    tenantName: string;
+    workspaceName: string;
+    enterpriseBlindId: string;
+    adminRecoveryKey: string;
+    userAccessKeys: string[];
+  }): GenesisBundle {
     return {
-      accessKey: cleanKey,
-      whiteId: blindId,
-      blindId,
-      publicKey: publicKeyHex,
-      privateKey: bytesToHex(privateKey),
-    };
-  }
-
-  /**
-   * Kuruluş Kurulumu (Genesis Ceremony) için 1 Yönetici ve 10 Kullanıcı Erişim Anahtarı üretir.
-   * Her anahtar bir asimetrik Key Set'ten türevlenir.
-   */
-  static generateGenesisBundle(
-    tenantName: string,
-    workspaceName: string,
-    founderBlindId: string
-  ): GenesisBundle {
-    const seed = `${founderBlindId}:${tenantName}:${Date.now()}`;
-
-    // 1 Adet 60 karakterlik Yönetici Erişim Anahtarı
-    const adminRecoveryKey = this.generate60CharKey('adm_rec', seed, 0);
-
-    // 10 Adet 60 karakterlik Kullanıcı Erişim Anahtarı
-    const userAccessKeys: string[] = [];
-    for (let i = 1; i <= 10; i++) {
-      userAccessKeys.push(this.generate60CharKey('usr_acc', seed, i));
-    }
-
-    return {
-      tenantName,
-      workspaceName,
+      tenantName: params.tenantName,
+      workspaceName: params.workspaceName,
       createdAt: Date.now(),
-      founderBlindId,
-      adminRecoveryKey,
-      userAccessKeys,
+      founderBlindId: params.enterpriseBlindId,
+      adminRecoveryKey: params.adminRecoveryKey,
+      userAccessKeys: params.userAccessKeys,
     };
   }
 
@@ -172,9 +118,6 @@ ${i18nService.t('crypto_vault.export_security_notice_body')}
 =======================================================`;
   }
 
-  /**
-   * 60 Karakterlik veya Ön Ekli Erişim Anahtarı Format Doğrulaması
-   */
   static validateRecoveryKeyFormat(key: string): boolean {
     const trimmed = key.trim();
     return trimmed.length >= 10;

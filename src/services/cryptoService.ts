@@ -1,3 +1,4 @@
+import { Platform, NativeModules } from 'react-native';
 import { SafeSecureStore } from './storageService';
 import * as Crypto from 'expo-crypto';
 import { p256 } from '@noble/curves/nist.js';
@@ -10,12 +11,36 @@ import {
 } from '@noble/ciphers/utils.js';
 import { generateMnemonic, entropyToMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
-import { WhiteDeskCrypto } from '../whitedesk-sdk';
+import {
+  WhiteDeskCrypto,
+  registerSecureRandomProvider,
+  computeBlindIdFromPublicKey,
+  isValidP256PublicKey,
+  isValidP256PrivateKey,
+  createSignedRequestHeaders,
+  SignedRequestHeaders,
+} from '../whitedesk-sdk';
+
 export { WhiteDeskCrypto };
+
+// Register Expo CSPRNG for all @noble / WD1 operations on Hermes & React Native
+registerSecureRandomProvider((length: number) => {
+  try {
+    return Crypto.getRandomBytes(length);
+  } catch {
+    const out = new Uint8Array(length);
+    if (typeof globalThis.crypto?.getRandomValues === 'function') {
+      globalThis.crypto.getRandomValues(out);
+      return out;
+    }
+    throw new Error('ERR_EXPO_CSPRNG_FAILED');
+  }
+});
 
 const SECURE_STORE_KEYS = {
   MNEMONIC: 'inwhite_mnemonic',
   WHITE_ID: 'inwhite_id',
+  OWN_WHITE_ID: 'whitedesk_own_white_id',
   IS_REGISTERED: 'inwhite_is_registered',
   PRIVATE_KEY: 'inwhite_private_key',
   PUBLIC_KEY: 'inwhite_public_key',
@@ -26,6 +51,18 @@ export interface CryptoIdentity {
   whiteId: string;
 }
 
+let _cachedIdentity: {
+  privateKeyHex: string;
+  publicKeyHex: string;
+  blindId: string;
+} | null = null;
+let _identityInitPromise: Promise<{
+  privateKeyHex: string;
+  publicKeyHex: string;
+  blindId: string;
+}> | null = null;
+let _lastNativeSealedPubKey: string | null = null;
+
 function toHex(bytes: Uint8Array): string {
   return bytesToHex(bytes);
 }
@@ -34,67 +71,50 @@ function fromHex(hex: string): Uint8Array {
   return hexToBytes(hex.replace(/^0x/i, ''));
 }
 
-/**
- * Derives the P-256 key pair deterministically from the 12-word BIP39 mnemonic.
- *
- *   seed       = mnemonicToSeedSync(mnemonic)      (64 bytes, PBKDF2-HMAC-SHA512)
- *   privateKey = randomSecretKey(seed[0..48])      (32 bytes, valid P-256 scalar)
- *   publicKey  = p256.getPublicKey(privateKey, compressed=true) (33 bytes)
- *
- * randomSecretKey expects exactly 48 bytes (groupLen + ceil(groupLen/2)). The
- * BIP39 seed is 64 bytes of uniform PBKDF2 output; its first 48 bytes retain
- * all 128 bits of mnemonic entropy and remain fully deterministic.
- *
- * The public key (hex) IS the identity/whiteId, so sharing your whiteId is also
- * sharing the public key needed for E2EE — no separate key exchange required.
- */
-function deriveKeyPairFromMnemonic(mnemonic: string): {
+export function deriveKeyPairFromMnemonic(mnemonic: string): {
   privateKey: Uint8Array;
   publicKey: Uint8Array;
 } {
-  const seed = mnemonicToSeedSync(mnemonic);
+  const seed = mnemonicToSeedSync(mnemonic.trim().toLowerCase());
   const privateKey = p256.utils.randomSecretKey(seed.subarray(0, 48));
   const publicKey = p256.getPublicKey(privateKey, true);
   return { privateKey, publicKey };
 }
 
-function whiteIdFromPublicKey(publicKey: Uint8Array): string {
-  const cleanId = toHex(publicKey).trim().toLowerCase();
-  return WhiteDeskCrypto.generateBlindId(cleanId);
+function blindIdFromPublicKey(publicKey: Uint8Array): string {
+  const pubHex = toHex(publicKey).trim().toLowerCase();
+  return computeBlindIdFromPublicKey(pubHex);
 }
 
-/**
- * inWhite cryptographic core.
- *
- * Identity is the compressed NIST P-256 public key (66 hex chars), derived
- * deterministically from the mnemonic. The private key never leaves the
- * hardware-backed SecureStore. A shared secret is derived per peer via ECDH and
- * mixed with a domain separator (SHA-256) to produce the AES-256-GCM chat key
- * and the AES-256-XTS call secret.
- */
+function syncNativeAndroidIdentityKey(privateKeyHex: string, publicKeyHex: string, blindId: string): void {
+  if (Platform.OS !== 'android') return;
+  if (_lastNativeSealedPubKey === publicKeyHex) return;
+  try {
+    const mod = NativeModules.VaultPackModule;
+    if (mod && typeof mod.sealIdentityKey === 'function') {
+      void Promise.resolve(mod.sealIdentityKey(privateKeyHex, publicKeyHex, blindId))
+        .then(() => {
+          _lastNativeSealedPubKey = publicKeyHex;
+        })
+        .catch(() => {});
+    }
+  } catch {}
+}
+
 export const CryptoService = {
   /* ------------------------------------------------------------------ */
-  /* Identity / mnemonic                                                 */
+  /* Identity / 12-word BIP-39 Mnemonic                                  */
   /* ------------------------------------------------------------------ */
 
-  /**
-   * Cryptographically secure 12-word BIP39 mnemonic.
-   * 128-bit entropy (16 bytes) + 4-bit checksum from the full 2048-word English list.
-   */
   generateMnemonic(): string {
     try {
-      const entropy = new Uint8Array(16);
-      Crypto.getRandomValues(entropy);
+      const entropy = Crypto.getRandomBytes(16);
       return entropyToMnemonic(entropy, wordlist);
     } catch {
       return generateMnemonic(wordlist, 128);
     }
   },
 
-  /**
-   * Validates a mnemonic against the BIP39 wordlist and checksum.
-   * Used by the restore/import flow to reject mistyped seed words.
-   */
   validateMnemonic(mnemonic: string): boolean {
     try {
       return validateMnemonic(mnemonic.trim().toLowerCase(), wordlist);
@@ -103,24 +123,33 @@ export const CryptoService = {
     }
   },
 
-  /**
-   * Derives the public-key identity (whiteId) from the mnemonic seed.
-   * whiteId == compressed P-256 public key (66 lowercase hex chars).
-   */
   async deriveWhiteId(mnemonic: string): Promise<string> {
     const { publicKey } = deriveKeyPairFromMnemonic(mnemonic);
-    return whiteIdFromPublicKey(publicKey);
+    return blindIdFromPublicKey(publicKey);
+  },
+
+  derivePublicKeyHexFromMnemonic(mnemonic: string): string {
+    const { publicKey } = deriveKeyPairFromMnemonic(mnemonic);
+    return toHex(publicKey).toLowerCase();
   },
 
   async saveIdentity(identity: CryptoIdentity): Promise<void> {
-    const { privateKey, publicKey } = deriveKeyPairFromMnemonic(identity.mnemonic);
-    const whiteId = whiteIdFromPublicKey(publicKey);
+    const cleanMnemonic = identity.mnemonic.trim().toLowerCase();
+    const { privateKey, publicKey } = deriveKeyPairFromMnemonic(cleanMnemonic);
+    const privateKeyHex = toHex(privateKey).toLowerCase();
+    const publicKeyHex = toHex(publicKey).toLowerCase();
+    const blindId = blindIdFromPublicKey(publicKey);
 
-    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.MNEMONIC, identity.mnemonic);
-    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY, toHex(privateKey));
-    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY, toHex(publicKey));
-    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.WHITE_ID, whiteId);
-    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.IS_REGISTERED, 'true');
+    _cachedIdentity = { privateKeyHex, publicKeyHex, blindId };
+    await Promise.all([
+      SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.MNEMONIC, cleanMnemonic),
+      SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY, privateKeyHex),
+      SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY, publicKeyHex),
+      SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.WHITE_ID, blindId),
+      SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.OWN_WHITE_ID, blindId),
+      SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.IS_REGISTERED, 'true'),
+    ]);
+    syncNativeAndroidIdentityKey(privateKeyHex, publicKeyHex, blindId);
   },
 
   async checkRegistrationStatus(): Promise<boolean> {
@@ -128,81 +157,162 @@ export const CryptoService = {
     return status === 'true';
   },
 
-  async getWhiteId(): Promise<string | null> {
-    const raw = await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.WHITE_ID);
-    if (raw && raw.trim().toLowerCase().startsWith('blind_')) {
-      return WhiteDeskCrypto.generateBlindId(raw.trim());
-    }
-    const pub = await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY);
-    if (pub && pub.trim().length > 10) {
-      const blindId = WhiteDeskCrypto.generateBlindId(pub.trim());
-      await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.WHITE_ID, blindId);
-      return blindId;
-    }
-    if (!raw) return null;
-    const blindId = WhiteDeskCrypto.generateBlindId(raw);
-    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.WHITE_ID, blindId);
-    return blindId;
-  },
-
-  async clearAllData(): Promise<void> {
-    await SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.MNEMONIC);
-    await SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.WHITE_ID);
-    await SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.IS_REGISTERED);
-    await SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY);
-    await SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY);
-    await SafeSecureStore.deleteItemAsync('user_avatar');
-  },
-
-  /* ------------------------------------------------------------------ */
-  /* ECDH key material                                                   */
-  /* ------------------------------------------------------------------ */
-
   /**
-   * Ensures the private/public key pair exists in storage.
-   * If missing, it is re-derived from the stored mnemonic (deterministic).
+   * Ensures this device possesses a genuine mnemonic-derived P-256 keypair and matching `blind_id`.
+   * If a legacy code-derived keypair exists without a mnemonic, or if stored `blind_id` does not
+   * match `computeBlindIdFromPublicKey(publicKeyHex)`, re-establishes a valid mnemonic identity.
    */
-  async ensureKeyPair(): Promise<{ publicKeyHex: string }> {
-    const existingPriv = await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY);
-    if (existingPriv) {
-      return { publicKeyHex: await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY) || '' };
+  async ensureDeviceIdentity(): Promise<{
+    privateKeyHex: string;
+    publicKeyHex: string;
+    blindId: string;
+  }> {
+    if (_cachedIdentity) {
+      syncNativeAndroidIdentityKey(
+        _cachedIdentity.privateKeyHex,
+        _cachedIdentity.publicKeyHex,
+        _cachedIdentity.blindId
+      );
+      return _cachedIdentity;
     }
+    if (_identityInitPromise) return _identityInitPromise;
 
-    const mnemonic = await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.MNEMONIC);
-    if (mnemonic) {
-      const { privateKey, publicKey } = deriveKeyPairFromMnemonic(mnemonic);
-      await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY, toHex(privateKey));
-      await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY, toHex(publicKey));
-      return { publicKeyHex: toHex(publicKey) };
+    _identityInitPromise = (async () => {
+      try {
+        const [storedPriv, storedPub, storedMnemonic, storedWhiteId, storedOwnId] =
+          await Promise.all([
+            SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY),
+            SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY),
+            SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.MNEMONIC),
+            SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.WHITE_ID),
+            SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.OWN_WHITE_ID),
+          ]);
+
+        // Case 1: Stored mnemonic exists — deterministically derive & verify keypair
+        if (storedMnemonic && this.validateMnemonic(storedMnemonic)) {
+          const { privateKey, publicKey } = deriveKeyPairFromMnemonic(storedMnemonic);
+          const privateKeyHex = toHex(privateKey).toLowerCase();
+          const publicKeyHex = toHex(publicKey).toLowerCase();
+          const blindId = computeBlindIdFromPublicKey(publicKeyHex);
+
+          if (
+            storedPriv !== privateKeyHex ||
+            storedPub !== publicKeyHex ||
+            storedWhiteId !== blindId ||
+            storedOwnId !== blindId
+          ) {
+            await Promise.all([
+              SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY, privateKeyHex),
+              SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY, publicKeyHex),
+              SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.WHITE_ID, blindId),
+              SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.OWN_WHITE_ID, blindId),
+            ]);
+          }
+          _cachedIdentity = { privateKeyHex, publicKeyHex, blindId };
+          syncNativeAndroidIdentityKey(privateKeyHex, publicKeyHex, blindId);
+          return _cachedIdentity;
+        }
+
+        // Case 2: No mnemonic stored yet (fresh install or legacy access-key session -> generate fresh 12-word mnemonic)
+        const freshMnemonic = this.generateMnemonic();
+        const { privateKey, publicKey } = deriveKeyPairFromMnemonic(freshMnemonic);
+        const privateKeyHex = toHex(privateKey).toLowerCase();
+        const publicKeyHex = toHex(publicKey).toLowerCase();
+        const blindId = computeBlindIdFromPublicKey(publicKeyHex);
+
+        await Promise.all([
+          SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.MNEMONIC, freshMnemonic),
+          SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY, privateKeyHex),
+          SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY, publicKeyHex),
+          SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.WHITE_ID, blindId),
+          SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.OWN_WHITE_ID, blindId),
+        ]);
+
+        _cachedIdentity = { privateKeyHex, publicKeyHex, blindId };
+        syncNativeAndroidIdentityKey(privateKeyHex, publicKeyHex, blindId);
+        return _cachedIdentity;
+      } finally {
+        _identityInitPromise = null;
+      }
+    })();
+
+    return _identityInitPromise;
+  },
+
+  async getWhiteId(): Promise<string | null> {
+    if (_cachedIdentity) return _cachedIdentity.blindId;
+    const [storedMnemonic, storedPub] = await Promise.all([
+      SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.MNEMONIC),
+      SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY),
+    ]);
+    if (!storedMnemonic && (!storedPub || !isValidP256PublicKey(storedPub))) {
+      return null;
     }
+    const id = await this.ensureDeviceIdentity();
+    return id.blindId;
+  },
 
-    // Safety net: no mnemonic stored yet. Generate a random pair (normal flow
-    // always calls saveIdentity first, so this path is only defensive).
-    const { secretKey, publicKey } = p256.keygen();
-    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY, toHex(secretKey));
-    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY, toHex(publicKey));
-    return { publicKeyHex: toHex(publicKey) };
+  async getPrivateKeyHex(): Promise<string> {
+    const id = await this.ensureDeviceIdentity();
+    return id.privateKeyHex;
   },
 
   async getPublicKeyHex(): Promise<string> {
-    const pub = await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY);
-    if (pub) return pub;
-    const generated = await this.ensureKeyPair();
-    return generated.publicKeyHex;
+    const id = await this.ensureDeviceIdentity();
+    return id.publicKeyHex;
+  },
+
+  async getMnemonic(): Promise<string | null> {
+    return await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.MNEMONIC);
+  },
+
+  async ensureKeyPair(): Promise<{ publicKeyHex: string }> {
+    const id = await this.ensureDeviceIdentity();
+    return { publicKeyHex: id.publicKeyHex };
+  },
+
+  async clearAllData(): Promise<void> {
+    _cachedIdentity = null;
+    _lastNativeSealedPubKey = null;
+    await Promise.all([
+      SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.MNEMONIC),
+      SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.WHITE_ID),
+      SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.OWN_WHITE_ID),
+      SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.IS_REGISTERED),
+      SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY),
+      SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY),
+      SafeSecureStore.deleteItemAsync('user_avatar'),
+    ]);
+  },
+
+  /* ------------------------------------------------------------------ */
+  /* Signed HTTP Request Helper (`whitedesk-auth-v1` — Section 7.2)      */
+  /* ------------------------------------------------------------------ */
+
+  async buildSignedHeaders(
+    method: string,
+    urlOrPath: string,
+    body?: string | Uint8Array | null
+  ): Promise<SignedRequestHeaders> {
+    const id = await this.ensureDeviceIdentity();
+    return createSignedRequestHeaders({
+      method,
+      urlOrPath,
+      body,
+      privateKeyHex: id.privateKeyHex,
+      publicKeyHex: id.publicKeyHex,
+    });
   },
 
   /* ------------------------------------------------------------------ */
   /* Merkle Root & Digital Signatures (Proof of Integrity)              */
   /* ------------------------------------------------------------------ */
 
-  /**
-   * Calculates the 256-bit Merkle Root Hash from an array of message hashes.
-   */
   calculateMerkleRoot(hashes: string[]): string {
     if (!hashes || hashes.length === 0) {
       return toHex(sha256(utf8ToBytes('empty_ticket')));
     }
-    let currentLevel = hashes.map(h => fromHex(h.replace(/^0x/i, '')));
+    let currentLevel = hashes.map((h) => fromHex(h.replace(/^0x/i, '')));
 
     while (currentLevel.length > 1) {
       const nextLevel: Uint8Array[] = [];
@@ -210,7 +320,6 @@ export const CryptoService = {
         if (i + 1 < currentLevel.length) {
           nextLevel.push(sha256(concatBytes(currentLevel[i], currentLevel[i + 1])));
         } else {
-          // Odd number of leaves: duplicate the last hash
           nextLevel.push(sha256(concatBytes(currentLevel[i], currentLevel[i])));
         }
       }
@@ -219,39 +328,31 @@ export const CryptoService = {
     return toHex(currentLevel[0]);
   },
 
-  /**
-   * Signs a string or hex digest with the device's P-256 private key.
-   */
   async signData(data: string): Promise<string> {
-    let privHex = await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY);
-    if (!privHex) {
-      await this.ensureKeyPair();
-      privHex = await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY);
+    const id = await this.ensureDeviceIdentity();
+    if (!isValidP256PrivateKey(id.privateKeyHex)) {
+      throw new Error('ERR_INVALID_P256_PRIVATE_KEY');
     }
-    const priv = fromHex(privHex!);
-    const msgBytes = utf8ToBytes(data);
-    const msgHash = sha256(msgBytes);
-    const sig = p256.sign(msgHash, priv);
-    return toHex(sig);
+    const priv = fromHex(id.privateKeyHex);
+    const msgHash = sha256(utf8ToBytes(data));
+    const sig = p256.sign(msgHash, priv, { prehash: false } as any);
+    if (sig instanceof Uint8Array) return toHex(sig);
+    if (typeof (sig as any).toCompactHex === 'function') return (sig as any).toCompactHex();
+    return toHex(sig as unknown as Uint8Array);
   },
 
-  /**
-   * Verifies a P-256 signature against data and public key.
-   */
   verifySignature(data: string, sigHex: string, publicKeyHex: string): boolean {
     try {
+      if (!isValidP256PublicKey(publicKeyHex)) return false;
       const msgHash = sha256(utf8ToBytes(data));
       const sigBytes = fromHex(sigHex);
       const pubBytes = fromHex(publicKeyHex);
-      return p256.verify(sigBytes, msgHash, pubBytes);
+      return p256.verify(sigBytes, msgHash, pubBytes, { prehash: false } as any) === true;
     } catch {
       return false;
     }
   },
 
-  /**
-   * Generates a cryptographic Proof of Integrity receipt for a resolved ticket.
-   */
   async generateProofOfIntegrityReceipt(params: {
     ticketId: string;
     tenantBlindId: string;
@@ -283,9 +384,6 @@ export const CryptoService = {
     };
   },
 
-  /**
-   * Permanently destroys the ticket's session key in local secure storage.
-   */
   async destroyTicketSessionKey(ticketId: string): Promise<void> {
     try {
       await SafeSecureStore.deleteItemAsync(`ticket_session_key_${ticketId}`);

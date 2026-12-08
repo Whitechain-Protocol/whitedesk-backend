@@ -4,7 +4,8 @@ import { apiClient } from '../apiClient';
 import { WhiteDeskCrypto } from '../../whitedesk-sdk';
 import { i18nService } from '../i18nService';
 import { BRAND } from '../../config/brand';
-import { executeSql, escapeSqlString, generateTicketId } from './db';
+import { signedApiFetch, generateTicketId } from './db';
+import { csprngHex } from '../../whitedesk-sdk/core/wdEnvelopeCrypto';
 import {
   CURRENT_APP_ID,
   HelpDeskTicket,
@@ -46,10 +47,14 @@ export const helpDeskTicketService = {
       const adminRole = (callerRole && callerRole !== 'none') ? callerRole : await helpDeskAuthService.getAdminRole(ownWhiteId);
       const isFounder = adminRole === 'founder' || (adminRole as string) === 'master';
       const isGlobalAdmin = adminRole === 'global_admin';
-      const adminEnt = await helpDeskAuthService.getAdminEnterprise();
-      const effectiveTenant = (activeTenantBlindId && activeTenantBlindId !== 'all')
-        ? activeTenantBlindId 
-        : adminEnt.enterpriseBlindId;
+      let effectiveTenant =
+        activeTenantBlindId && activeTenantBlindId !== 'all'
+          ? activeTenantBlindId
+          : undefined;
+      if (!effectiveTenant && !isFounder) {
+        const adminEnt = await helpDeskAuthService.getAdminEnterprise();
+        effectiveTenant = adminEnt.enterpriseBlindId || undefined;
+      }
 
       if (isFounder) {
         if (activeTenantBlindId && activeTenantBlindId !== 'all') {
@@ -160,6 +165,7 @@ export const helpDeskTicketService = {
                 downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
                   senderBlindId: item.sender_blind_id,
                   recipientBlindId: item.recipient_blind_id,
+                  fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
                 });
               } catch (r2Err) {
                 console.warn('[HelpDeskTicketService] getTicketMessages R2 fetch error:', r2Err);
@@ -416,12 +422,13 @@ export const helpDeskTicketService = {
 
         const effectiveR2Recipient = isDiscussion ? (finalEnterpriseBlindId || 'default') : targetRecipientBlindId;
         let attachmentR2Key: string | null = null;
+        let attachmentFileKeyHex: string | null = null;
         let attachmentTotalBytes = 0;
         const attachmentCount = Array.isArray(attachmentsList) && attachmentsList.length > 0
           ? attachmentsList.length
           : (attachment?.data ? 1 : 0);
         if (attachment?.data) {
-          console.log(`[HelpDeskTicketService] Encrypting & offloading attachment to Cloudflare R2 (AES-256-GCM)...`);
+          console.log(`[HelpDeskTicketService] Encrypting & offloading attachment to Cloudflare R2 (WDA1 AES-256-GCM)...`);
           const r2Upload = await apiClient.uploadRelayAttachmentBase64(
             attachment.data,
             'application/octet-stream',
@@ -435,12 +442,14 @@ export const helpDeskTicketService = {
           );
           if (r2Upload.success && r2Upload.r2_key) {
             attachmentR2Key = r2Upload.r2_key;
+            attachmentFileKeyHex = r2Upload.fileKeyHex || null;
             attachmentTotalBytes = Number(r2Upload.total_size || 0);
             console.log(`[HelpDeskTicketService] Encrypted attachment uploaded to R2 successfully:`, attachmentR2Key);
           } else {
             console.warn('[HelpDeskTicketService] R2 attachment upload warning:', r2Upload.error);
           }
         }
+        const attachmentKeysMap = attachmentR2Key && attachmentFileKeyHex ? { [attachmentR2Key]: attachmentFileKeyHex } : undefined;
 
         const sanitizedAttachments = attachmentsList ? attachmentsList.map((a: any) => ({ name: a.name, type: a.type, data: '' })) : undefined;
         const relayPayload = JSON.stringify({
@@ -464,33 +473,18 @@ export const helpDeskTicketService = {
         });
 
         if (isDiscussion) {
-          // 📡 MİMARİ KARAR: Shared Room Key + pending_admins Modeli (Sıfır İz / E2EE / Minimum D1 Yazma)
-          // Tartışma için tek bir oda anahtarı (Room_Key) üretilir veya mevcut anahtar kullanılır.
-          // D1 transient_messages tablosuna TEK BİR SATIR eklenir; tüm adminler için key_envelopes ve pending_admins oluşturulur.
+          // 📡 MİMARİ KARAR: WD1M Multi-Recipient ECDH Envelope + pending_admins (Zero Plaintext Room Keys — A10)
           try {
             const entAdmins = await helpDeskStationService.getEnterpriseAdmins(finalEnterpriseBlindId);
             const otherAdmins = entAdmins.filter(adm => adm.blind_id && adm.blind_id !== blindId);
             const pendingAdminsList = otherAdmins.map(adm => adm.blind_id);
+            const roomKeyHex = csprngHex(32);
 
-            // 1. Simetrik 256-bit Oda Anahtarı (Room_Key) Üret
-            const roomKeyHex = Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-
-            // 2. Her admin için zarflama (Key Envelopes)
-            const keyEnvelopes: Array<{ admin_blind_id: string; encrypted_room_key: string }> = [];
-            for (const adm of otherAdmins) {
-              keyEnvelopes.push({
-                admin_blind_id: adm.blind_id,
-                encrypted_room_key: roomKeyHex,
-              });
-            }
-
-            // 3. Mesajı tek oda anahtarıyla şifrele (veya relayPayload'a ekle)
             const discussionPayload = JSON.stringify({
               ...JSON.parse(relayPayload),
               room_key: roomKeyHex,
             });
 
-            // 4. Workspace SLA süresine göre expires_at belirle
             let calculatedExpiresAt: number | undefined;
             try {
               const { keystoreConfigVault } = require('../keystoreConfigVault');
@@ -501,17 +495,18 @@ export const helpDeskTicketService = {
               calculatedExpiresAt = Date.now() + (72 * 3600 * 1000);
             }
 
-            console.log(`[HelpDeskTicketService] Sending single-row discussion to D1 relay with ${pendingAdminsList.length} pending admins (expires in: ${calculatedExpiresAt})`);
+            console.log(`[HelpDeskTicketService] Sending WD1M discussion to D1 relay with ${pendingAdminsList.length} pending admins`);
             await apiClient.sendRelayMessage({
               ticket_id: ticketId,
               ticket_type: 'discussion',
               thread_id: ticketId,
               recipient_blind_id: finalEnterpriseBlindId || 'default',
+              enterprise_blind_id: finalEnterpriseBlindId || 'default',
               sender_blind_id: blindId,
               encrypted_payload: discussionPayload,
-              key_envelopes: keyEnvelopes,
               pending_admins: pendingAdminsList,
               attachment_r2_key: attachmentR2Key,
+              attachment_keys: attachmentKeysMap,
               tenant_blind_id: finalEnterpriseBlindId || 'default',
               attachment_count: attachmentCount,
               attachment_total_bytes: attachmentTotalBytes,
@@ -522,13 +517,17 @@ export const helpDeskTicketService = {
             console.warn('[HelpDeskTicketService] discussion single-row relay error:', fanErr);
           }
         } else {
-          console.log(`[HelpDeskTicketService] Sending ticket relay -> recipient: ${targetRecipientBlindId}, sender: ${blindId}, ticket: ${ticketId}`);
+          const isUnassignedPool = newTicket.assigned_admin_blind_id === 'unassigned';
+          console.log(`[HelpDeskTicketService] Sending ticket relay -> recipient: ${targetRecipientBlindId}, unassigned: ${isUnassignedPool}, ticket: ${ticketId}`);
           const relayRes = await apiClient.sendRelayMessage({
             ticket_id: ticketId,
             recipient_blind_id: targetRecipientBlindId,
+            enterprise_blind_id: finalEnterpriseBlindId || 'default',
+            is_unassigned: isUnassignedPool,
             sender_blind_id: blindId,
             encrypted_payload: relayPayload,
             attachment_r2_key: attachmentR2Key,
+            attachment_keys: attachmentKeysMap,
             tenant_blind_id: finalEnterpriseBlindId || 'default',
             attachment_count: attachmentCount,
             attachment_total_bytes: attachmentTotalBytes,
@@ -769,12 +768,13 @@ export const helpDeskTicketService = {
 
         const effectiveR2Recipient = target?.is_discussion ? (target.enterprise_blind_id || 'default') : targetBlindId;
         let attachmentR2Key: string | null = null;
+        let replyAttachmentFileKeyHex: string | null = null;
         let replyAttachmentTotalBytes = 0;
         const replyAttachmentCount = Array.isArray(attachmentsList) && attachmentsList.length > 0
           ? attachmentsList.length
           : (attachment?.data ? 1 : 0);
         if (attachment?.data) {
-          console.log(`[HelpDeskTicketService] Encrypting & offloading reply attachment to Cloudflare R2 (AES-256-GCM)...`);
+          console.log(`[HelpDeskTicketService] Encrypting & offloading reply attachment to Cloudflare R2 (WDA1 AES-256-GCM)...`);
           const r2Upload = await apiClient.uploadRelayAttachmentBase64(
             attachment.data,
             'application/octet-stream',
@@ -788,12 +788,14 @@ export const helpDeskTicketService = {
           );
           if (r2Upload.success && r2Upload.r2_key) {
             attachmentR2Key = r2Upload.r2_key;
+            replyAttachmentFileKeyHex = r2Upload.fileKeyHex || null;
             replyAttachmentTotalBytes = Number(r2Upload.total_size || 0);
             console.log(`[HelpDeskTicketService] Encrypted reply attachment uploaded to R2:`, attachmentR2Key);
           } else {
             console.warn('[HelpDeskTicketService] R2 reply attachment upload warning:', r2Upload.error);
           }
         }
+        const replyAttachmentKeysMap = attachmentR2Key && replyAttachmentFileKeyHex ? { [attachmentR2Key]: replyAttachmentFileKeyHex } : undefined;
 
         const sanitizedAttachments = attachmentsList ? attachmentsList.map((a: any) => ({ name: a.name, type: a.type, data: '' })) : undefined;
         const relayPayload = JSON.stringify({
@@ -863,10 +865,12 @@ export const helpDeskTicketService = {
               ticket_type: 'discussion',
               thread_id: ticketId,
               recipient_blind_id: target.enterprise_blind_id || 'default',
+              enterprise_blind_id: target.enterprise_blind_id || 'default',
               sender_blind_id: blindId,
               encrypted_payload: enrichedDiscussionPayload,
               pending_admins: pendingAdminsList,
               attachment_r2_key: attachmentR2Key,
+              attachment_keys: replyAttachmentKeysMap,
               tenant_blind_id: target.enterprise_blind_id || 'default',
               attachment_count: replyAttachmentCount,
               attachment_total_bytes: replyAttachmentTotalBytes,
@@ -880,9 +884,12 @@ export const helpDeskTicketService = {
           await apiClient.sendRelayMessage({
             ticket_id: ticketId,
             recipient_blind_id: targetBlindId,
+            enterprise_blind_id: target?.enterprise_blind_id || 'default',
+            is_unassigned: !isAdmin && target?.assigned_admin_blind_id === 'unassigned',
             sender_blind_id: blindId,
             encrypted_payload: relayPayload,
             attachment_r2_key: attachmentR2Key,
+            attachment_keys: replyAttachmentKeysMap,
             tenant_blind_id: target?.enterprise_blind_id || 'default',
             attachment_count: replyAttachmentCount,
             attachment_total_bytes: replyAttachmentTotalBytes,
@@ -1080,25 +1087,16 @@ export const helpDeskTicketService = {
       } catch {}
 
       if (userBlindId) {
-        await executeSql(`
-          INSERT INTO whitedesk_user_bindings (user_blind_id, tenant_blind_id, org_id, app_id, status, created_at)
-          VALUES (
-            ${escapeSqlString(userBlindId)},
-            ${escapeSqlString(cleanEnt === 'all' ? 'default' : cleanEnt)},
-            ${escapeSqlString(cleanOrg)},
-            ${escapeSqlString(cleanApp)},
-            'active',
-            NOW()
-          )
-          ON CONFLICT (user_blind_id, tenant_blind_id, org_id) DO UPDATE 
-            SET app_id = ${escapeSqlString(cleanApp)}, status = 'active';
-        `);
-
-        await executeSql(`
-          UPDATE whitedesk_user_bindings
-          SET org_id = ${escapeSqlString(cleanOrg)}, app_id = ${escapeSqlString(cleanApp)}
-          WHERE user_blind_id = ${escapeSqlString(userBlindId)} AND tenant_blind_id = ${escapeSqlString(cleanEnt)};
-        `);
+        await signedApiFetch('/api/station/users', {
+          method: 'POST',
+          body: {
+            action: 'reassign',
+            user_blind_id: userBlindId,
+            enterprise_blind_id: cleanEnt === 'all' ? 'default' : cleanEnt,
+            org_id: cleanOrg,
+            app_id: cleanApp,
+          },
+        });
       }
 
       return true;
@@ -1120,11 +1118,13 @@ export const helpDeskTicketService = {
         await keystoreTicketVault.upsertTicket(target);
 
         try {
+          const ownBlindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
           const recipientBlindId = target.user_blind_id || target.enterprise_blind_id || 'default';
           await apiClient.sendRelayMessage({
             ticket_id: cleanId,
-            sender_blind_id: 'status_updater',
+            sender_blind_id: ownBlindId,
             recipient_blind_id: recipientBlindId,
+            enterprise_blind_id: target.enterprise_blind_id || 'default',
             encrypted_payload: JSON.stringify({
               type: 'ticket_status_update',
               ticket_id: cleanId,
@@ -1158,11 +1158,13 @@ export const helpDeskTicketService = {
         await keystoreTicketVault.upsertTicket(target);
 
         try {
+          const ownBlindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
           const recipientBlindId = target.user_blind_id || target.enterprise_blind_id || 'default';
           await apiClient.sendRelayMessage({
             ticket_id: cleanId,
-            sender_blind_id: 'status_updater',
+            sender_blind_id: ownBlindId,
             recipient_blind_id: recipientBlindId,
+            enterprise_blind_id: target.enterprise_blind_id || 'default',
             encrypted_payload: JSON.stringify({
               type: 'ticket_status_update',
               ticket_id: cleanId,
@@ -1194,11 +1196,13 @@ export const helpDeskTicketService = {
         await keystoreTicketVault.upsertTicket(target);
 
         try {
+          const ownBlindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
           const recipientBlindId = target.user_blind_id || target.enterprise_blind_id || 'default';
           await apiClient.sendRelayMessage({
             ticket_id: cleanId,
-            sender_blind_id: 'status_updater',
+            sender_blind_id: ownBlindId,
             recipient_blind_id: recipientBlindId,
+            enterprise_blind_id: target.enterprise_blind_id || 'default',
             encrypted_payload: JSON.stringify({
               type: 'ticket_status_update',
               ticket_id: cleanId,
@@ -1290,11 +1294,13 @@ export const helpDeskTicketService = {
         await keystoreTicketVault.upsertTicket(target);
 
         try {
+          const ownBlindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
           const recipientBlindId = target.user_blind_id || target.enterprise_blind_id || 'default';
           await apiClient.sendRelayMessage({
             ticket_id: cleanId,
-            sender_blind_id: 'status_updater',
+            sender_blind_id: ownBlindId,
             recipient_blind_id: recipientBlindId,
+            enterprise_blind_id: target.enterprise_blind_id || 'default',
             encrypted_payload: JSON.stringify({
               type: 'ticket_status_update',
               ticket_id: cleanId,
@@ -1471,16 +1477,21 @@ export const helpDeskTicketService = {
     orgId?: string
   ): Promise<boolean> {
     try {
-      const now = Date.now();
       const clampedScore = Math.max(1, Math.min(5, Math.round(score)));
       const safeNote = feedbackNote ? feedbackNote.trim().substring(0, 250) : '';
 
-      const q = `
-        INSERT INTO whitedesk_ticket_ratings (ticket_id, enterprise_blind_id, admin_blind_id, score, feedback_note, org_id, created_at)
-        VALUES (${escapeSqlString(ticketId)}, ${escapeSqlString(enterpriseBlindId)}, ${escapeSqlString(adminBlindId)}, ${clampedScore}, ${escapeSqlString(safeNote, true)}, ${escapeSqlString(orgId, true)}, ${now});
-      `;
-      await executeSql(q);
-      return true;
+      const res = await signedApiFetch('/api/tickets/ratings', {
+        method: 'POST',
+        body: {
+          ticket_id: ticketId,
+          enterprise_blind_id: enterpriseBlindId,
+          admin_blind_id: adminBlindId,
+          score: clampedScore,
+          feedback_note: safeNote,
+          org_id: orgId,
+        },
+      });
+      return res.ok;
     } catch (e) {
       console.warn('[HelpDeskTicketService] submitTicketRating error:', e);
       return false;
@@ -1528,27 +1539,12 @@ export const helpDeskTicketService = {
   }> {
     try {
       const isAll = isSystemWide || enterpriseBlindId === 'all' || enterpriseBlindId === 'blind_11fcac28453c3eaa3a06a5db6caf4ca1';
-      const qRatings = isAll ? `
-        SELECT r.admin_blind_id, r.score, r.feedback_note, r.org_id, r.created_at
-        FROM whitedesk_ticket_ratings r
-        ORDER BY r.created_at DESC;
-      ` : `
-        SELECT r.admin_blind_id, r.score, r.feedback_note, r.org_id, r.created_at
-        FROM whitedesk_ticket_ratings r
-        WHERE r.enterprise_blind_id = ${escapeSqlString(enterpriseBlindId)}
-        ORDER BY r.created_at DESC;
-      `;
-      const ratings = await executeSql(qRatings);
-
-      const qAdmins = isAll ? `
-        SELECT a.white_id, a.alias, a.role, a.is_active
-        FROM whitedesk_admins a;
-      ` : `
-        SELECT a.white_id, a.alias, a.role, a.is_active
-        FROM whitedesk_admins a
-        WHERE a.enterprise_blind_id = ${escapeSqlString(enterpriseBlindId)};
-      `;
-      const admins = await executeSql(qAdmins);
+      const qs = `?enterprise_blind_id=${encodeURIComponent(isAll ? 'all' : enterpriseBlindId)}`;
+      const overviewRes = await signedApiFetch<{ success?: boolean; ratings?: any[]; admins?: any[] }>(
+        `/api/tickets/ratings${qs}`
+      );
+      const ratings = Array.isArray(overviewRes.data?.ratings) ? overviewRes.data.ratings : [];
+      const admins = Array.isArray(overviewRes.data?.admins) ? overviewRes.data.admins : [];
 
       let totalTickets = 0;
       let openTickets = 0;
@@ -1846,12 +1842,14 @@ export const helpDeskTicketService = {
       void (async () => {
         try {
           let attachmentR2Key: string | null = null;
+          let diagFileKeyHex: string | null = null;
           const r2Upload = await apiClient.uploadRelayAttachmentBase64(
             diagFile.data,
             'application/json'
           );
           if (r2Upload.success && r2Upload.r2_key) {
             attachmentR2Key = r2Upload.r2_key;
+            diagFileKeyHex = r2Upload.fileKeyHex || null;
             target.attachment_r2_key = r2Upload.r2_key;
             await keystoreTicketVault.upsertTicket(target);
           }
@@ -1879,9 +1877,11 @@ export const helpDeskTicketService = {
           await apiClient.sendRelayMessage({
             ticket_id: cleanId,
             recipient_blind_id: targetBlindId,
+            enterprise_blind_id: target.enterprise_blind_id || 'default',
             sender_blind_id: blindId,
             encrypted_payload: relayPayload,
             attachment_r2_key: attachmentR2Key,
+            attachment_keys: attachmentR2Key && diagFileKeyHex ? { [attachmentR2Key]: diagFileKeyHex } : undefined,
           });
         } catch (err) {
           console.warn('[HelpDeskTicketService] attachDiagnosticToTicket relay warning:', err);
@@ -2045,6 +2045,7 @@ export const helpDeskTicketService = {
       void (async () => {
         try {
           let attachmentR2Key: string | null = null;
+          let transferFileKeyHex: string | null = null;
           if (attachment?.data) {
             const r2Upload = await apiClient.uploadRelayAttachmentBase64(
               attachment.data,
@@ -2052,6 +2053,7 @@ export const helpDeskTicketService = {
             );
             if (r2Upload.success && r2Upload.r2_key) {
               attachmentR2Key = r2Upload.r2_key;
+              transferFileKeyHex = r2Upload.fileKeyHex || null;
             }
           }
 
@@ -2072,9 +2074,11 @@ export const helpDeskTicketService = {
           await apiClient.sendRelayMessage({
             ticket_id: cleanId,
             recipient_blind_id: targetAdminBlindId,
+            enterprise_blind_id: target.enterprise_blind_id || 'default',
             sender_blind_id: ownBlindId,
             encrypted_payload: transferPayload,
             attachment_r2_key: attachmentR2Key,
+            attachment_keys: attachmentR2Key && transferFileKeyHex ? { [attachmentR2Key]: transferFileKeyHex } : undefined,
           });
         } catch (relayErr) {
           console.warn('[HelpDeskTicketService] requestTicketTransfer relay error:', relayErr);

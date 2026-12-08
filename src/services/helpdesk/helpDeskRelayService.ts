@@ -5,6 +5,8 @@ import { keystoreConfigVault } from '../keystoreConfigVault';
 import { vaultKeyManager } from '../vaultEngine/vaultKeys';
 import { remoteDesktopService } from '../remoteDesktopService';
 import { WhiteDeskCrypto } from '../../whitedesk-sdk';
+import { isWd1TextEnvelope, openAndVerifySignedRelayMessage } from '../../whitedesk-sdk/core/wdEnvelopeCrypto';
+import { CryptoService } from '../cryptoService';
 import { HelpDeskMessage, HelpDeskTicket } from './types';
 import { helpDeskAuthService } from './helpDeskAuthService';
 import { i18nService } from '../i18nService';
@@ -102,15 +104,29 @@ export const helpDeskRelayService = {
               const rawStr = await ReactNativeBlobUtil.fs.readFile(fullPath, 'utf8');
               const spooled = JSON.parse(rawStr);
               if (spooled && spooled.id && !seenItemIds.has(spooled.id)) {
-                if (typeof spooled.encrypted_payload === 'string' && spooled.encrypted_payload.startsWith('E2EE_GCM_V1:')) {
+                if (typeof spooled.encrypted_payload === 'string' && isWd1TextEnvelope(spooled.encrypted_payload)) {
                   try {
-                    spooled.encrypted_payload = WhiteDeskCrypto.decryptForPair(
-                      spooled.encrypted_payload,
-                      spooled.sender_blind_id,
-                      spooled.recipient_blind_id
-                    );
+                    const privHex = await CryptoService.getPrivateKeyHex();
+                    if (!privHex) {
+                      spooled._decryptFailed = true;
+                    } else {
+                      const opened = openAndVerifySignedRelayMessage({
+                        ownBlindId,
+                        ownPrivateKeyHex: privHex,
+                        envelope: spooled.encrypted_payload,
+                        expectedTicketId: spooled.ticket_id,
+                        allowedLogicalRecipients: Array.from(recipientIdsToCheck),
+                      });
+                      if (opened && typeof opened.body === 'string') {
+                        spooled.encrypted_payload = opened.body;
+                        spooled._attachmentKeys = opened.attachmentKeys;
+                        spooled._verifiedSenderBlindId = opened.senderBlindId;
+                      } else {
+                        spooled._decryptFailed = true;
+                      }
+                    }
                   } catch (decErr) {
-                    console.warn('[helpDeskRelayService] Native spool E2EE decrypt failed:', spooled.id, decErr);
+                    console.warn('[helpDeskRelayService] Native spool WD1 decrypt failed:', spooled.id, decErr);
                     spooled._decryptFailed = true;
                   }
                 }
@@ -189,6 +205,7 @@ export const helpDeskRelayService = {
                   downloadedBase64 = relayClient.decryptSpooledR2Base64(item._spooled_r2_base64, {
                     senderBlindId: item.sender_blind_id,
                     recipientBlindId: item.recipient_blind_id,
+                    fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
                   });
                 } else {
                   try {
@@ -196,6 +213,7 @@ export const helpDeskRelayService = {
                     downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
                       senderBlindId: item.sender_blind_id,
                       recipientBlindId: item.recipient_blind_id,
+                      fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
                     });
                   } catch (r2Err) {
                     console.warn('[helpDeskRelayService] Failed to download R2 attachment:', r2Err);
@@ -276,6 +294,7 @@ export const helpDeskRelayService = {
                   downloadedBase64 = relayClient.decryptSpooledR2Base64(item._spooled_r2_base64, {
                     senderBlindId: item.sender_blind_id,
                     recipientBlindId: item.recipient_blind_id,
+                    fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
                   });
                 } else {
                   try {
@@ -283,6 +302,7 @@ export const helpDeskRelayService = {
                     downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
                       senderBlindId: item.sender_blind_id,
                       recipientBlindId: item.recipient_blind_id,
+                      fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
                     });
                   } catch (r2Err) {
                     console.warn('[helpDeskRelayService] Failed to download reply R2 attachment:', r2Err);

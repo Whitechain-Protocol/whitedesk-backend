@@ -9,6 +9,15 @@
  */
 
 import { sendFcmPushNotification } from './fcm';
+import {
+  authenticateSignedRequest,
+  canCallerAccessTenant,
+  canCallerManageTenant,
+  isWd1TextEnvelope,
+  purgeExpiredCodesAndPreregs,
+  WDRUN_DEFAULT_CODE_WRAP_PUBKEY,
+} from './securityAuth';
+import { handleAuthorityAndStationRoutes } from './authorityApi';
 
 const WORKER_LOCALES: Record<string, Record<string, Record<string, string>>> = {
   tr: {
@@ -104,6 +113,7 @@ export interface Env {
   METERED_APP_NAME?: string;
   METERED_API_KEY?: string;
   WDRUN_ADMIN_SECRET?: string;
+  WDRUN_CODE_PUBKEY?: string;
 }
 
 export type AuthActionType = 'PROMOTE' | 'REVOKE';
@@ -349,8 +359,61 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
     // Kolon ekleme geçişi (var olan tablolara eklemek için güvenli ALTER TABLE)
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN ticket_type TEXT DEFAULT 'ticket'`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN thread_id TEXT`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN enterprise_blind_id TEXT`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN org_id TEXT`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN app_id TEXT`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN category TEXT`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN is_unassigned INTEGER DEFAULT 0`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN needs_reencrypt_for TEXT`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN sender_pub_key TEXT`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN key_envelopes TEXT`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN pending_admins TEXT`).run(); } catch {}
+
+    try {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS whitedesk_public_keys (
+          blind_id TEXT PRIMARY KEY,
+          pub_key TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        )
+      `).run();
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS whitedesk_request_nonces (
+          nonce TEXT PRIMARY KEY,
+          blind_id TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        )
+      `).run();
+      await db.prepare(`CREATE INDEX IF NOT EXISTS idx_whitedesk_nonces_created ON whitedesk_request_nonces(created_at)`).run();
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS whitedesk_admin_preregistrations (
+          pre_reg_id TEXT PRIMARY KEY,
+          enterprise_blind_id TEXT NOT NULL,
+          alias TEXT NOT NULL,
+          org_id TEXT DEFAULT 'default',
+          app_id TEXT DEFAULT 'all',
+          categories TEXT DEFAULT '["all"]',
+          expires_at INTEGER NOT NULL,
+          created_by TEXT,
+          created_at INTEGER NOT NULL
+        )
+      `).run();
+      try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN authority_sig TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN signed_by_blind_id TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN signed_by_pub_key TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN signed_at INTEGER`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_user_bindings ADD COLUMN pub_key TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_approvals ADD COLUMN candidate_pub_key TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_recovery_hashes ADD COLUMN code_prefix TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_recovery_hashes ADD COLUMN invited_alias TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_recovery_hashes ADD COLUMN pre_reg_id TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_recovery_hashes ADD COLUMN wdrun_sealed_code TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_recovery_hashes ADD COLUMN target_blind_id TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_recovery_hashes ADD COLUMN claim_tx_id TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_recovery_hashes ADD COLUMN created_by_blind_id TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE ephemeral_signals ADD COLUMN caller_blind_id TEXT`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE ephemeral_signals ADD COLUMN callee_blind_id TEXT`).run(); } catch {}
+    } catch {}
 
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS ephemeral_signals (
@@ -812,7 +875,8 @@ export default {
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Blind-ID, x-white-id',
+      'Access-Control-Allow-Headers':
+        'Content-Type, Authorization, X-Blind-ID, x-white-id, X-Admin-Secret, X-WD-Blind-Id, X-WD-Public-Key, X-WD-Timestamp, X-WD-Nonce, X-WD-Signature, X-Chunk-Key, X-Tenant-Blind-Id, X-Total-Bytes, X-Attachment-Count, X-Actor-Blind-Id, X-Actor-Role, X-Client-Platform',
     };
 
     if (request.method === 'OPTIONS') {
@@ -839,7 +903,35 @@ export default {
     }
 
     // =========================================================================
-    // 0.5 SOVEREIGN D1 SQL GATEWAY (/api/d1/query, /api/sql, /sql) + AUDIT LOGS
+    // 0.2 AUTHORITY, PROVISIONING & UNIFIED CODE ENDPOINTS (Phase 1 & 2)
+    // =========================================================================
+    if (env.DB) {
+      const isAdminSecretValid = await isAdminSecretAuthorized(request, env);
+      if (
+        url.pathname.startsWith('/api/auth/') ||
+        url.pathname.startsWith('/api/codes/') ||
+        url.pathname.startsWith('/api/enterprises/') ||
+        url.pathname.startsWith('/api/station/') ||
+        url.pathname.startsWith('/api/license/') ||
+        url.pathname.startsWith('/api/keys/') ||
+        url.pathname.startsWith('/api/tickets/ratings')
+      ) {
+        await ensureD1Schema(env.DB);
+        const authRes = await handleAuthorityAndStationRoutes({
+          request,
+          url,
+          db: env.DB,
+          corsHeaders,
+          isAdminSecretValid,
+          wdrunWrapPubKeyHex: env.WDRUN_CODE_PUBKEY || WDRUN_DEFAULT_CODE_WRAP_PUBKEY,
+        });
+        if (authRes) return authRes;
+      }
+    }
+
+    // =========================================================================
+    // 0.5 SOVEREIGN D1 SQL GATEWAY (/api/sql, /sql — X-Admin-Secret ONLY) + AUDIT LOGS
+    //     NOTE: /api/d1/query is permanently removed (K1 / B7).
     // =========================================================================
     if (request.method === 'GET' && (url.pathname === '/audit/logs' || url.pathname === '/api/audit/logs')) {
       if (!(await isAdminSecretAuthorized(request, env))) {
@@ -941,8 +1033,16 @@ export default {
       }
     }
 
-    if (request.method === 'POST' && (url.pathname === '/api/d1/query' || url.pathname === '/api/sql' || url.pathname === '/sql')) {
-      if ((url.pathname === '/api/sql' || url.pathname === '/sql') && !(await isAdminSecretAuthorized(request, env))) {
+    // K1 / B7: /api/d1/query permanently removed — return 404
+    if (url.pathname === '/api/d1/query') {
+      return new Response(JSON.stringify({ error: 'Not Found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      });
+    }
+
+    if (request.method === 'POST' && (url.pathname === '/api/sql' || url.pathname === '/sql')) {
+      if (!(await isAdminSecretAuthorized(request, env))) {
         return new Response(JSON.stringify({ error: 'Unauthorized: X-Admin-Secret required' }), {
           status: 401,
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -977,102 +1077,35 @@ export default {
     }
 
     // =========================================================================
-    // 1. CLAIM API: SuperAdmin Root & Admin/Tenant Verification (D1 Native)
-    // =========================================================================
-    if (request.method === 'POST' && url.pathname === '/api/claim') {
-      try {
-        if (!env.DB) throw new Error('D1 DB binding unavailable');
-        const body = (await request.json()) as { code?: string; whiteId?: string };
-        if (!body.code) {
-          return new Response(JSON.stringify({ success: false, error: 'Code or Hash required' }), {
-            status: 400,
-            headers: { 'Content-Type': 'application/json', ...corsHeaders },
-          });
-        }
-
-        const cleanCode = String(body.code).trim();
-        const founderHash = env.FOUNDER_CLAIM_HASH || 'whitedesk_founder_root_key_2026';
-
-        // 1. TheWhite Root Check
-        if (cleanCode === founderHash) {
-          return new Response(
-            JSON.stringify({
-              success: true,
-              role: 'founder',
-              enterpriseBlindId: 'thewhite',
-              alias: 'TheWhite',
-              message: workerI18n('push_notifications.claim_root_granted'),
-            }),
-            { headers: { 'Content-Type': 'application/json', ...corsHeaders } }
-          );
-        }
-
-        // 2. D1 Database Check (whitedesk_admins & whitedesk_enterprises)
-        const adm = await env.DB.prepare(`
-          SELECT white_id, enterprise_blind_id, alias, role, is_active
-          FROM whitedesk_admins
-          WHERE (white_id = ? OR blind_id = ? OR enterprise_blind_id = ?) AND is_active = 1
-          LIMIT 1
-        `).bind(cleanCode, cleanCode, cleanCode).first<any>();
-
-        if (adm) {
-          return new Response(
-            JSON.stringify({
-              success: true,
-              role: adm.role || 'admin',
-              enterpriseBlindId: adm.enterprise_blind_id,
-              alias: adm.alias,
-              message: workerI18n('push_notifications.claim_admin_restored'),
-            }),
-            { headers: { 'Content-Type': 'application/json', ...corsHeaders } }
-          );
-        }
-
-        const tenant = await env.DB.prepare(`
-          SELECT enterprise_blind_id, name
-          FROM whitedesk_enterprises
-          WHERE enterprise_blind_id = ?
-          LIMIT 1
-        `).bind(cleanCode).first<any>();
-
-        if (tenant) {
-          return new Response(
-            JSON.stringify({
-              success: true,
-              role: 'user',
-              enterpriseBlindId: tenant.enterprise_blind_id,
-              tenantName: tenant.name,
-              message: workerI18n('push_notifications.claim_user_restored'),
-            }),
-            { headers: { 'Content-Type': 'application/json', ...corsHeaders } }
-          );
-        }
-
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: workerI18n('push_notifications.claim_code_not_recognized'),
-          }),
-          { status: 404, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
-        );
-      } catch (err: any) {
-        return new Response(JSON.stringify({ success: false, error: err.message }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json', ...corsHeaders },
-        });
-      }
-    }
-
-    // =========================================================================
-    // 2. CLOUDFLARE CALLS SFU WEBRTC SESSIONS (/api/calls)
+    // 2. CLOUDFLARE CALLS SFU WEBRTC SESSIONS (/api/calls — Signed Auth Required, O3)
     // =========================================================================
     if (request.method === 'POST' && url.pathname === '/api/calls') {
       try {
-        const appId = env.CLOUDFLARE_CALLS_APP_ID || 'e81173f440f51e9dfd0bebc66362b7bf';
-        const appSecret = env.CLOUDFLARE_CALLS_APP_SECRET || 'd0b678434102304cb306039a44f5a8ac2f3232b3a7f9a0bd26d9ac3c77b979dd';
+        if (!env.DB) {
+          return new Response(JSON.stringify({ error: 'DB unavailable' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const appId = (env.CLOUDFLARE_CALLS_APP_ID || '').trim();
+        const appSecret = (env.CLOUDFLARE_CALLS_APP_SECRET || '').trim();
+        if (!appId || !appSecret) {
+          return new Response(JSON.stringify({ error: 'Cloudflare Calls credentials are not configured' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
         const apiBase = 'https://rtc.live.cloudflare.com/v1';
 
-        const body = (await request.json()) as any;
+        const body = JSON.parse(auth.caller.rawBodyText || '{}') as any;
         const { action, sessionId, sessionDescription, tracks } = body || {};
 
         if (action === 'new-session') {
@@ -1143,9 +1176,19 @@ export default {
     }
 
     // =========================================================================
-    // 3. TURN CREDENTIALS API (/api/get-turn-credentials)
+    // 3. TURN CREDENTIALS API (/api/get-turn-credentials — Signed Auth Required)
     // =========================================================================
     if (url.pathname === '/api/get-turn-credentials') {
+      if (env.DB) {
+        await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+      }
       const iceServers: any[] = [
         { urls: 'stun:stun.cloudflare.com:3478' },
         { urls: 'stun:stun.l.google.com:19302' },
@@ -1181,16 +1224,28 @@ export default {
     }
 
     // =========================================================================
-    // 4. PUSH NOTIFICATIONS & DEVICE REGISTRATION (D1 Native)
+    // 4. PUSH NOTIFICATIONS & DEVICE REGISTRATION (Signed Auth Required — O4)
     // =========================================================================
     if (url.pathname === '/api/register-push' || url.pathname === '/api/push' || url.pathname === '/api/push-notify') {
       try {
         if (!env.DB) throw new Error('D1 DB binding unavailable');
         await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
 
-        const body = (await request.json()) as any;
+        const body = JSON.parse(auth.caller.rawBodyText || '{}') as any;
         const action = body?.action;
         const now = Date.now();
+        // Force caller identity from verified P-256 signature (prevents spoofing)
+        if (body && typeof body === 'object') {
+          body.callerWhiteId = auth.caller.blindId;
+          body.senderWhiteId = auth.caller.blindId;
+        }
 
         // 4.1 Cihaz Bildirim Kaydı (action: 'register' or /api/register-push) — Sıfır Tablo / FCM Topic Mimarisi
         if (action === 'register' || url.pathname === '/api/register-push') {
@@ -1602,17 +1657,32 @@ export default {
     }
 
     // =========================================================================
-    // 5. WEBRTC FAST REST SIGNALING (/api/signal) - D1 Anycast Database
+    // 5. WEBRTC FAST REST SIGNALING (/api/signal — Signed Auth Required, K4)
     // =========================================================================
     if (url.pathname === '/api/signal') {
       try {
         if (!env.DB) throw new Error('D1 DB binding unavailable');
         await ensureD1Schema(env.DB);
 
+        const quickRoom = (url.searchParams.get('roomName') || '').toLowerCase().trim();
+        if (request.method === 'GET' && quickRoom === 'net_ping') {
+          return new Response(JSON.stringify({ found: false, ping: 'ok' }), {
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
         let body: any = null;
         if (request.method === 'POST') {
           try {
-            body = await request.json();
+            body = JSON.parse(auth.caller.rawBodyText || '{}');
           } catch {}
         }
 
@@ -1919,35 +1989,75 @@ export default {
     }
 
     // =========================================================================
-    // 6. SOVEREIGN CLOUDFLARE D1 + R2 RELAY API (Buharlaşma Havuzu)
+    // 6. SOVEREIGN CLOUDFLARE D1 + R2 RELAY API (Signed Auth + WD1 Envelope Enforced)
     // =========================================================================
     if (request.method === 'POST' && url.pathname === '/api/relay/send') {
       try {
         if (!env.DB) throw new Error('D1 binding unavailable');
         await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
 
-        const body = (await request.json()) as Partial<TransientMessageRecord> & {
+        const body = JSON.parse(caller.rawBodyText || '{}') as Partial<TransientMessageRecord> & {
           tenant_blind_id?: string | null;
+          enterprise_blind_id?: string | null;
+          org_id?: string | null;
+          app_id?: string | null;
+          category?: string | null;
+          is_unassigned?: boolean | number;
+          replaces_message_id?: string | null;
           attachment_count?: number;
           attachment_total_bytes?: number;
           attachment_r2_chunks?: string[] | null;
           client_platform?: 'desktop' | 'mobile' | 'web' | 'worker';
           actor_role?: string;
         };
-        if (!body.ticket_id || !body.recipient_blind_id || !body.sender_blind_id || !body.encrypted_payload) {
+        if (!body.ticket_id || !body.recipient_blind_id || !body.encrypted_payload) {
           return new Response(JSON.stringify({ error: 'Missing required transient fields' }), {
             status: 400,
             headers: { 'Content-Type': 'application/json', ...corsHeaders },
           });
         }
 
-        // Dispatch-layer attachment limit verification (enforced whenever attachments/R2 keys are present)
+        // A6: Strictly reject plaintext payloads — ONLY valid WD1: or WD1M: envelopes allowed!
+        if (!isWd1TextEnvelope(body.encrypted_payload)) {
+          return new Response(
+            JSON.stringify({ error: 'ERR_PLAINTEXT_FORBIDDEN: Payload must be a valid WD1/WD1M envelope' }),
+            {
+              status: 400,
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            }
+          );
+        }
+
+        // Y4 / A8: Sender identity is ALWAYS taken from the verified P-256 signature
+        const verifiedSenderBlindId = caller.blindId;
+        if (
+          body.sender_blind_id &&
+          body.sender_blind_id.trim().toLowerCase() !== verifiedSenderBlindId
+        ) {
+          return new Response(JSON.stringify({ error: 'Forbidden: sender_blind_id mismatch' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        const effectiveEnterpriseId =
+          String(body.enterprise_blind_id || body.tenant_blind_id || caller.effectiveEnterpriseBlindId || 'default').trim();
+
+        // Dispatch-layer attachment limit verification
         const allR2Keys = parseR2KeyList(body.attachment_r2_key, body.attachment_r2_chunks);
         const reportedCount = Number(body.attachment_count || 0);
         const reportedBytes = Number(body.attachment_total_bytes || 0);
         const hasAttachmentSignal = allR2Keys.length > 0 || reportedCount > 0 || reportedBytes > 0;
         if (hasAttachmentSignal) {
-          const limits = await resolveTenantAttachmentLimits(env.DB, body.tenant_blind_id || body.recipient_blind_id);
+          const limits = await resolveTenantAttachmentLimits(env.DB, effectiveEnterpriseId);
           const effectiveCount = Math.max(reportedCount, allR2Keys.length > 0 ? 1 : 0);
           if (effectiveCount > limits.no_attachment_limit || reportedBytes > limits.maxBytes) {
             await writeSystemLog(env.DB, {
@@ -1955,8 +2065,8 @@ export default {
               event_code: 'DISPATCH_LIMIT_REJECTED',
               severity: 'warn',
               platform: body.client_platform || 'worker',
-              actor_blind_id: body.sender_blind_id || null,
-              actor_role: body.actor_role || null,
+              actor_blind_id: verifiedSenderBlindId,
+              actor_role: caller.role,
               description: 'Message dispatch rejected: attachment count or total size exceeded tenant limit.',
               meta: {
                 plan_id: limits.planId,
@@ -1991,32 +2101,52 @@ export default {
         const expiresAt = body.expires_at || (now + ttlHours * 3600 * 1000);
         const ticketType = body.ticket_type || 'ticket';
         const threadId = body.thread_id || null;
+        const isUnassigned = body.is_unassigned ? 1 : 0;
         const keyEnvelopes = typeof body.key_envelopes === 'object' ? JSON.stringify(body.key_envelopes) : (body.key_envelopes || null);
         const pendingAdmins = typeof body.pending_admins === 'object' ? JSON.stringify(body.pending_admins) : (body.pending_admins || null);
 
         try {
-          await env.DB.prepare(`
-            INSERT INTO transient_messages (
-              id, ticket_id, ticket_type, thread_id, recipient_blind_id, sender_blind_id,
-              encrypted_payload, key_envelopes, pending_admins, attachment_r2_key, created_at, expires_at
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            id,
-            body.ticket_id,
-            ticketType,
-            threadId,
-            body.recipient_blind_id,
-            body.sender_blind_id,
-            body.encrypted_payload,
-            keyEnvelopes,
-            pendingAdmins,
-            storedR2Key,
-            now,
-            expiresAt
-          ).run();
+          const stmts: D1PreparedStatement[] = [
+            env.DB.prepare(`
+              INSERT INTO transient_messages (
+                id, ticket_id, ticket_type, thread_id, enterprise_blind_id, org_id, app_id, category,
+                is_unassigned, needs_reencrypt_for, recipient_blind_id, sender_blind_id, sender_pub_key,
+                encrypted_payload, key_envelopes, pending_admins, attachment_r2_key, created_at, expires_at
+              )
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).bind(
+              id,
+              body.ticket_id,
+              ticketType,
+              threadId,
+              effectiveEnterpriseId,
+              body.org_id || caller.orgId || 'default',
+              body.app_id || caller.appId || 'whitedesk',
+              body.category || null,
+              isUnassigned,
+              body.recipient_blind_id.trim().toLowerCase(),
+              verifiedSenderBlindId,
+              caller.publicKeyHex,
+              body.encrypted_payload,
+              keyEnvelopes,
+              pendingAdmins,
+              storedR2Key,
+              now,
+              expiresAt
+            ),
+          ];
+
+          // If this dispatch is a re-encryption replacement for a rotated admin, delete the old row ONLY now! (Section 7.4)
+          if (body.replaces_message_id) {
+            stmts.push(
+              env.DB.prepare(
+                'DELETE FROM transient_messages WHERE id = ? AND sender_blind_id = ? AND needs_reencrypt_for IS NOT NULL'
+              ).bind(String(body.replaces_message_id), verifiedSenderBlindId)
+            );
+          }
+
+          await env.DB.batch(stmts);
         } catch (dbErr) {
-          // Yetim R2 dosyası kalmaması için D1 yazımı başarısız olursa tüm R2 parçalarını anında geri sil (Rollback)
           if (allR2Keys.length > 0 && env.BUCKET) {
             for (const rk of allR2Keys) {
               try { await env.BUCKET.delete(rk); } catch {}
@@ -2041,69 +2171,92 @@ export default {
         if (!env.DB) return new Response(JSON.stringify({ messages: [] }), { headers: corsHeaders });
         await ensureD1Schema(env.DB);
 
-        const recipientBlindId = url.searchParams.get('recipient_blind_id');
+        // K3 / B2: Strictly require signed P-256 authentication; ignore ?all=true and ?is_founder=true query spoofing!
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error, messages: [] }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
         const ticketId = url.searchParams.get('ticket_id');
-        const isFounder = url.searchParams.get('is_founder') === 'true' || url.searchParams.get('all') === 'true';
 
-        let query = 'SELECT * FROM transient_messages';
+        const allowedRecipientIds = new Set<string>([caller.blindId]);
+        if (caller.isActiveAdmin && caller.adminEnterpriseBlindId) {
+          allowedRecipientIds.add(caller.adminEnterpriseBlindId.toLowerCase());
+        }
+        if (caller.isActiveAdmin && caller.role === 'founder') {
+          allowedRecipientIds.add('blind_thewhite_root');
+        }
+
+        const idList = Array.from(allowedRecipientIds);
+        const placeholders = idList.map(() => '?').join(',');
+        const pendingPattern = `%"${caller.blindId}"%`;
+
+        let query = '';
         const params: any[] = [];
-        if (isFounder) {
-          query += ' ORDER BY created_at ASC LIMIT 100;';
-        } else if (recipientBlindId) {
-          const rawIds = recipientBlindId.split(',').map((s) => s.trim()).filter(Boolean);
-          const expandedIds = new Set<string>();
-          const entIds: string[] = [];
 
-          for (const raw of rawIds) {
-            expandedIds.add(raw);
-            const norm = await computeBlindId(raw);
-            if (norm) expandedIds.add(norm);
-            const dbl = await computeLegacyDoubleBlindId(raw);
-            if (dbl) expandedIds.add(dbl);
-            if (raw.startsWith('ent_')) entIds.push(raw);
-          }
-
-          if (entIds.length > 0) {
-            for (const entId of entIds) {
-              try {
-                const { results: admRows } = await env.DB.prepare(
-                  'SELECT white_id, blind_id FROM whitedesk_admins WHERE enterprise_blind_id = ?'
-                ).bind(entId).all<{ white_id: string; blind_id: string }>();
-                for (const adm of admRows || []) {
-                  if (adm.white_id) {
-                    expandedIds.add(adm.white_id);
-                    const nW = await computeBlindId(adm.white_id);
-                    if (nW) expandedIds.add(nW);
-                    const dW = await computeLegacyDoubleBlindId(adm.white_id);
-                    if (dW) expandedIds.add(dW);
-                  }
-                  if (adm.blind_id) {
-                    expandedIds.add(adm.blind_id);
-                    const nB = await computeBlindId(adm.blind_id);
-                    if (nB) expandedIds.add(nB);
-                  }
-                }
-              } catch {}
-            }
-          }
-
-          const finalIds = Array.from(expandedIds).filter(Boolean);
-          const placeholders = finalIds.map(() => '?').join(',');
-
-          // Tartışma araması için pending_admins veya recipient_blind_id kontrolü
-          const pendingConditions = finalIds.map(() => "pending_admins LIKE ?").join(' OR ');
-          const pendingPatterns = finalIds.map((id) => `%"${id}"%`);
-
+        if (caller.isActiveAdmin && caller.role === 'founder') {
+          // Verified Founder (from D1, never from URL query) can see own messages + root_support + pool
           if (ticketId) {
-            query += ` WHERE (recipient_blind_id IN (${placeholders}) OR (${pendingConditions})) AND ticket_id = ? ORDER BY created_at ASC LIMIT 100;`;
-            params.push(...finalIds, ...pendingPatterns, ticketId);
+            query = `SELECT * FROM transient_messages
+                     WHERE ticket_id = ?
+                       AND (recipient_blind_id IN (${placeholders}) OR pending_admins LIKE ? OR is_unassigned = 1)
+                     ORDER BY created_at ASC LIMIT 100;`;
+            params.push(ticketId, ...idList, pendingPattern);
           } else {
-            query += ` WHERE (recipient_blind_id IN (${placeholders}) OR (${pendingConditions})) ORDER BY created_at ASC LIMIT 100;`;
-            params.push(...finalIds, ...pendingPatterns);
+            query = `SELECT * FROM transient_messages
+                     WHERE (recipient_blind_id IN (${placeholders}) OR pending_admins LIKE ? OR is_unassigned = 1)
+                     ORDER BY created_at ASC LIMIT 100;`;
+            params.push(...idList, pendingPattern);
           }
-        } else if (ticketId) {
-          query += ' WHERE ticket_id = ? ORDER BY created_at ASC LIMIT 100;';
-          params.push(ticketId);
+        } else if (caller.isActiveAdmin && caller.adminEnterpriseBlindId) {
+          // Verified enterprise admin sees messages addressed to self, own enterprise pool, or discussions where self is pending
+          if (ticketId) {
+            query = `SELECT * FROM transient_messages
+                     WHERE ticket_id = ?
+                       AND (
+                         recipient_blind_id = ?
+                         OR (enterprise_blind_id = ? AND is_unassigned = 1)
+                         OR (recipient_blind_id = ? AND is_unassigned = 1)
+                         OR (enterprise_blind_id = ? AND pending_admins LIKE ?)
+                       )
+                     ORDER BY created_at ASC LIMIT 100;`;
+            params.push(
+              ticketId,
+              caller.blindId,
+              caller.adminEnterpriseBlindId,
+              caller.adminEnterpriseBlindId,
+              caller.adminEnterpriseBlindId,
+              pendingPattern
+            );
+          } else {
+            query = `SELECT * FROM transient_messages
+                     WHERE (
+                       recipient_blind_id = ?
+                       OR (enterprise_blind_id = ? AND is_unassigned = 1)
+                       OR (recipient_blind_id = ? AND is_unassigned = 1)
+                       OR (enterprise_blind_id = ? AND pending_admins LIKE ?)
+                     )
+                     ORDER BY created_at ASC LIMIT 100;`;
+            params.push(
+              caller.blindId,
+              caller.adminEnterpriseBlindId,
+              caller.adminEnterpriseBlindId,
+              caller.adminEnterpriseBlindId,
+              pendingPattern
+            );
+          }
+        } else {
+          // Normal user: ONLY messages explicitly addressed to their own verified blind_id!
+          if (ticketId) {
+            query = `SELECT * FROM transient_messages WHERE recipient_blind_id = ? AND ticket_id = ? ORDER BY created_at ASC LIMIT 100;`;
+            params.push(caller.blindId, ticketId);
+          } else {
+            query = `SELECT * FROM transient_messages WHERE recipient_blind_id = ? ORDER BY created_at ASC LIMIT 100;`;
+            params.push(caller.blindId);
+          }
         }
 
         const { results } = await env.DB.prepare(query).bind(...params).all();
@@ -2121,49 +2274,79 @@ export default {
     if (request.method === 'POST' && url.pathname === '/api/relay/ack') {
       try {
         if (!env.DB) return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
-        const { id, r2_key, r2_keys, admin_blind_id } = (await request.json()) as {
+        await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
+
+        const { id, r2_key, r2_keys } = JSON.parse(caller.rawBodyText || '{}') as {
           id?: string;
           r2_key?: string;
           r2_keys?: string[];
-          admin_blind_id?: string;
         };
-        let resolvedR2Key: string | null = r2_key || null;
-
-        if (id) {
-          const row = await env.DB.prepare(
-            'SELECT recipient_blind_id, pending_admins, attachment_r2_key FROM transient_messages WHERE id = ?'
-          ).bind(id).first<{ recipient_blind_id: string | null; pending_admins: string | null; attachment_r2_key: string | null }>();
-
-          if (row && row.attachment_r2_key && !resolvedR2Key) {
-            resolvedR2Key = row.attachment_r2_key;
-          }
-
-          // Tartışma (pending_admins içeren) satırı ise çoklu admin Burn-on-ACK kontrolü yap
-          if (row && row.pending_admins && admin_blind_id) {
-            try {
-              const normCaller = await computeBlindId(admin_blind_id);
-              let pendingList: string[] = JSON.parse(row.pending_admins);
-              pendingList = pendingList.filter((a) => a !== admin_blind_id && a !== normCaller);
-
-              if (pendingList.length === 0) {
-                await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
-              } else {
-                await env.DB.prepare('UPDATE transient_messages SET pending_admins = ? WHERE id = ?')
-                  .bind(JSON.stringify(pendingList), id)
-                  .run();
-                return new Response(JSON.stringify({ success: true, vaporized: false, id, remaining: pendingList.length }), {
-                  headers: { 'Content-Type': 'application/json', ...corsHeaders },
-                });
-              }
-            } catch {
-              await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
-            }
-          } else {
-            await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
-          }
+        if (!id) {
+          return new Response(JSON.stringify({ error: 'Message id required' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
         }
 
-        // R2 Ek Dosyası Güvenli Buharlaştırma: Tekil ve çok parçalı (_pXXX.enc) tüm anahtarlar için referans kalmadıysa sil!
+        const row = await env.DB.prepare(
+          'SELECT recipient_blind_id, sender_blind_id, enterprise_blind_id, is_unassigned, pending_admins, attachment_r2_key FROM transient_messages WHERE id = ?'
+        ).bind(id).first<any>();
+
+        if (!row) {
+          return new Response(JSON.stringify({ success: true, vaporized: true, id }), {
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        // B6 / Y4: Only the intended recipient, a pending discussion admin, or an enterprise admin claiming a pool ticket may ACK!
+        const recBlind = String(row.recipient_blind_id || '').toLowerCase();
+        const isDirectRecipient = recBlind === caller.blindId;
+        const isPoolAdmin =
+          Boolean(row.is_unassigned) &&
+          caller.isActiveAdmin &&
+          (caller.role === 'founder' || caller.adminEnterpriseBlindId === row.enterprise_blind_id);
+        let isPendingAdmin = false;
+        let pendingList: string[] = [];
+        if (row.pending_admins) {
+          try {
+            pendingList = JSON.parse(row.pending_admins);
+            isPendingAdmin = Array.isArray(pendingList) && pendingList.some((a) => String(a).toLowerCase() === caller.blindId);
+          } catch {}
+        }
+
+        if (!isDirectRecipient && !isPoolAdmin && !isPendingAdmin) {
+          return new Response(JSON.stringify({ error: 'Forbidden: caller is not an authorized recipient of this message' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        const resolvedR2Key: string | null = row.attachment_r2_key || r2_key || null;
+
+        if (row.pending_admins && isPendingAdmin) {
+          const remaining = pendingList.filter((a) => String(a).toLowerCase() !== caller.blindId);
+          if (remaining.length === 0) {
+            await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
+          } else {
+            await env.DB.prepare('UPDATE transient_messages SET pending_admins = ? WHERE id = ?')
+              .bind(JSON.stringify(remaining), id)
+              .run();
+            return new Response(JSON.stringify({ success: true, vaporized: false, id, remaining: remaining.length }), {
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+        } else {
+          await env.DB.prepare('DELETE FROM transient_messages WHERE id = ?').bind(id).run();
+        }
+
         const keysToBurn = parseR2KeyList(resolvedR2Key, r2_keys);
         if (keysToBurn.length > 0 && env.BUCKET) {
           try {
@@ -2195,29 +2378,41 @@ export default {
       }
     }
 
-    // 24 MB Multi-Part Binary Chunk Upload (/api/relay/upload-chunk & /api/attachment/chunk)
+    // 24 MB Multi-Part Binary Chunk Upload (/api/relay/upload-chunk & /api/attachment/chunk — Signed Auth)
     if (request.method === 'POST' && (url.pathname === '/api/relay/upload-chunk' || url.pathname === '/api/attachment/chunk')) {
       try {
         if (!env.BUCKET) throw new Error('R2 Bucket binding unavailable');
-        if (env.DB) await ensureD1Schema(env.DB);
+        if (!env.DB) throw new Error('D1 DB binding unavailable');
+        await ensureD1Schema(env.DB);
 
-        const tenantBlindId = request.headers.get('x-tenant-blind-id') || '';
-        const actorBlindId = request.headers.get('x-actor-blind-id') || '';
-        const actorRole = request.headers.get('x-actor-role') || '';
+        const arrayBuffer = await request.arrayBuffer();
+        const auth = await authenticateSignedRequest(request, env.DB, {
+          preReadBodyBytes: new Uint8Array(arrayBuffer),
+        });
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
+
+        const tenantBlindId = request.headers.get('x-tenant-blind-id') || caller.effectiveEnterpriseBlindId || '';
+        const actorBlindId = caller.blindId;
+        const actorRole = caller.role;
         const clientPlatform = (request.headers.get('x-client-platform') || 'mobile') as 'desktop' | 'mobile' | 'web' | 'worker';
         const totalBytes = Number(request.headers.get('x-total-bytes') || 0);
         const attachmentCount = Number(request.headers.get('x-attachment-count') || 1);
-        const contentLength = Number(request.headers.get('content-length') || 0);
+        const contentLength = arrayBuffer.byteLength;
 
-        // Enforce 24 MB max chunk boundary (+ 64 byte AES-GCM overhead)
         if (contentLength > MAX_R2_CHUNK_BYTES + 1024) {
           await writeSystemLog(env.DB, {
             module: 'whitedesk.attachment',
             event_code: 'CHUNK_UPLOAD_REJECTED',
             severity: 'warn',
             platform: clientPlatform,
-            actor_blind_id: actorBlindId || null,
-            actor_role: actorRole || null,
+            actor_blind_id: actorBlindId,
+            actor_role: actorRole,
             description: 'Chunk upload exceeded 24 MB binary chunk boundary.',
             meta: { content_length: contentLength, max_chunk_bytes: MAX_R2_CHUNK_BYTES },
           });
@@ -2234,8 +2429,8 @@ export default {
             event_code: 'CHUNK_UPLOAD_REJECTED',
             severity: 'warn',
             platform: clientPlatform,
-            actor_blind_id: actorBlindId || null,
-            actor_role: actorRole || null,
+            actor_blind_id: actorBlindId,
+            actor_role: actorRole,
             description: 'Chunk upload rejected: attachment count or total size exceeded tenant limit.',
             meta: {
               plan_id: limits.planId,
@@ -2261,15 +2456,9 @@ export default {
             ? requestedKey
             : `tickets/misc/att_${crypto.randomUUID().replace(/-/g, '')}_p000.enc`;
 
-        const arrayBuffer = await request.arrayBuffer();
-        if (arrayBuffer.byteLength > MAX_R2_CHUNK_BYTES + 1024) {
-          return new Response(
-            JSON.stringify({ error: 'ERR_WORKER_ATTACHMENT_LIMIT_EXCEEDED' }),
-            { status: 413, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
-          );
-        }
         await env.BUCKET.put(safeKey, arrayBuffer, {
           httpMetadata: { contentType: 'application/octet-stream' },
+          customMetadata: { uploader: caller.blindId },
         });
         return new Response(JSON.stringify({ success: true, r2_key: safeKey, byte_length: arrayBuffer.byteLength }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -2282,16 +2471,31 @@ export default {
       }
     }
 
-    // Abort cleanup for failed multi-part R2 chunk uploads
+    // Abort cleanup for failed multi-part R2 chunk uploads (Signed Auth + uploader ownership check)
     if (request.method === 'POST' && url.pathname === '/api/relay/cleanup-chunks') {
       try {
-        if (!env.BUCKET) return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
-        const body = (await request.json()) as { r2_keys?: string[] };
-        const keys = parseR2KeyList(null, body.r2_keys);
-        for (const k of keys) {
-          try { await env.BUCKET.delete(k); } catch {}
+        if (!env.BUCKET || !env.DB) return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
         }
-        return new Response(JSON.stringify({ success: true, deleted: keys.length }), {
+        const body = JSON.parse(auth.caller.rawBodyText || '{}') as { r2_keys?: string[] };
+        const keys = parseR2KeyList(null, body.r2_keys);
+        let deleted = 0;
+        for (const k of keys) {
+          try {
+            const head = await env.BUCKET.head(k);
+            if (head && head.customMetadata?.uploader === auth.caller.blindId) {
+              await env.BUCKET.delete(k);
+              deleted++;
+            }
+          } catch {}
+        }
+        return new Response(JSON.stringify({ success: true, deleted }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         });
       } catch (err: any) {
@@ -2304,12 +2508,23 @@ export default {
 
     if (request.method === 'POST' && url.pathname === '/api/relay/upload-attachment') {
       try {
-        if (!env.BUCKET) throw new Error('R2 Bucket binding unavailable');
+        if (!env.BUCKET || !env.DB) throw new Error('R2/D1 binding unavailable');
+        await ensureD1Schema(env.DB);
+        const rawBuf = await request.arrayBuffer();
+        const auth = await authenticateSignedRequest(request, env.DB, {
+          preReadBodyBytes: new Uint8Array(rawBuf),
+        });
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
         const key = 'att_' + crypto.randomUUID().replace(/-/g, '') + '.bin';
         const contentTypeHeader = request.headers.get('content-type') || 'application/octet-stream';
 
         if (contentTypeHeader.includes('application/json')) {
-          const jsonBody = (await request.json()) as { base64?: string; data?: string; content_type?: string };
+          const jsonBody = JSON.parse(auth.caller.rawBodyText || '{}') as { base64?: string; data?: string; content_type?: string };
           const base64Data = (jsonBody.base64 || jsonBody.data || '').trim();
           const targetMime = jsonBody.content_type || 'application/octet-stream';
 
@@ -2329,10 +2544,15 @@ export default {
             }
           }
 
-          await env.BUCKET.put(key, bytes, { httpMetadata: { contentType: targetMime } });
+          await env.BUCKET.put(key, bytes, {
+            httpMetadata: { contentType: targetMime },
+            customMetadata: { uploader: auth.caller.blindId },
+          });
         } else {
-          const arrayBuffer = await request.arrayBuffer();
-          await env.BUCKET.put(key, arrayBuffer, { httpMetadata: { contentType: contentTypeHeader } });
+          await env.BUCKET.put(key, rawBuf, {
+            httpMetadata: { contentType: contentTypeHeader },
+            customMetadata: { uploader: auth.caller.blindId },
+          });
         }
 
         return new Response(JSON.stringify({ success: true, r2_key: key }), {
@@ -2348,8 +2568,16 @@ export default {
 
     if (request.method === 'GET' && url.pathname.startsWith('/api/relay/attachment/')) {
       try {
-        if (!env.BUCKET) return new Response('R2 Bucket unavailable', { status: 503, headers: corsHeaders });
-        const key = url.pathname.replace('/api/relay/attachment/', '');
+        if (!env.BUCKET || !env.DB) return new Response('R2/D1 unavailable', { status: 503, headers: corsHeaders });
+        await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const key = decodeURIComponent(url.pathname.replace('/api/relay/attachment/', ''));
         const object = await env.BUCKET.get(key);
         if (!object) {
           return new Response('Attachment already vaporized or not found', { status: 404, headers: corsHeaders });
@@ -2390,24 +2618,38 @@ export default {
     }
 
     // =========================================================================
-    // 7. UNIFIED ADMIN ROSTER & FAIR LOAD-BALANCING (Consolidated in whitedesk_admins)
+    // 7. UNIFIED ADMIN ROSTER & FAIR LOAD-BALANCING (Signed Auth Required)
     // =========================================================================
     if (request.method === 'POST' && url.pathname === '/api/roster/heartbeat') {
       try {
         if (!env.DB) throw new Error('D1 DB binding unavailable');
         await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
 
-        const body = (await request.json()) as any;
+        // Y1: NEVER insert a new admin via heartbeat! Caller MUST already be an existing admin in D1!
+        const existing = await env.DB.prepare(
+          'SELECT white_id, blind_id, enterprise_blind_id, counter, is_active, alias, role FROM whitedesk_admins WHERE white_id = ? OR blind_id = ? LIMIT 1'
+        ).bind(caller.blindId, caller.blindId).first<any>();
+
+        if (!existing) {
+          return new Response(JSON.stringify({ error: 'Forbidden: caller is not a registered admin' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        const body = JSON.parse(caller.rawBodyText || '{}') as any;
         const now = Date.now();
-        const rawId = body.blind_id?.trim() || '';
-        const blindId = await computeBlindId(rawId);
-        const entBlindId = body.enterprise_blind_id?.trim() || 'default';
-        const orgId = body.org_id || 'default';
-        const appId = body.app_id || 'whitedesk';
-        const name = body.name || '';
-        const cats = typeof body.categories === 'string' ? body.categories : JSON.stringify(body.categories || ['general']);
-        const openTickets = typeof body.open_tickets === 'number' ? body.open_tickets : 0;
-        let isActive = typeof body.is_active === 'number' ? body.is_active : 1;
+        const entBlindId = String(existing.enterprise_blind_id || 'default');
+        const openTickets = typeof body.open_tickets === 'number' ? Math.max(0, Math.floor(body.open_tickets)) : 0;
+        let isActive = typeof body.is_active === 'number' ? (body.is_active ? 1 : 0) : 1;
         let snoozeUntil = typeof body.snooze_until === 'number' ? body.snooze_until : 0;
 
         if (snoozeUntil > 0 && now >= snoozeUntil) {
@@ -2415,14 +2657,8 @@ export default {
           snoozeUntil = 0;
         }
 
-        const legacyDouble = await computeLegacyDoubleBlindId(rawId);
-        const existing = await env.DB.prepare(
-          'SELECT white_id, counter, is_active, alias, role FROM whitedesk_admins WHERE white_id = ? OR blind_id = ? OR white_id = ? OR blind_id = ? LIMIT 1'
-        ).bind(blindId, blindId, rawId, legacyDouble || blindId).first<{ white_id: string; counter: number; is_active: number; alias: string; role: string }>();
-
-        let counter = existing?.counter ?? 0;
-
-        if (existing && existing.is_active === 0 && isActive === 1) {
+        let counter = Number(existing.counter ?? 0);
+        if (existing.is_active === 0 && isActive === 1) {
           const minRes = await env.DB.prepare(`
             SELECT MIN(counter) as min_counter FROM whitedesk_admins
             WHERE enterprise_blind_id = ? AND is_active = 1 AND date_time > ?
@@ -2434,28 +2670,18 @@ export default {
           }
         }
 
-        const targetKey = existing?.white_id || blindId;
-        const resolvedAlias = name || existing?.alias || workerI18n('helpdesk.admin_role_short');
-        const resolvedRole = existing?.role || 'admin';
-
         await env.DB.prepare(`
-          INSERT INTO whitedesk_admins (white_id, blind_id, enterprise_blind_id, org_id, app_id, categories, alias, role, open_tickets, counter, is_active, snooze_until, date_time, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(white_id) DO UPDATE SET
-            blind_id = EXCLUDED.blind_id,
-            enterprise_blind_id = CASE WHEN EXCLUDED.enterprise_blind_id != 'default' THEN EXCLUDED.enterprise_blind_id ELSE whitedesk_admins.enterprise_blind_id END,
-            org_id = CASE WHEN EXCLUDED.org_id != 'default' THEN EXCLUDED.org_id ELSE whitedesk_admins.org_id END,
-            app_id = CASE WHEN EXCLUDED.app_id != 'whitedesk' THEN EXCLUDED.app_id ELSE whitedesk_admins.app_id END,
-            categories = EXCLUDED.categories,
-            alias = CASE WHEN EXCLUDED.alias != '' AND EXCLUDED.alias != 'Admin' THEN EXCLUDED.alias ELSE whitedesk_admins.alias END,
-            open_tickets = EXCLUDED.open_tickets,
-            counter = EXCLUDED.counter,
-            is_active = EXCLUDED.is_active,
-            snooze_until = EXCLUDED.snooze_until,
-            date_time = EXCLUDED.date_time
-        `).bind(targetKey, blindId, entBlindId, orgId, appId, cats, resolvedAlias, resolvedRole, openTickets, counter, isActive, snoozeUntil, now, now).run();
+          UPDATE whitedesk_admins
+          SET open_tickets = ?,
+              counter = ?,
+              is_active = ?,
+              snooze_until = ?,
+              date_time = ?,
+              pub_key = ?
+          WHERE white_id = ?
+        `).bind(openTickets, counter, isActive, snoozeUntil, now, caller.publicKeyHex, existing.white_id).run();
 
-        return new Response(JSON.stringify({ success: true, blind_id: blindId, is_active: isActive, counter, snooze_until: snoozeUntil }), {
+        return new Response(JSON.stringify({ success: true, blind_id: caller.blindId, is_active: isActive, counter, snooze_until: snoozeUntil }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         });
       } catch (err: any) {
@@ -2470,19 +2696,35 @@ export default {
       try {
         if (!env.DB) return new Response(JSON.stringify({ success: true, assigned_admin_blind_id: 'unassigned' }), { headers: corsHeaders });
         await ensureD1Schema(env.DB);
-
-        const body = (await request.json()) as any;
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
+        const body = JSON.parse(caller.rawBodyText || '{}') as any;
         const now = Date.now();
-        const onlineThreshold = now - 120_000;
-        const entBlindId = body.enterprise_blind_id?.trim();
+        const entBlindId = String(body.enterprise_blind_id || caller.effectiveEnterpriseBlindId || '').trim();
+        if (!entBlindId || !canCallerAccessTenant(caller, entBlindId, false)) {
+          return new Response(JSON.stringify({ error: 'Forbidden: cross-tenant allocation denied' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
         const targetOrg = body.org_id && body.org_id !== 'all' && body.org_id !== 'global' ? body.org_id.trim() : null;
         const targetCategory = (body.category || '').toLowerCase().trim();
 
+        // Only allocate to real active admins with a valid registered P-256 public key (never pre-registrations — O9!)
         let query = `
-          SELECT COALESCE(blind_id, white_id) AS blind_id, white_id, alias AS name, enterprise_blind_id, org_id, app_id, categories, open_tickets, counter, is_active, snooze_until, date_time
+          SELECT COALESCE(blind_id, white_id) AS blind_id, white_id, alias AS name, enterprise_blind_id,
+                 org_id, app_id, categories, pub_key, authority_sig, signed_by_blind_id, signed_by_pub_key, signed_at,
+                 open_tickets, counter, is_active, snooze_until, date_time
           FROM whitedesk_admins
           WHERE enterprise_blind_id = ?
             AND is_active = 1
+            AND pub_key IS NOT NULL AND pub_key != ''
             AND (snooze_until = 0 OR snooze_until <= ?)
         `;
         const params: any[] = [entBlindId, now];
@@ -2510,7 +2752,7 @@ export default {
         }
 
         if (candidate) {
-          const normalizedAdminBlindId = await computeBlindId(candidate.blind_id || candidate.white_id);
+          const normalizedAdminBlindId = String(candidate.blind_id || candidate.white_id).toLowerCase();
           const nextCounter = (candidate.counter || 0) + 1;
           const nextOpen = (candidate.open_tickets || 0) + 1;
           await env.DB.prepare(`
@@ -2522,6 +2764,7 @@ export default {
           return new Response(JSON.stringify({
             success: true,
             assigned_admin_blind_id: normalizedAdminBlindId,
+            assigned_admin_pub_key: candidate.pub_key,
             name: candidate.name,
             counter: nextCounter,
             open_tickets: nextOpen,
@@ -2543,8 +2786,21 @@ export default {
       try {
         if (!env.DB) throw new Error('D1 DB binding unavailable');
         await ensureD1Schema(env.DB);
-
-        const body = (await request.json()) as any;
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
+        const body = JSON.parse(caller.rawBodyText || '{}') as any;
+        if (!isWd1TextEnvelope(body?.twin_a?.encrypted_payload) || !isWd1TextEnvelope(body?.twin_b?.encrypted_payload)) {
+          return new Response(JSON.stringify({ error: 'ERR_PLAINTEXT_FORBIDDEN: Twin payloads must be WD1 envelopes' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
         const now = Date.now();
         const expiresAt = now + 72 * 3600 * 1000;
         const twinAId = body.twin_a.id || 'msg_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16);
@@ -2552,13 +2808,13 @@ export default {
 
         await env.DB.batch([
           env.DB.prepare(`
-            INSERT INTO transient_messages (id, ticket_id, recipient_blind_id, sender_blind_id, encrypted_payload, attachment_r2_key, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          `).bind(twinAId, body.twin_a.ticket_id, body.twin_a.recipient_blind_id, body.twin_a.sender_blind_id, body.twin_a.encrypted_payload, body.twin_a.attachment_r2_key || null, now, expiresAt),
+            INSERT INTO transient_messages (id, ticket_id, enterprise_blind_id, recipient_blind_id, sender_blind_id, sender_pub_key, encrypted_payload, attachment_r2_key, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(twinAId, body.twin_a.ticket_id, body.enterprise_blind_id || caller.effectiveEnterpriseBlindId || 'default', body.twin_a.recipient_blind_id, caller.blindId, caller.publicKeyHex, body.twin_a.encrypted_payload, body.twin_a.attachment_r2_key || null, now, expiresAt),
           env.DB.prepare(`
-            INSERT INTO transient_messages (id, ticket_id, recipient_blind_id, sender_blind_id, encrypted_payload, attachment_r2_key, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          `).bind(twinBId, body.twin_b.ticket_id, body.twin_b.recipient_blind_id, body.twin_b.sender_blind_id, body.twin_b.encrypted_payload, body.twin_b.attachment_r2_key || null, now, expiresAt),
+            INSERT INTO transient_messages (id, ticket_id, enterprise_blind_id, recipient_blind_id, sender_blind_id, sender_pub_key, encrypted_payload, attachment_r2_key, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(twinBId, body.twin_b.ticket_id, body.enterprise_blind_id || caller.effectiveEnterpriseBlindId || 'default', body.twin_b.recipient_blind_id, caller.blindId, caller.publicKeyHex, body.twin_b.encrypted_payload, body.twin_b.attachment_r2_key || null, now, expiresAt),
         ]);
 
         if (body.old_admin_blind_id) {
@@ -2587,21 +2843,40 @@ export default {
       try {
         if (!env.DB) return new Response(JSON.stringify({ roster: [] }), { headers: corsHeaders });
         await ensureD1Schema(env.DB);
-        const entBlindId = url.searchParams.get('enterprise_blind_id');
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error, roster: [] }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
+        const entBlindId = (url.searchParams.get('enterprise_blind_id') || caller.effectiveEnterpriseBlindId || '').trim();
+        if (!entBlindId || !canCallerAccessTenant(caller, entBlindId, false)) {
+          return new Response(JSON.stringify({ error: 'Forbidden: cross-tenant roster denied', roster: [] }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
         const now = Date.now();
 
         const { results } = await env.DB.prepare(`
-          SELECT COALESCE(blind_id, white_id) AS blind_id, alias AS name, enterprise_blind_id, org_id, app_id, categories, open_tickets, counter, is_active, snooze_until, date_time, role
-          FROM whitedesk_admins
-          WHERE enterprise_blind_id = ?
-          ORDER BY counter ASC, alias ASC
-        `).bind(entBlindId?.trim()).all<any>();
+          SELECT COALESCE(a.blind_id, a.white_id) AS blind_id, a.alias AS name, a.enterprise_blind_id,
+                 a.org_id, a.app_id, a.categories, a.pub_key,
+                 a.authority_sig, a.signed_by_blind_id, a.signed_by_pub_key, a.signed_at,
+                 a.open_tickets, a.counter, a.is_active, a.snooze_until, a.date_time, a.role,
+                 e.org_pub AS enterprise_org_pub
+          FROM whitedesk_admins a
+          LEFT JOIN whitedesk_enterprises e ON a.enterprise_blind_id = e.enterprise_blind_id
+          WHERE a.enterprise_blind_id = ? OR a.role = 'founder'
+          ORDER BY a.counter ASC, a.alias ASC
+        `).bind(entBlindId).all<any>();
 
-        const roster = await Promise.all((results || []).map(async (adm: any) => ({
+        const roster = (results || []).map((adm: any) => ({
           ...adm,
-          blind_id: await computeBlindId(adm.blind_id),
+          blind_id: String(adm.blind_id || '').toLowerCase(),
           is_online: adm.date_time >= now - 120_000 && adm.is_active === 1,
-        })));
+        }));
 
         return new Response(JSON.stringify({ success: true, roster }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -2618,17 +2893,31 @@ export default {
       try {
         if (!env.DB) return new Response(JSON.stringify({ error: 'DB not available' }), { status: 500, headers: corsHeaders });
         await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
+        const body = JSON.parse(caller.rawBodyText || '{}') as any;
+        const entBlindId = String(body.enterprise_blind_id || caller.adminEnterpriseBlindId || '').trim();
+        if (!caller.isActiveAdmin || !canCallerAccessTenant(caller, entBlindId, true)) {
+          return new Response(JSON.stringify({ error: 'Forbidden: active enterprise admin required' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
 
-        const body = (await request.json()) as any;
-        const entBlindId = (body.enterprise_blind_id || 'default').trim();
-        const adminBlindId = (body.admin_blind_id || '').trim();
-        const adminName = body.admin_name || null;
-
+        // O1 FIX: Query structured `is_unassigned = 1` column instead of searching inside ciphertext!
+        // Never mutate `encrypted_payload` (it is a WD1M: E2EE envelope sealed to all active enterprise admins).
         const candidate = await env.DB.prepare(`
           SELECT * FROM transient_messages
-          WHERE recipient_blind_id = ? AND encrypted_payload LIKE '%"assigned_admin_blind_id":"unassigned"%'
+          WHERE (enterprise_blind_id = ? OR recipient_blind_id = ?)
+            AND is_unassigned = 1
           ORDER BY created_at ASC LIMIT 1
-        `).bind(entBlindId).first<any>();
+        `).bind(entBlindId, entBlindId).first<any>();
 
         if (!candidate) {
           return new Response(JSON.stringify({ success: true, claimed: false, message: 'Pool is empty' }), {
@@ -2636,27 +2925,25 @@ export default {
           });
         }
 
-        let payload: any = {};
-        try {
-          payload = JSON.parse(candidate.encrypted_payload);
-          if (payload.ticket) {
-            payload.ticket.assigned_admin_blind_id = adminBlindId;
-            if (adminName) payload.ticket.assigned_admin_name = adminName;
-            payload.ticket.assigned_at = Date.now();
-          }
-        } catch {
-          payload = { raw: candidate.encrypted_payload };
+        const claimRes = await env.DB.prepare(
+          'UPDATE transient_messages SET recipient_blind_id = ?, is_unassigned = 0 WHERE id = ? AND is_unassigned = 1'
+        ).bind(caller.blindId, candidate.id).run();
+
+        if (Number((claimRes as any)?.meta?.changes ?? 0) === 0) {
+          return new Response(JSON.stringify({ success: true, claimed: false, message: 'Pool ticket already claimed' }), {
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
         }
 
-        const updatedPayloadStr = JSON.stringify(payload);
-        await env.DB.prepare('UPDATE transient_messages SET recipient_blind_id = ?, encrypted_payload = ? WHERE id = ?').bind(adminBlindId, updatedPayloadStr, candidate.id).run();
-        await env.DB.prepare('UPDATE whitedesk_admins SET counter = counter + 1, open_tickets = open_tickets + 1 WHERE white_id = ? OR blind_id = ?').bind(adminBlindId, adminBlindId).run();
+        await env.DB.prepare(
+          'UPDATE whitedesk_admins SET counter = counter + 1, open_tickets = open_tickets + 1 WHERE white_id = ? OR blind_id = ?'
+        ).bind(caller.blindId, caller.blindId).run();
 
         return new Response(JSON.stringify({
           success: true,
           claimed: true,
           ticket_id: candidate.ticket_id,
-          item: { ...candidate, recipient_blind_id: adminBlindId, encrypted_payload: updatedPayloadStr },
+          item: { ...candidate, recipient_blind_id: caller.blindId, is_unassigned: 0 },
         }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
       } catch (err: any) {
         return new Response(JSON.stringify({ error: err.message }), {
@@ -2667,8 +2954,57 @@ export default {
     }
 
     // =========================================================================
-    // 8. DURABLE OBJECT ROUTING (Auth & Real-Time Ephemeral Signaling)
+    // 8. DURABLE OBJECT ROUTING (Auth & Real-Time Ephemeral Signaling — Y2 Hardened)
     // =========================================================================
+    if (request.method === 'POST' && url.pathname === '/dispatch-action') {
+      if (!env.DB) {
+        return new Response(JSON.stringify({ error: 'DB unavailable' }), { status: 503, headers: corsHeaders });
+      }
+      await ensureD1Schema(env.DB);
+      const auth = await authenticateSignedRequest(request, env.DB);
+      if (!auth.ok) {
+        return new Response(JSON.stringify({ error: auth.error }), {
+          status: auth.status,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+      const caller = auth.caller;
+      const body = JSON.parse(caller.rawBodyText || '{}') as any;
+      const targetTenant = String(body.tenantBlindId || url.searchParams.get('tenant') || '').trim();
+      if (!canCallerManageTenant(caller, targetTenant)) {
+        return new Response(JSON.stringify({ error: 'Forbidden: Global Admin or Founder required to dispatch role signal' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+      // Y2: Forward ONLY a lightweight REFRESH_ROLE wakeup signal; target device verifies authoritative role via GET /api/auth/me!
+      const wakeupPayload = {
+        action: body.action === 'REVOKE' ? 'REVOKE' : 'PROMOTE',
+        refreshRequired: true,
+        targetWhiteId: String(body.targetWhiteId || '').trim().toLowerCase(),
+        tenantBlindId: targetTenant,
+        initiatorWhiteId: caller.blindId,
+        initiatorRole: caller.role,
+        timestamp: Date.now(),
+      };
+      const doId = env.AUTH_RELAY.idFromName(targetTenant || 'whitedesk_global_cluster');
+      const stub = env.AUTH_RELAY.get(doId);
+      const doRes = await stub.fetch(
+        new Request(request.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(wakeupPayload),
+        })
+      );
+      const modifiedHeaders = new Headers(doRes.headers);
+      modifiedHeaders.set('Access-Control-Allow-Origin', '*');
+      return new Response(doRes.body, {
+        status: doRes.status,
+        statusText: doRes.statusText,
+        headers: modifiedHeaders,
+      });
+    }
+
     const tenantBlindId = url.searchParams.get('tenant') || 'whitedesk_global_cluster';
     const doId = env.AUTH_RELAY.idFromName(tenantBlindId);
     const stub = env.AUTH_RELAY.get(doId);
@@ -2685,12 +3021,16 @@ export default {
   },
 
   /**
-   * Scheduled Cron Trigger (Hourly Vaporization of Expired Ephemeral Items)
+   * Scheduled Cron Trigger (Hourly Vaporization of Expired Ephemeral Items & Codes)
    */
   async scheduled(event: any, env: Env): Promise<void> {
     if (env.DB) {
       try {
         const now = Date.now();
+        await purgeExpiredCodesAndPreregs(env.DB, now);
+        try {
+          await env.DB.prepare('DELETE FROM whitedesk_request_nonces WHERE created_at < ?').bind(now - 600_000).run();
+        } catch {}
 
         // 1. Süresi dolmuş ekli dosyaları önce R2'den temizle (Orphan R2 file engelleme)
         if (env.BUCKET) {

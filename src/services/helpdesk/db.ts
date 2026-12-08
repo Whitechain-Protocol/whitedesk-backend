@@ -1,8 +1,11 @@
+import { CryptoService } from '../cryptoService';
+import { csprngBytes } from '../../whitedesk-sdk';
 import { HelpDeskCategory } from './types';
 
-// Sovereign Unified Cloudflare D1 SQL Gateway (Neon completely decommissioned)
-const DEFAULT_BACKEND_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || 'https://api.whitedesk.one').replace(/\/$/, '');
-export const WHITEDESK_D1_SQL_ENDPOINT = `${DEFAULT_BACKEND_URL}/api/d1/query`;
+// Sovereign Unified Cloudflare Worker Edge Gateway (Raw /api/d1/query permanently removed)
+export const WHITEDESK_BACKEND_URL = (
+  process.env.EXPO_PUBLIC_BACKEND_URL || 'https://api.whitedesk.one'
+).replace(/\/$/, '');
 
 // In-memory structural performance caches
 export let _roleCache: { [whiteId: string]: { role: 'founder' | 'global_admin' | 'admin' | 'none'; ts: number } } = {};
@@ -19,63 +22,103 @@ export function clearCategoryCache() {
 
 export function generateTicketId(isDiscussion: boolean = false): string {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const rnd = csprngBytes(6);
   let rand = '';
   for (let i = 0; i < 6; i++) {
-    rand += chars.charAt(Math.floor(Math.random() * chars.length));
+    rand += chars.charAt(rnd[i] % chars.length);
   }
   return isDiscussion ? `DSC-${rand}` : `TKT-${rand}`;
 }
 
-export function escapeSqlString(val: string | null | undefined, nullable: boolean = false): string {
-  if (val === null || val === undefined) return nullable ? 'NULL' : "''";
-  return "'" + String(val).replace(/'/g, "''") + "'";
-}
-
-export async function executeSql(query: string): Promise<any[]> {
-  try {
-    const res = await fetch(WHITEDESK_D1_SQL_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ query }),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      console.warn('[HelpDeskService] D1 SQL error:', res.status, errText);
-      return [];
-    }
-
-    const data = await res.json();
-    return Array.isArray(data.rows) ? data.rows : [];
-  } catch (err) {
-    console.warn('[HelpDeskService] executeSql D1 network error:', err);
-    return [];
-  }
+export interface SignedFetchResult<T = any> {
+  ok: boolean;
+  status: number;
+  data: T | null;
+  error?: string;
 }
 
 /**
- * Role'e göre alias üretir:
- *   founder / master (ilk) → 'Founder'      (Kurucu)
- *   global_admin           → 'Global Admin' (Küresel Yönetici)
- *   operator / admin       → 'Planet-1', 'Planet-2' … (Yöneticiler)
+ * Signed HTTP fetch wrapper (`whitedesk-auth-v1` — Section 7.2).
+ * Signs method + path+query + SHA-256(body) + blind_id + timestamp + nonce with device's P-256 key.
+ * Propagates real HTTP errors instead of swallowing them (O2 fix).
  */
-export async function generateCosmoAlias(role: string = 'admin'): Promise<string> {
-  try {
-    if (role === 'founder' || role === 'master') {
-      return 'Founder';
-    }
-    if (role === 'global_admin') {
-      return 'Global Admin';
-    }
-
-    const opRows = await executeSql(`SELECT COUNT(*) as cnt FROM whitedesk_admins WHERE role != 'founder' AND role != 'global_admin' AND role != 'master';`);
-    const opCount = Number(opRows[0]?.cnt || 0);
-    return `Planet-${opCount + 1}`;
-  } catch {
-    if (role === 'founder') return 'Founder';
-    if (role === 'global_admin') return 'Global Admin';
-    return `Planet-${Math.floor(Math.random() * 9) + 1}`;
+export async function signedApiFetch<T = any>(
+  pathOrUrl: string,
+  options?: {
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    body?: any;
+    rawBytes?: Uint8Array;
+    headers?: Record<string, string>;
+    signal?: AbortSignal;
+    baseUrl?: string;
   }
+): Promise<SignedFetchResult<T>> {
+  const method = options?.method || 'GET';
+  const base = (options?.baseUrl || WHITEDESK_BACKEND_URL).replace(/\/$/, '');
+  const fullUrl = /^https?:\/\//i.test(pathOrUrl)
+    ? pathOrUrl
+    : `${base}${pathOrUrl.startsWith('/') ? pathOrUrl : '/' + pathOrUrl}`;
+
+  let serializedBody: string | Uint8Array | undefined = undefined;
+  const extraHeaders: Record<string, string> = { ...(options?.headers || {}) };
+
+  if (options?.rawBytes) {
+    serializedBody = options.rawBytes;
+    if (!extraHeaders['Content-Type'] && !extraHeaders['content-type']) {
+      extraHeaders['Content-Type'] = 'application/octet-stream';
+    }
+  } else if (options?.body !== undefined && options?.body !== null) {
+    serializedBody = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
+    if (!extraHeaders['Content-Type'] && !extraHeaders['content-type']) {
+      extraHeaders['Content-Type'] = 'application/json';
+    }
+  }
+
+  const authHeaders = await CryptoService.buildSignedHeaders(
+    method,
+    fullUrl,
+    serializedBody ?? null
+  );
+
+  const res = await fetch(fullUrl, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...extraHeaders,
+      ...authHeaders,
+    },
+    body: method === 'GET' ? undefined : (serializedBody as any),
+    signal: options?.signal,
+  });
+
+  const text = await res.text().catch(() => '');
+  let parsed: any = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      data: parsed,
+      error: parsed?.error || text || `HTTP ${res.status}`,
+    };
+  }
+
+  return {
+    ok: true,
+    status: res.status,
+    data: parsed as T,
+  };
+}
+
+export async function generateCosmoAlias(role: string = 'admin'): Promise<string> {
+  if (role === 'founder' || role === 'master') return 'Founder';
+  if (role === 'global_admin') return 'Global Admin';
+  const rnd = csprngBytes(2);
+  const num = ((rnd[0] << 8) | rnd[1]) % 99 + 1;
+  return `Planet-${num}`;
 }

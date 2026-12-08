@@ -71,6 +71,20 @@ CREATE TABLE IF NOT EXISTS whitedesk_system_logs (
 CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_created ON whitedesk_system_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_module ON whitedesk_system_logs(module, created_at DESC);
 
+-- 2.6 P-256 AÇIK ANAHTAR DİZİNİ VE TEKRAR SALDIRISI KORUMASI (whitedesk_public_keys & whitedesk_request_nonces)
+CREATE TABLE IF NOT EXISTS whitedesk_public_keys (
+  blind_id TEXT PRIMARY KEY,
+  pub_key TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS whitedesk_request_nonces (
+  nonce TEXT PRIMARY KEY,
+  blind_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_whitedesk_nonces_created ON whitedesk_request_nonces(created_at);
+
 -- 3. UYGULAMALAR (whitedesk_apps)
 CREATE TABLE IF NOT EXISTS whitedesk_apps (
   app_id TEXT PRIMARY KEY,
@@ -111,7 +125,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_categories (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
--- 6. BİRLEŞİK YÖNETİCİLER / TEMSİLCİLER & ADİL DAĞITIM ROSTER TABLOSU (whitedesk_admins)
+-- 6. BİRLEŞİK YÖNETİCİLER / TEMSİLCİLER & İMZALI YETKİ ZİNCİRİ TABLOSU (whitedesk_admins)
 CREATE TABLE IF NOT EXISTS whitedesk_admins (
   white_id TEXT PRIMARY KEY,
   blind_id TEXT,
@@ -120,6 +134,10 @@ CREATE TABLE IF NOT EXISTS whitedesk_admins (
   is_custom_alias INTEGER DEFAULT 0,
   role TEXT NOT NULL DEFAULT 'admin',
   pub_key TEXT,
+  authority_sig TEXT,
+  signed_by_blind_id TEXT,
+  signed_by_pub_key TEXT,
+  signed_at INTEGER,
   granted_by TEXT,
   org_id TEXT DEFAULT 'default',
   app_id TEXT DEFAULT 'all',
@@ -137,6 +155,20 @@ CREATE TABLE IF NOT EXISTS whitedesk_admins (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
+-- 6.5 YÖNETİCİ DAVET ÖN KAYITLARI (Kod kullanılana kadar bilet dağıtımına GİRMEZ — O9 koruması)
+CREATE TABLE IF NOT EXISTS whitedesk_admin_preregistrations (
+  pre_reg_id TEXT PRIMARY KEY,
+  enterprise_blind_id TEXT NOT NULL,
+  alias TEXT NOT NULL,
+  org_id TEXT DEFAULT 'default',
+  app_id TEXT DEFAULT 'all',
+  categories TEXT DEFAULT '["all"]',
+  expires_at INTEGER NOT NULL,
+  created_by TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_whitedesk_prereg_ent ON whitedesk_admin_preregistrations(enterprise_blind_id, expires_at);
+
 -- 7. KÜRESEL YÖNETİCİ ÇİFT ONAY KUYRUĞU (whitedesk_approvals)
 CREATE TABLE IF NOT EXISTS whitedesk_approvals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -145,6 +177,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_approvals (
   tenant_name TEXT,
   candidate_white_id TEXT,
   candidate_blind_id TEXT NOT NULL,
+  candidate_pub_key TEXT,
   candidate_alias TEXT,
   target_org_id TEXT DEFAULT 'default',
   target_app_id TEXT DEFAULT 'whitedesk',
@@ -160,6 +193,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_approvals (
 CREATE TABLE IF NOT EXISTS whitedesk_user_bindings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_blind_id TEXT UNIQUE NOT NULL,
+  pub_key TEXT,
   tenant_blind_id TEXT NOT NULL,
   org_id TEXT NOT NULL DEFAULT 'default',
   app_id TEXT NOT NULL DEFAULT 'whitedesk',
@@ -168,28 +202,39 @@ CREATE TABLE IF NOT EXISTS whitedesk_user_bindings (
   created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
 );
 
--- 9. KURTARMA VE İLK SAHİPLENME HASH'LERİ (whitedesk_recovery_hashes)
+-- 9. SIFIR-AÇIK-KOD YETKİ VE GEÇİŞ ANAHTARLARI (whitedesk_recovery_hashes)
+-- `hash` alanında ASLA açık kod saklanmaz; yalnızca SHA-256 özeti (`sha256:<64hex>`) ve `wdrun` açık anahtarına
+-- zarflanmış (`WD1:...`) kopya (`wdrun_sealed_code`) tutulur.
 CREATE TABLE IF NOT EXISTS whitedesk_recovery_hashes (
   hash TEXT PRIMARY KEY,
+  code_prefix TEXT,
   type TEXT NOT NULL,
   tenant_blind_id TEXT NOT NULL,
   org_id TEXT DEFAULT 'default',
   org_blind_id TEXT,
   app_id TEXT DEFAULT 'whitedesk',
   categories TEXT DEFAULT '["general"]',
+  invited_alias TEXT,
+  pre_reg_id TEXT,
+  wdrun_sealed_code TEXT,
+  target_blind_id TEXT,
+  claim_tx_id TEXT,
   used INTEGER DEFAULT 0,
   used_at INTEGER,
   used_by_blind_id TEXT,
   max_uses INTEGER DEFAULT 1,
   uses_count INTEGER DEFAULT 0,
-  expires_at INTEGER,
+  expires_at INTEGER NOT NULL,
+  created_by_blind_id TEXT,
   created_at INTEGER DEFAULT (CAST(strftime('%s', 'now') AS INTEGER) * 1000)
 );
+CREATE INDEX IF NOT EXISTS idx_whitedesk_hashes_expires ON whitedesk_recovery_hashes(expires_at);
+CREATE INDEX IF NOT EXISTS idx_whitedesk_hashes_tenant ON whitedesk_recovery_hashes(tenant_blind_id, type);
 
 -- 10. UYGULAMA TESCİL TALEPLERİ (whitedesk_app_requests)
 CREATE TABLE IF NOT EXISTS whitedesk_app_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  app_id TEXT NOT NULL,
+  app_id TEXT UNIQUE NOT NULL,
   app_name TEXT NOT NULL,
   description TEXT,
   requestor_id TEXT NOT NULL,
@@ -233,8 +278,15 @@ CREATE TABLE IF NOT EXISTS transient_messages (
   ticket_id TEXT NOT NULL,
   ticket_type TEXT DEFAULT 'ticket',
   thread_id TEXT,
+  enterprise_blind_id TEXT,
+  org_id TEXT,
+  app_id TEXT,
+  category TEXT,
+  is_unassigned INTEGER DEFAULT 0,
+  needs_reencrypt_for TEXT,
   recipient_blind_id TEXT NOT NULL,
   sender_blind_id TEXT NOT NULL,
+  sender_pub_key TEXT,
   encrypted_payload TEXT NOT NULL,
   key_envelopes TEXT,
   pending_admins TEXT,
@@ -250,6 +302,8 @@ CREATE TABLE IF NOT EXISTS ephemeral_signals (
   answer_sdp TEXT,
   signal_type TEXT,
   target_mode TEXT,
+  caller_blind_id TEXT,
+  callee_blind_id TEXT,
   caller_candidates TEXT DEFAULT '[]',
   callee_candidates TEXT DEFAULT '[]',
   updated_at INTEGER NOT NULL
@@ -264,6 +318,8 @@ CREATE INDEX IF NOT EXISTS idx_whitedesk_admins_lookup ON whitedesk_admins(enter
 CREATE INDEX IF NOT EXISTS idx_whitedesk_admins_alloc ON whitedesk_admins(enterprise_blind_id, org_id, app_id, is_active, counter);
 CREATE INDEX IF NOT EXISTS idx_whitedesk_ratings_admin ON whitedesk_ticket_ratings(admin_blind_id);
 CREATE INDEX IF NOT EXISTS idx_transient_recipient ON transient_messages(recipient_blind_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_transient_pool ON transient_messages(enterprise_blind_id, is_unassigned, created_at);
+CREATE INDEX IF NOT EXISTS idx_transient_reencrypt ON transient_messages(sender_blind_id, needs_reencrypt_for);
 CREATE INDEX IF NOT EXISTS idx_transient_ticket ON transient_messages(ticket_id);
 CREATE INDEX IF NOT EXISTS idx_transient_expires ON transient_messages(expires_at);
 CREATE INDEX IF NOT EXISTS idx_signals_updated ON ephemeral_signals(updated_at);
@@ -274,5 +330,5 @@ CREATE INDEX IF NOT EXISTS idx_signals_updated ON ephemeral_signals(updated_at);
 INSERT OR IGNORE INTO whitedesk_license_plans (id, name, tier_level, monthly_price, annual_price, features, grace_period, grace_period_warning_interval, is_active)
 VALUES
   ('trial', 'Ücretsiz Deneme', 0, 0.00, 0.00, '["Ücretsiz deneme süresi","Bütün temel özellikler","Cihazda yerel AES-256 şifreleme","Mobil ve masaüstü istemcileri"]', '3', '12', 1),
-  ('core', 'CORE Paketi', 1, 49.00, 39.00, '["Cihazda yerel AES-256 şifreleme","Uçtan uca şifreleme","Sunucuda sıfır veri\\nVeriler yerel cihazlarda tutulur","Federal veri hasadı\\nTek tuşla verileri merkezde toplama","Cihazda otomatik veri maskeleme","Kör kimlik koruması","Sistem ve hata tanısı ekleme","Çift onaylı yetki kuyruğu","Mobil ve masaüstü istemcileri","Sınırsız operatör ve kullanıcı","Kategori ve organizasyon yönetimi","Dosya ve ekran görüntüsü ekleri","Gelişmiş denetim ve raporlama özellikleri"]', '{"monthly":5,"annual":15}', '{"monthly":24,"annual":48}', 1),
+  ('core', 'CORE Paketi', 1, 49.00, 39.00, '["Cihazda yerel AES-256 şifreleme","Uçtan uca şifreleme","Sunucuda sıfır veri\nVeriler yerel cihazlarda tutulur","Federal veri hasadı\nTek tuşla verileri merkezde toplama","Cihazda otomatik veri maskeleme","Kör kimlik koruması","Sistem ve hata tanısı ekleme","Çift onaylı yetki kuyruğu","Mobil ve masaüstü istemcileri","Sınırsız operatör ve kullanıcı","Kategori ve organizasyon yönetimi","Dosya ve ekran görüntüsü ekleri","Gelişmiş denetim ve raporlama özellikleri"]', '{"monthly":5,"annual":15}', '{"monthly":24,"annual":48}', 1),
   ('live', 'LIVE Paketi', 2, 129.00, 99.00, '["Bütün temel özellikler","Uzak masaüstü","Bilet içerisinden sesli görüşme","Bilet içerisinden bas-konuş","Telsiz yayını"]', '{"monthly":5,"annual":15}', '{"monthly":24,"annual":48}', 1);

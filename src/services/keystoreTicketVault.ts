@@ -1,3 +1,4 @@
+import ReactNativeBlobUtil from 'react-native-blob-util';
 import type { HelpDeskTicket, HelpDeskMessage } from './helpDeskService';
 import { deskVaultDb, type AttachmentRowRecord } from './vaultEngine/deskDb';
 import { packfileStore, type PackSegmentRef } from './vaultEngine/packfileStore';
@@ -37,7 +38,15 @@ class KeystoreTicketVault {
   private async ensureReady(): Promise<void> {
     if (this.readyPromise) return this.readyPromise;
     this.readyPromise = (async () => {
-      await ensureLegacyVaultsMigrated();
+      // Fast-path: Only await legacy migration if an old tickets .enc file actually exists on disk;
+      // otherwise open desk.db directly without blocking on config.db!
+      const legacyTicketsPath = `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/whitedesk_vault_tickets.enc`;
+      const hasLegacyTickets = await ReactNativeBlobUtil.fs.exists(legacyTicketsPath).catch(() => false);
+      if (hasLegacyTickets) {
+        await ensureLegacyVaultsMigrated();
+      } else {
+        void ensureLegacyVaultsMigrated();
+      }
       await deskVaultDb.ensureOpen();
     })();
     return this.readyPromise;

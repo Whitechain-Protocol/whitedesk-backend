@@ -2,6 +2,8 @@ import { SafeSecureStore } from './storageService';
 import { CryptoService } from './cryptoService';
 import { WhiteDeskCrypto } from '../whitedesk-sdk';
 import { invalidateHelpDeskRoleCache } from './helpDeskService';
+import { signedApiFetch } from './helpdesk/db';
+import { helpDeskAuthService } from './helpdesk/helpDeskAuthService';
 
 export interface AuthActionPayload {
   action: 'PROMOTE' | 'REVOKE';
@@ -194,37 +196,24 @@ class EphemeralAuthService {
     payload: AuthActionPayload
   ): Promise<{ success: boolean; deliveredOnline?: boolean }> {
     try {
-      const url = `${RELAY_BASE_URL.replace(/\/$/, '')}/dispatch-action?tenant=${encodeURIComponent(
-        payload.tenantBlindId || 'default'
-      )}`;
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-      const res = await fetch(url, {
+      const path = `/dispatch-action?tenant=${encodeURIComponent(payload.tenantBlindId || 'default')}`;
+      const res = await signedApiFetch<{ success?: boolean; deliveredOnline?: boolean }>(path, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
+        body: payload,
       });
-      clearTimeout(timeoutId);
-
       if (res.ok) {
-        const json = await res.json();
-        return { success: true, deliveredOnline: json.deliveredOnline };
+        return { success: true, deliveredOnline: Boolean(res.data?.deliveredOnline) };
       }
       return { success: false };
     } catch {
-      // In offline / fallback scenario, still return false gracefully
       return { success: false };
     }
   }
 
   /**
-   * Executes local vault updates upon receiving a verified action targeting this device.
+   * Security Rule (Y2/Y3): NEVER blindly trust a WebSocket AUTH_ACTION payload!
+   * Treat the signal solely as a lightweight wakeup trigger and re-verify authoritative
+   * role state against D1 (`GET /api/auth/me`) via P-256 signed request.
    */
   public async handleIncomingAction(payload: AuthActionPayload) {
     if (!payload || !payload.targetWhiteId) return;
@@ -234,20 +223,47 @@ class EphemeralAuthService {
 
     if (myId !== targetId) return;
 
-    if (payload.action === 'REVOKE') {
-      // 🚨 POISON PILL: Wipe admin keys from local hardware SecureStore
-      await this.wipeLocalAdminVault();
-    } else if (payload.action === 'PROMOTE') {
-      // 👑 PROMOTE: Elevate local credentials
-      await this.elevateLocalVault(payload);
+    const authoritative = await helpDeskAuthService.syncAuthoritativeRoleFromServer();
+    if (!authoritative) {
+      // Offline or transient network failure — do not apply unverified WS mutation
+      return;
     }
 
-    // Notify registered UI listeners
-    for (const listener of this.listeners) {
-      try {
-        listener(payload);
-      } catch (err) {
-        console.warn('[EphemeralAuth] Listener error:', err);
+    if (authoritative.role === 'none') {
+      await this.wipeLocalAdminVault();
+      const verifiedRevoke: AuthActionPayload = {
+        ...payload,
+        action: 'REVOKE',
+        targetRole: 'none',
+      };
+      for (const listener of this.listeners) {
+        try {
+          listener(verifiedRevoke);
+        } catch (err) {
+          console.warn('[EphemeralAuth] Listener error:', err);
+        }
+      }
+    } else {
+      this.ownRole = authoritative.role;
+      const verifiedPromote: AuthActionPayload = {
+        ...payload,
+        action: 'PROMOTE',
+        targetRole: authoritative.role === 'global_admin' ? 'global_admin' : 'admin',
+        tenantBlindId:
+          authoritative.adminEnterpriseBlindId ||
+          authoritative.userEnterpriseBlindId ||
+          payload.tenantBlindId,
+        enterpriseName:
+          authoritative.adminEnterpriseName ||
+          authoritative.userEnterpriseName ||
+          payload.enterpriseName,
+      };
+      for (const listener of this.listeners) {
+        try {
+          listener(verifiedPromote);
+        } catch (err) {
+          console.warn('[EphemeralAuth] Listener error:', err);
+        }
       }
     }
   }

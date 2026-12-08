@@ -561,9 +561,23 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
         }
     }
 
+    private fun applySignedAuthHeaders(
+        conn: HttpURLConnection,
+        method: String,
+        pathWithQuery: String,
+        bodyBytes: ByteArray = ByteArray(0)
+    ): Boolean {
+        val headers = VaultPackModule.signHttpRequestHeaders(applicationContext, method, pathWithQuery, bodyBytes)
+            ?: return false
+        for ((k, v) in headers) {
+            conn.setRequestProperty(k, v)
+        }
+        return true
+    }
+
     /**
      * Killed-State / Background Direct Vault Sealing:
-     * Fetches targeted encrypted ticket/message from D1 + encrypted R2 attachment,
+     * Fetches targeted encrypted ticket/message from D1 + encrypted R2 attachment using P-256 signed headers,
      * seals directly into <filesDir>/vaults/desk/desk.db (WAL) + desk_pack_XXX.bin via VaultPackModule,
      * and dispatches Burn-on-ACK ONLY when native sealing confirms SEALED_AND_ACK.
      */
@@ -572,13 +586,19 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
             val relayBase = "https://api.whitedesk.one"
             val encRecipient = URLEncoder.encode(myBlindId.trim(), "UTF-8").replace("+", "%20")
             val ticketQuery = if (ticketId.isNotEmpty()) "&ticket_id=${URLEncoder.encode(ticketId.trim(), "UTF-8").replace("+", "%20")}" else ""
-            val inboxUrl = "$relayBase/api/relay/inbox?recipient_blind_id=$encRecipient$ticketQuery"
+            val inboxPath = "/api/relay/inbox?recipient_blind_id=$encRecipient$ticketQuery"
+            val inboxUrl = "$relayBase$inboxPath"
 
             val conn = (URL(inboxUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 8000
                 readTimeout = 8000
                 setRequestProperty("Accept", "application/json")
+            }
+            if (!applySignedAuthHeaders(conn, "GET", inboxPath)) {
+                conn.disconnect()
+                Log.i(TAG, "BgVaultSeal: Device identity not yet sealed — deferring to foreground.")
+                return
             }
             val code = conn.responseCode
             if (code !in 200..299) {
@@ -607,12 +627,17 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
                 }
                 var r2Base64: String? = null
                 if (r2Key.isNotEmpty() && r2Key != "null") {
-                    val attUrl = "$relayBase/api/relay/attachment/${URLEncoder.encode(r2Key, "UTF-8").replace("+", "%20")}?format=base64"
+                    val attPath = "/api/relay/attachment/${URLEncoder.encode(r2Key, "UTF-8").replace("+", "%20")}?format=base64"
+                    val attUrl = "$relayBase$attPath"
                     val attConn = (URL(attUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         connectTimeout = 10000
                         readTimeout = 15000
                         setRequestProperty("Accept", "application/json")
+                    }
+                    if (!applySignedAuthHeaders(attConn, "GET", attPath)) {
+                        attConn.disconnect()
+                        continue
                     }
                     val attCode = attConn.responseCode
                     if (attCode !in 200..299) {
@@ -655,6 +680,7 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
                         if (r2Key.isNotEmpty() && r2Key != "null") put("r2_key", r2Key)
                         put("admin_blind_id", myBlindId)
                     }.toString()
+                    val ackBytes = ackPayload.toByteArray(Charsets.UTF_8)
                     val ackConn = (URL("$relayBase/api/relay/ack").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
                         doOutput = true
@@ -662,7 +688,11 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
                         readTimeout = 6000
                         setRequestProperty("Content-Type", "application/json")
                     }
-                    ackConn.outputStream.use { it.write(ackPayload.toByteArray(Charsets.UTF_8)) }
+                    if (!applySignedAuthHeaders(ackConn, "POST", "/api/relay/ack", ackBytes)) {
+                        ackConn.disconnect()
+                        continue
+                    }
+                    ackConn.outputStream.use { it.write(ackBytes) }
                     val ackCode = ackConn.responseCode
                     ackConn.disconnect()
                     Log.i(TAG, "BgVaultSeal: Sealed directly to desk.db + Burn-on-ACK ($ackCode) completed for msg=$msgId")
@@ -697,6 +727,7 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
                     put("sdp", "")
                     put("targetMode", targetMode)
                 }.toString()
+                val payloadBytes = payload.toByteArray(Charsets.UTF_8)
 
                 val conn = (URL("https://api.whitedesk.one/api/signal").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
@@ -705,7 +736,11 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
                     readTimeout = 5000
                     setRequestProperty("Content-Type", "application/json")
                 }
-                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (!applySignedAuthHeaders(conn, "POST", "/api/signal", payloadBytes)) {
+                    conn.disconnect()
+                    return@Thread
+                }
+                conn.outputStream.use { it.write(payloadBytes) }
                 val code = conn.responseCode
                 conn.disconnect()
                 Log.i(TAG, "Sent silent disabled-feature reject ($targetMode -> HTTP $code) for room=$roomName")

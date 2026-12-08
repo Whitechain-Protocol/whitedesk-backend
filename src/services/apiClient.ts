@@ -1,30 +1,25 @@
-import { Platform } from 'react-native';
-import { CryptoService } from './cryptoService';
 import { pushClient } from './pushClient';
 import { relayClient, RelayInboxMessage } from './relayClient';
+import { signedApiFetch } from './helpdesk/db';
 import { i18nService } from './i18nService';
 
 /**
- * WhiteDesk Sovereign Client API Gateway
+ * WhiteDesk Sovereign Client API Gateway (100% P-256 Signed Requests)
  */
 
-// WhiteDesk Sovereign Backend (Vercel whitedesk-backend or Cloudflare Worker)
 const DEFAULT_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://api.whitedesk.one';
 const SIGNAL_RELAY_BACKEND_URL = DEFAULT_BACKEND_URL;
 
 export const apiClient = {
-  /**
-   * Health check to verify if the Vercel backend is reachable.
-   */
   async checkBackendHealth(backendUrl: string = SIGNAL_RELAY_BACKEND_URL): Promise<boolean> {
     try {
       const sanitizedUrl = (backendUrl || SIGNAL_RELAY_BACKEND_URL).replace(/\/$/, '');
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000); // 4s timeout
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
 
       const response = await fetch(`${sanitizedUrl}/api/signal?roomName=net_ping&role=callee`, {
         method: 'GET',
-        signal: controller.signal
+        signal: controller.signal,
       });
       clearTimeout(timeoutId);
       return response.status >= 200 && response.status < 500;
@@ -34,9 +29,6 @@ export const apiClient = {
     }
   },
 
-  /**
-   * Push Notifications & Wake-Up Layer (Delegated to pushClient)
-   */
   registerPushToken: pushClient.registerPushToken,
   registerFcmToken: pushClient.registerFcmToken,
   updatePushLanguage: pushClient.updatePushLanguage,
@@ -51,13 +43,19 @@ export const apiClient = {
   sendChatAck: pushClient.sendChatAck,
   sendWebRtcSignal: pushClient.sendWebRtcSignal,
 
-  /**
-   * Publishes an ephemeral signal directly to Vercel (RAM + Neon DB) for ultra-fast exchange.
-   */
   async publishFastSignal(
     roomName: string,
     role: 'caller' | 'callee',
-    signalType: 'offer' | 'answer' | 'hangup' | 'reject' | 'busy' | 'answered' | 'fallback-relay' | 'mode-switch' | 'ice-candidate',
+    signalType:
+      | 'offer'
+      | 'answer'
+      | 'hangup'
+      | 'reject'
+      | 'busy'
+      | 'answered'
+      | 'fallback-relay'
+      | 'mode-switch'
+      | 'ice-candidate',
     sdp?: string,
     targetMode?: string,
     candidate?: string,
@@ -65,25 +63,22 @@ export const apiClient = {
   ): Promise<boolean> {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const response = await fetch(`${sanitizedUrl}/api/signal`, {
+      const res = await signedApiFetch('/api/signal', {
         method: 'POST',
-        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomName, role, signalType, sdp, targetMode, candidate }),
+        baseUrl: sanitizedUrl,
+        body: { roomName, role, signalType, sdp, targetMode, candidate },
       });
-      if (!response.ok) {
-        console.warn(`[apiClient] publishFastSignal failed: HTTP ${response.status} from ${sanitizedUrl}/api/signal`);
+      if (!res.ok) {
+        console.warn(`[apiClient] publishFastSignal failed: HTTP ${res.status} from ${sanitizedUrl}/api/signal`);
         return false;
       }
-      return response.ok;
+      return true;
     } catch (err) {
       console.warn('[apiClient] publishFastSignal network error:', err);
       return false;
     }
   },
 
-  /**
-   * Fast poll of Vercel signal relay (checks RAM/DB in <80ms).
-   */
   async fetchFastSignal(
     roomName: string,
     role: 'caller' | 'callee',
@@ -98,42 +93,37 @@ export const apiClient = {
   } | null> {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const response = await fetch(`${sanitizedUrl}/api/signal?roomName=${encodeURIComponent(roomName)}&role=${role}`, {
-        method: 'GET',
-        headers: { 'Accept': 'application/json' },
-      });
-      if (!response.ok) {
-        console.warn(`[apiClient] fetchFastSignal failed: HTTP ${response.status} from ${sanitizedUrl}/api/signal`);
+      const res = await signedApiFetch<any>(
+        `/api/signal?roomName=${encodeURIComponent(roomName)}&role=${role}`,
+        { method: 'GET', baseUrl: sanitizedUrl }
+      );
+      if (!res.ok) {
+        console.warn(`[apiClient] fetchFastSignal failed: HTTP ${res.status} from ${sanitizedUrl}/api/signal`);
         return null;
       }
-      return await response.json();
+      return res.data;
     } catch (err) {
       console.warn('[apiClient] fetchFastSignal network error:', err);
       return null;
     }
   },
 
-  /**
-   * Purges ephemeral room signal when call completes or is declined.
-   */
   async deleteFastSignal(
     roomName: string,
     backendUrl: string = SIGNAL_RELAY_BACKEND_URL
   ): Promise<boolean> {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const response = await fetch(`${sanitizedUrl}/api/signal?roomName=${encodeURIComponent(roomName)}`, {
+      const res = await signedApiFetch(`/api/signal?roomName=${encodeURIComponent(roomName)}`, {
         method: 'DELETE',
+        baseUrl: sanitizedUrl,
       });
-      return response.ok;
+      return res.ok;
     } catch {
       return false;
     }
   },
 
-  /**
-   * Cloudflare Calls Serverless SFU: Initialize WebRTC Session
-   */
   async createCallsSession(
     offerSdp: string,
     tracks?: any[],
@@ -147,25 +137,22 @@ export const apiClient = {
       };
       if (tracks) bodyPayload.tracks = tracks;
 
-      const response = await fetch(`${sanitizedUrl}/api/calls`, {
+      const res = await signedApiFetch<any>('/api/calls', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bodyPayload),
+        baseUrl: sanitizedUrl,
+        body: bodyPayload,
       });
-      if (!response.ok) {
-        console.warn(`[apiClient] createCallsSession failed: HTTP ${response.status}`);
+      if (!res.ok) {
+        console.warn(`[apiClient] createCallsSession failed: HTTP ${res.status}`);
         return null;
       }
-      return await response.json();
+      return res.data;
     } catch (e) {
       console.warn('[apiClient] createCallsSession error:', e);
       return null;
     }
   },
 
-  /**
-   * Cloudflare Calls Serverless SFU: Publish local audio track (speaker)
-   */
   async publishCallsTrack(
     sessionId: string,
     offerSdp: string,
@@ -175,61 +162,55 @@ export const apiClient = {
   ): Promise<{ sessionDescription?: { type: 'answer'; sdp: string }; tracks?: any[] } | null> {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const response = await fetch(`${sanitizedUrl}/api/calls`, {
+      const res = await signedApiFetch<any>('/api/calls', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        baseUrl: sanitizedUrl,
+        body: {
           action: 'new-tracks',
           sessionId,
           sessionDescription: { type: 'offer', sdp: offerSdp },
           tracks: [{ location: 'local', mid, trackName }],
-        }),
+        },
       });
-      if (!response.ok) {
-        console.warn(`[apiClient] publishCallsTrack failed: HTTP ${response.status}`);
+      if (!res.ok) {
+        console.warn(`[apiClient] publishCallsTrack failed: HTTP ${res.status}`);
         return null;
       }
-      return await response.json();
+      return res.data;
     } catch (e) {
       console.warn('[apiClient] publishCallsTrack error:', e);
       return null;
     }
   },
 
-  /**
-   * Cloudflare Calls Serverless SFU: Subscribe to remote speaker audio track (listener)
-   */
   async subscribeCallsTrack(
     listenerSessionId: string,
     speakerSessionId: string,
     trackName: string,
     backendUrl: string = DEFAULT_BACKEND_URL
-  ): Promise<{ sessionDescription?: { type: 'offer'; sdp: string }; tracks?: any[] } | null> {
+  ): Promise<{ sessionDescription?: { type: 'answer'; sdp: string }; tracks?: any[] } | null> {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const response = await fetch(`${sanitizedUrl}/api/calls`, {
+      const res = await signedApiFetch<any>('/api/calls', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        baseUrl: sanitizedUrl,
+        body: {
           action: 'new-tracks',
           sessionId: listenerSessionId,
           tracks: [{ location: 'remote', sessionId: speakerSessionId, trackName }],
-        }),
+        },
       });
-      if (!response.ok) {
-        console.warn(`[apiClient] subscribeCallsTrack failed: HTTP ${response.status}`);
+      if (!res.ok) {
+        console.warn(`[apiClient] subscribeCallsTrack failed: HTTP ${res.status}`);
         return null;
       }
-      return await response.json();
+      return res.data;
     } catch (e) {
       console.warn('[apiClient] subscribeCallsTrack error:', e);
       return null;
     }
   },
 
-  /**
-   * Cloudflare Calls Serverless SFU: Renegotiate session with answer SDP (listener)
-   */
   async renegotiateCallsSession(
     sessionId: string,
     answerSdp: string,
@@ -237,25 +218,22 @@ export const apiClient = {
   ): Promise<boolean> {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const response = await fetch(`${sanitizedUrl}/api/calls`, {
+      const res = await signedApiFetch('/api/calls', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        baseUrl: sanitizedUrl,
+        body: {
           action: 'renegotiate',
           sessionId,
           sessionDescription: { type: 'answer', sdp: answerSdp },
-        }),
+        },
       });
-      return response.ok;
+      return res.ok;
     } catch (e) {
       console.warn('[apiClient] renegotiateCallsSession error:', e);
       return false;
     }
   },
 
-  /**
-   * Cloudflare Calls Serverless SFU: Close track when user releases PTT
-   */
   async closeCallsTrack(
     sessionId: string,
     trackName: string,
@@ -263,50 +241,47 @@ export const apiClient = {
   ): Promise<boolean> {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
-      const response = await fetch(`${sanitizedUrl}/api/calls`, {
+      const res = await signedApiFetch('/api/calls', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        baseUrl: sanitizedUrl,
+        body: {
           action: 'close-tracks',
           sessionId,
           tracks: [{ trackName }],
-        }),
+        },
       });
-      return response.ok;
+      return res.ok;
     } catch (e) {
       console.warn('[apiClient] closeCallsTrack error:', e);
       return false;
     }
   },
 
-  /**
-   * Fetches ephemeral Cloudflare Calls / TURN credentials from Vercel backend.
-   */
   async fetchTurnCredentials(
     backendUrl: string = SIGNAL_RELAY_BACKEND_URL
-  ): Promise<{ iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>; provider?: string } | null> {
+  ): Promise<{
+    iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
+    provider?: string;
+  } | null> {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000); // 4s timeout
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
 
-      const response = await fetch(`${sanitizedUrl}/api/get-turn-credentials`, {
+      const res = await signedApiFetch<any>('/api/get-turn-credentials', {
         method: 'GET',
-        headers: { 'Accept': 'application/json' },
+        baseUrl: sanitizedUrl,
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
-      if (!response.ok) return null;
-      return await response.json();
+      if (!res.ok) return null;
+      return res.data;
     } catch (err) {
       console.warn('apiClient: fetchTurnCredentials failed:', err);
       return null;
     }
   },
 
-  /**
-   * Dispatches anonymous user feedback / issue report via Vercel & Resend API.
-   */
   async sendFeedback(
     category: 'technical' | 'language' | 'suggestion',
     message: string,
@@ -316,7 +291,7 @@ export const apiClient = {
     try {
       const sanitizedUrl = backendUrl.replace(/\/$/, '');
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const response = await fetch(`${sanitizedUrl}/api/feedback`, {
         method: 'POST',
@@ -339,9 +314,7 @@ export const apiClient = {
     }
   },
 
-  /**
-   * Sovereign Cloudflare Relay (Delegated to relayClient)
-   */  sendRelayMessage: relayClient.sendRelayMessage,
+  sendRelayMessage: relayClient.sendRelayMessage,
   fetchRelayInbox: relayClient.fetchRelayInbox,
   confirmRelayAck: relayClient.confirmRelayAck,
   uploadRelayAttachmentBase64: relayClient.uploadRelayAttachmentBase64,
@@ -355,5 +328,3 @@ export const apiClient = {
 
 export { pushClient } from './pushClient';
 export { relayClient, RelayInboxMessage } from './relayClient';
-
-
