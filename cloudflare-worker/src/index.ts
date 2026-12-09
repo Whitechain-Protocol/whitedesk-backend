@@ -970,7 +970,29 @@ export default {
       try {
         if (!env.DB) return new Response(JSON.stringify({ success: false }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
         await ensureD1Schema(env.DB);
-        const body = (await request.json()) as {
+        const isAdminSecret = await isAdminSecretAuthorized(request, env);
+        let authenticatedBlindId: string | null = null;
+        let rawJsonText = '';
+        if (!isAdminSecret) {
+          const auth = await authenticateSignedRequest(request, env.DB);
+          if (!auth.ok) {
+            return new Response(JSON.stringify({ success: false, error: auth.error }), {
+              status: auth.status,
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+          if (auth.caller.rawBodyBytes.byteLength > 65_536) {
+            return new Response(JSON.stringify({ success: false, error: 'Payload too large' }), {
+              status: 413,
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+          authenticatedBlindId = auth.caller.blindId;
+          rawJsonText = auth.caller.rawBodyText;
+        } else {
+          rawJsonText = await request.text();
+        }
+        const body = JSON.parse(rawJsonText || '{}') as {
           module?: string;
           event_code?: string;
           severity?: 'info' | 'warn' | 'error';
@@ -994,7 +1016,7 @@ export default {
             event_code: body.event_code || 'CLIENT_EVENT',
             severity: body.severity || 'warn',
             platform: body.platform || 'mobile',
-            actor_blind_id: body.actor_blind_id || null,
+            actor_blind_id: authenticatedBlindId || body.actor_blind_id || null,
             actor_role: body.actor_role || null,
             description: body.description || null,
             meta: body.meta || null,
@@ -1021,7 +1043,23 @@ export default {
     if (request.method === 'GET' && url.pathname === '/api/tenant/limits') {
       try {
         await ensureD1Schema(env.DB!);
+        const isAdminSecret = await isAdminSecretAuthorized(request, env);
         const tenantId = url.searchParams.get('tenant_blind_id') || url.searchParams.get('enterprise_blind_id');
+        if (!isAdminSecret) {
+          const auth = await authenticateSignedRequest(request, env.DB!);
+          if (!auth.ok) {
+            return new Response(JSON.stringify({ success: false, error: auth.error }), {
+              status: auth.status,
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+          if (tenantId && !canCallerAccessTenant(auth.caller, tenantId, false)) {
+            return new Response(JSON.stringify({ success: false, error: 'Forbidden: cross-tenant limits access denied' }), {
+              status: 403,
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+        }
         const limits = await resolveTenantAttachmentLimits(env.DB, tenantId);
         return new Response(JSON.stringify({ success: true, ...limits }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -3003,6 +3041,27 @@ export default {
         statusText: doRes.statusText,
         headers: modifiedHeaders,
       });
+    }
+
+    if (url.pathname === '/status') {
+      if (!env.DB) {
+        return new Response(JSON.stringify({ error: 'DB unavailable' }), { status: 503, headers: corsHeaders });
+      }
+      await ensureD1Schema(env.DB);
+      const auth = await authenticateSignedRequest(request, env.DB);
+      if (!auth.ok) {
+        return new Response(JSON.stringify({ error: auth.error }), {
+          status: auth.status,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+      const reqWhiteId = (url.searchParams.get('whiteId') || '').trim().toLowerCase();
+      if (reqWhiteId && reqWhiteId !== auth.caller.blindId && !auth.caller.isActiveAdmin) {
+        return new Response(JSON.stringify({ error: 'Forbidden: cannot inspect another user status' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
     }
 
     const tenantBlindId = url.searchParams.get('tenant') || 'whitedesk_global_cluster';

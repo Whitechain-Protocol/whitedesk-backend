@@ -11,6 +11,7 @@ import {
   authenticateSignedRequest,
   canCallerAccessTenant,
   canCallerManageTenant,
+  checkEndpointRateLimit,
   checkEnterpriseCreateRateLimit,
   claimUnifiedServerCode,
   createUnifiedServerCode,
@@ -23,6 +24,7 @@ import {
   UnifiedCodeType,
   verifyUtf8WithP256,
   buildAdminAuthorityCanonicalString,
+  MAX_JSON_BODY_BYTES,
 } from './securityAuth';
 
 function jsonRes(
@@ -36,12 +38,16 @@ function jsonRes(
   });
 }
 
-function parseJsonBody(rawText: string): any {
-  if (!rawText || !rawText.trim()) return {};
+function parseJsonBodyStrict(rawText: string): { ok: true; data: any } | { ok: false } {
+  if (!rawText || !rawText.trim()) return { ok: true, data: {} };
   try {
-    return JSON.parse(rawText);
+    const parsed = JSON.parse(rawText);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false };
+    }
+    return { ok: true, data: parsed };
   } catch {
-    return {};
+    return { ok: false };
   }
 }
 
@@ -188,13 +194,26 @@ export async function handleAuthorityAndStationRoutes(params: {
     return jsonRes({ success: true }, 200, corsHeaders);
   }
 
+  // Enforce 1 MB payload size cap on JSON authority/station routes (413 Payload Too Large)
+  const declaredLen = Number(request.headers.get('Content-Length') || 0);
+  if (declaredLen > MAX_JSON_BODY_BYTES) {
+    return jsonRes({ success: false, error: 'Payload too large' }, 413, corsHeaders);
+  }
+
   // All other calls require P-256 ECDSA signed authentication!
   const auth = await authenticateSignedRequest(request, db);
   if (!auth.ok) {
     return jsonRes({ success: false, error: auth.error }, auth.status, corsHeaders);
   }
   const caller: AuthenticatedCaller = auth.caller;
-  const body = parseJsonBody(caller.rawBodyText);
+  if (caller.rawBodyBytes.byteLength > MAX_JSON_BODY_BYTES) {
+    return jsonRes({ success: false, error: 'Payload too large' }, 413, corsHeaders);
+  }
+  const parsedBody = parseJsonBodyStrict(caller.rawBodyText);
+  if (!parsedBody.ok) {
+    return jsonRes({ success: false, error: 'Invalid JSON payload' }, 400, corsHeaders);
+  }
+  const body = parsedBody.data;
 
   // =========================================================================
   // 1. `/api/auth/me` & `/api/auth/alias` & `/api/keys/lookup`
@@ -288,6 +307,9 @@ export async function handleAuthorityAndStationRoutes(params: {
   }
 
   if (method === 'POST' && path === '/api/auth/join-org') {
+    if (!checkEndpointRateLimit(`join_org:${caller.blindId}`, 10, 60_000)) {
+      return jsonRes({ success: false, error: 'Too many join requests' }, 429, corsHeaders);
+    }
     const searchInput = String(body.org_key || '').trim();
     if (!searchInput) return jsonRes({ success: false, error: 'org_key required' }, 400, corsHeaders);
     const ent = await db
@@ -385,6 +407,9 @@ export async function handleAuthorityAndStationRoutes(params: {
   // 2. UNIFIED CODES (`/api/codes/claim`, `/api/codes/create`, `/api/codes/profile`)
   // =========================================================================
   if (method === 'POST' && path === '/api/codes/claim') {
+    if (!checkEndpointRateLimit(`claim_code:${caller.blindId}`, 10, 60_000)) {
+      return jsonRes({ success: false, error: 'Too many code claim attempts' }, 429, corsHeaders);
+    }
     const rawCode = String(body.code || body.hash || '');
     const res = await claimUnifiedServerCode({ db, caller, rawCodeInput: rawCode });
     if (!res.ok) {

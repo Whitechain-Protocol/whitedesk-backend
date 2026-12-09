@@ -52,7 +52,7 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        Log.i(TAG, "New FCM Token received: $token")
+        Log.i(TAG, "New FCM Token received (len=${token.length})")
         saveToken(applicationContext, token)
         WhiteDeskNotificationModule.getSavedWhiteId(applicationContext)?.let { savedId ->
             if (savedId.isNotEmpty()) {

@@ -62,6 +62,30 @@ const NONCE_RETENTION_MS = 10 * 60 * 1000; // 10 minutes
 let _lastNoncePurgeAt = 0;
 
 const _enterpriseCreateRate = new Map<string, { count: number; resetAt: number }>();
+const _endpointRateMap = new Map<string, { count: number; resetAt: number }>();
+
+export const MAX_JSON_BODY_BYTES = 1_048_576; // 1 MB hard cap for JSON API bodies
+
+export function checkEndpointRateLimit(
+  bucketKey: string,
+  maxRequests: number = 15,
+  windowMs: number = 60_000
+): boolean {
+  const now = Date.now();
+  const entry = _endpointRateMap.get(bucketKey);
+  if (entry && now < entry.resetAt) {
+    if (entry.count >= maxRequests) return false;
+    entry.count += 1;
+    return true;
+  }
+  if (_endpointRateMap.size > 5000) {
+    for (const [k, v] of _endpointRateMap.entries()) {
+      if (now >= v.resetAt) _endpointRateMap.delete(k);
+    }
+  }
+  _endpointRateMap.set(bucketKey, { count: 1, resetAt: now + windowMs });
+  return true;
+}
 
 export function checkEnterpriseCreateRateLimit(blindId: string): boolean {
   const now = Date.now();

@@ -13,6 +13,7 @@
     "i18n:backend": "node scripts/i18n-backend-scan.mjs",
     "i18n:audit": "node scripts/i18n-audit.mjs",
     "i18n:check": "npm run i18n:lint && npm run i18n:backend && npm run i18n:audit",
+    "test:security": "node tests/security.test.ts",
     "prebuild": "npm run i18n:check",
     "predeploy:worker": "npm run i18n:check",
     "deploy:worker": "cd cloudflare-worker && npx wrangler deploy",
