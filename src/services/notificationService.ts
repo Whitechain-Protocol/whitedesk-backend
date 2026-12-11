@@ -34,10 +34,8 @@ export class NotificationService {
           SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID).catch(() => null),
           SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_ID).catch(() => null),
         ]);
-        const tenant = adminEnt || userEnt || 'ent_1fc4c76b722c';
-        if (tenant) {
-          this.setOwnTenantId(tenant);
-        }
+        const tenant = adminEnt || userEnt || '';
+        this.setOwnTenantId(tenant); // empty: an earlier enterprise must not keep ringing
         if (userOrg) {
           this.setOwnOrgId(userOrg);
         }
@@ -72,7 +70,7 @@ export class NotificationService {
   }
 
   static setOwnTenantId(tenantId: string): void {
-    if (Platform.OS !== 'android' || !tenantId) return;
+    if (Platform.OS !== 'android' || ['default', 'unassigned', 'all'].includes(tenantId)) return;
     try {
       if (WhiteDeskNotificationModule?.setOwnTenantId) {
         WhiteDeskNotificationModule.setOwnTenantId(tenantId);

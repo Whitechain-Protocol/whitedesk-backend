@@ -22,10 +22,15 @@ import {
   ArrowRight,
   X,
   Database,
+  CheckCircle2,
+  FileCheck2,
 } from 'lucide-react-native';
 import { HelpDeskTicket, helpDeskService } from '../../../services/helpDeskService';
 import { checkTicketHasDiagnostics } from '../utils/helpdeskFormatters';
 import { WhiteDeskCrypto } from '../../../whitedesk-sdk';
+import { canRateTicket } from '../../../services/helpdesk/featurePolicyResolver';
+import type { AdvancedFeaturesConfig } from '../types';
+import { resolveTicketActions } from '../../../services/helpdesk/ticketActionRules';
 import { useTranslation } from '../../../services/i18nService';
 
 export interface TicketActionModalProps {
@@ -58,6 +63,9 @@ export interface TicketActionModalProps {
   onStartTransfer?: (ticket?: any) => void;
   onCancelTransfer?: (ticket?: any) => void;
   onTakeOverTicket?: (ticket: HelpDeskTicket) => void;
+  onMarkResolved?: (ticket: HelpDeskTicket) => void;
+  onViewReceipt?: (ticket: HelpDeskTicket) => void;
+  advancedConfig?: AdvancedFeaturesConfig | null;
   messages?: any[] | null;
   safeTop?: number;
   anchorY?: number | null;
@@ -93,6 +101,9 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
   onStartTransfer,
   onCancelTransfer,
   onTakeOverTicket,
+  onMarkResolved,
+  onViewReceipt,
+  advancedConfig = null,
   messages = null,
   safeTop = 44,
   anchorY = null,
@@ -127,32 +138,49 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
       (myCleanWhiteId && assignedBlind && myCleanWhiteId === assignedBlind)
     )
   );
-  const canOwnerOrAssignedAct = isMyTicket || (!isAdmin && !isNotMe);
-  const canClaim = (isAdmin || isMasterAdmin || isFounder || adminRole === 'founder' || adminRole === 'global_admin') && !isMyTicket;
-
   const isInDestruction = Boolean(selfDestructInfo.inDestruction || (ticket?.auto_delete_at && Number(ticket.auto_delete_at) > 0));
-  const showInspectDiag = Boolean(ticket && canOwnerOrAssignedAct && hasDiag && onInspectDiagnostics);
-  const showDeleteDiag = Boolean(ticket && canOwnerOrAssignedAct && hasDiag && onDeleteDiagnostics);
-  const showAttachDiag = Boolean(ticket && canOwnerOrAssignedAct && !hasDiag && onAttachDiagnostics);
-  const showRateSupport = Boolean(ticket && !isAdmin && onOpenRating && (lifecycle.stage === 'closed_cooling' || lifecycle.stage === 'rating_pending'));
-  const showTakeOver = Boolean(ticket && !isMyTicket && canClaim && onTakeOverTicket);
-  const showChangeUnit = Boolean(ticket && (isAdmin || getRank(adminRole) >= 1) && onOpenOrgAssign);
-  const showHandOver = Boolean(ticket && isMyTicket && (isAdmin || getRank(adminRole) >= 1) && ticket.transfer_status !== 'pending' && onStartTransfer);
-  const showCancelHandOver = Boolean(ticket && isMyTicket && (isAdmin || getRank(adminRole) >= 1) && ticket.transfer_status === 'pending' && onCancelTransfer);
-  const showStopDestruct = Boolean(ticket && canOwnerOrAssignedAct && isInDestruction && onCancelSelfDestruct);
-  const showStartDestruct = Boolean(ticket && canOwnerOrAssignedAct && !isInDestruction && onStartSelfDestruct);
-  const showGrantAdmin = Boolean(ticket && isMyTicket && getRank(adminRole) >= 1 && targetActionRole === 'none' && isNotMe);
-  const showAssignGlobalAdmin = Boolean(ticket && isMyTicket && (isFounder || (adminRole === 'global_admin' && targetActionRole === 'admin')) && targetActionRole !== 'founder' && targetActionRole !== 'global_admin' && isNotMe);
-  const showRevokeAdmin = Boolean(ticket && isMyTicket && isNotMe && targetActionRole !== 'none' && getRank(adminRole) > getRank(targetActionRole));
-  const showBlockUser = Boolean(ticket && isMyTicket && isNotMe && (targetActionRole === 'none' || getRank(adminRole) > getRank(targetActionRole)));
-  const showDeleteTicket = Boolean(ticket && ((isMyTicket && isAdmin) || (!isAdmin && !isNotMe)));
-  const showDeleteTicketAndUser = Boolean(ticket && isMyTicket && isMasterAdmin && isNotMe && (targetActionRole === 'none' || getRank(adminRole) > getRank(targetActionRole)));
+  const viewerRole = adminRole !== 'none' ? adminRole : isFounder ? 'founder' : isMasterAdmin ? 'global_admin' : isAdmin ? 'admin' : 'none';
+
+  // All visibility rules live in services/helpdesk/ticketActionRules.ts
+  const can = ticket
+    ? resolveTicketActions({
+        ticket,
+        viewerRole,
+        ownerRole: targetActionRole,
+        isTicketOwner: !isNotMe,
+        isAssignedToMe: isMyTicket,
+        inDestruction: isInDestruction,
+        hasDiagnostics: hasDiag,
+        canRate: !isPool && canRateTicket(advancedConfig, lifecycle.stage),
+      })
+    : null;
+
+  const showInspectDiag = Boolean(can?.inspectDiagnostics && onInspectDiagnostics);
+  const showDeleteDiag = Boolean(can?.deleteDiagnostics && onDeleteDiagnostics);
+  const showAttachDiag = Boolean(can?.attachDiagnostics && onAttachDiagnostics);
+  const showRateSupport = Boolean(can?.rateSupport && onOpenRating);
+  const showMarkResolved = Boolean(can?.markResolved && onMarkResolved);
+  const showReceipt = Boolean(can?.viewReceipt && onViewReceipt);
+  const showTakeOver = Boolean(can?.takeOver && onTakeOverTicket);
+  const showChangeUnit = Boolean(can?.changeUnit && onOpenOrgAssign);
+  const showHandOver = Boolean(can?.handOver && onStartTransfer);
+  const showCancelHandOver = Boolean(can?.cancelHandOver && onCancelTransfer);
+  const showStopDestruct = Boolean(can?.stopDeletion && onCancelSelfDestruct);
+  const showStartDestruct = Boolean(can?.startDeletion && onStartSelfDestruct);
+  const showGrantAdmin = Boolean(can?.grantAdmin);
+  const showAssignGlobalAdmin = Boolean(can?.assignGlobalAdmin);
+  const showRevokeAdmin = Boolean(can?.revokeAdmin);
+  const showBlockUser = Boolean(can?.blockUser);
+  const showDeleteTicket = Boolean(can?.deleteTicket);
+  const showDeleteUser = Boolean(can?.deleteUser);
 
   const hasTopSection =
     showInspectDiag ||
     showDeleteDiag ||
     showAttachDiag ||
     showRateSupport ||
+    showMarkResolved ||
+    showReceipt ||
     showTakeOver ||
     showChangeUnit ||
     showHandOver ||
@@ -165,7 +193,7 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
     showRevokeAdmin ||
     showBlockUser ||
     showDeleteTicket ||
-    showDeleteTicketAndUser;
+    showDeleteUser;
   const hasAnyAction = hasTopSection || hasDangerSection;
 
   React.useEffect(() => {
@@ -261,6 +289,37 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
               <Star size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
               <Text style={styles.menuText}>
                 {t('helpdesk.ticket_action.rate_support')}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {showMarkResolved && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                onClose();
+                onMarkResolved?.(ticket);
+              }}
+              activeOpacity={0.65}
+            >
+              <CheckCircle2 size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
+              <Text style={styles.menuText}>
+                {t('helpdesk.ticket_action.mark_resolved')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {showReceipt && (
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                onClose();
+                onViewReceipt?.(ticket);
+              }}
+              activeOpacity={0.65}
+            >
+              <FileCheck2 size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
+              <Text style={styles.menuText}>
+                {t('helpdesk.integrity_receipt_dialog_title')}
               </Text>
             </TouchableOpacity>
           )}
@@ -365,7 +424,7 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
             </TouchableOpacity>
           )}
 
-          {/* 5. Yönetici Yetkisi Ver - Yalnızca bilet sahibi admine ait biletlerde */}
+          {/* 5. Yönetici Yetkisi Ver - yalnızca Kurucu ve Küresel Yönetici */}
           {showGrantAdmin && (
             <TouchableOpacity
               style={styles.menuItem}
@@ -436,7 +495,7 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
             </TouchableOpacity>
           )}
 
-          {/* 9. Bileti Sil */}
+          {/* 9. Bileti Sil (Küresel Yönetici / Kurucu; yalnızca kendi kopyası) */}
           {showDeleteTicket && (
             <TouchableOpacity
               style={[styles.menuItem, styles.menuItemWipe]}
@@ -453,8 +512,8 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
             </TouchableOpacity>
           )}
 
-          {/* 10. Bileti ve Kullanıcıyı Sil (Master Admin) */}
-          {showDeleteTicketAndUser && (
+          {/* 10. Kullanıcıyı Sil (Küresel Yönetici / Kurucu) */}
+          {showDeleteUser && (
             <TouchableOpacity
               style={[styles.menuItem, styles.menuItemWipe]}
               onPress={() => {
@@ -465,7 +524,7 @@ export const TicketActionModal: React.FC<TicketActionModalProps> = ({
             >
               <Trash2 size={16} color="#EF4444" strokeWidth={2} style={styles.menuIcon} />
               <Text style={[styles.menuText, styles.menuTextWipe]}>
-                {t('helpdesk.ticket_action.delete_user_and_ticket')}
+                {t('helpdesk.ticket_action.delete_user')}
               </Text>
             </TouchableOpacity>
           )}

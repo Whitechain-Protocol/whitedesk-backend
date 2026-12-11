@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,7 +8,11 @@ import {
   TextInput,
   Modal,
   Switch,
+  PanResponder,
+  DeviceEventEmitter,
+  LayoutChangeEvent,
 } from 'react-native';
+import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import {
   Settings,
   X,
@@ -25,22 +29,26 @@ import {
   ShieldCheck,
   ListPlus,
   Palette,
-  ChevronLeft,
-  ChevronRight,
   Check,
-  MessageSquare,
-  Radio,
-  ArrowUp,
-  ArrowRight,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react-native';
 import { TenantLogo } from '../../TenantLogo';
 import { useTranslation } from '../../../services/i18nService';
 import {
   buttonThemeService,
-  BUTTON_THEME_PALETTES_G1,
-  BUTTON_THEME_PALETTES_G2,
-  BUTTON_THEME_PALETTES,
   ButtonTheme,
+  CORPORATE_COLOR_FAMILIES,
+  CorporateThemeConfig,
+  ThemeEditTargetKey,
+  sanitizeCorporateThemeConfig,
+  resolveSlotColors,
+  buildButtonThemeFromConfig,
+  shiftTrueTone,
+  hexToHsl,
+  hueToCorporateHex,
+  normalizeHexColor,
+  isLightHex,
 } from '../../../services/helpdesk/buttonThemeService';
 import { helpDeskLicenseService } from '../../../services/helpdesk/helpDeskLicenseService';
 
@@ -57,6 +65,8 @@ export interface SettingsStationModalProps {
   currentEnterpriseName: string;
   editTenantNameInput: string;
   onChangeTenantNameInput: (text: string) => void;
+  editTenantDescInput?: string;
+  onChangeTenantDescInput?: (text: string) => void;
   onSaveEnterpriseName: () => void;
   tenantLogoUri: string | null;
   tenantLogoAlign: 'left' | 'center' | 'right';
@@ -80,6 +90,13 @@ export interface SettingsStationModalProps {
   onThemeChanged?: (theme: ButtonTheme) => void;
 }
 
+const TONE_STEPS = [-3, -2, -1, 0, 1, 2, 3] as const;
+const MIX_RATIOS = [
+  { label: '65/35', value: 0.35 },
+  { label: '50/50', value: 0.5 },
+  { label: '35/65', value: 0.65 },
+] as const;
+
 export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
   visible,
   onClose,
@@ -87,6 +104,8 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
   currentEnterpriseName,
   editTenantNameInput,
   onChangeTenantNameInput,
+  editTenantDescInput = '',
+  onChangeTenantDescInput,
   onSaveEnterpriseName,
   tenantLogoUri,
   tenantLogoAlign,
@@ -101,78 +120,260 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
   onChangeNewCustomFieldName,
   onAddCustomField,
   onAddChip,
-  language,
-  allowNameEntry = true,
+  allowNameEntry = false,
   onToggleAllowNameEntry,
-  loginIssueEnabled = false,
-  onToggleLoginIssue,
   activeEnterpriseBlindId,
   onThemeChanged,
 }) => {
   const { t } = useTranslation();
 
-  const [selectedGroup, setSelectedGroup] = useState<1 | 2>(1);
-  const [currentThemeIndex, setCurrentThemeIndex] = useState(0);
+  const [themeConfig, setThemeConfig] = useState<CorporateThemeConfig>(
+    buttonThemeService.getDefaultConfig()
+  );
+  const [editTarget, setEditTarget] = useState<ThemeEditTargetKey>('theme');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [hexDraft, setHexDraft] = useState('#1F6CE7');
   const [isThemeSaved, setIsThemeSaved] = useState(false);
+  const sliderWidthRef = useRef<number>(280);
+  const [sliderWidthState, setSliderWidthState] = useState<number>(280);
 
   useEffect(() => {
-    if (visible) {
-      buttonThemeService.getSavedTheme().then(theme => {
-        const g: 1 | 2 = (theme.id > 20 || theme.group === 2) ? 2 : 1;
-        setSelectedGroup(g);
-        const list = g === 2 ? BUTTON_THEME_PALETTES_G2 : BUTTON_THEME_PALETTES_G1;
-        const idx = list.findIndex(p => p.id === theme.id);
-        if (idx !== -1) {
-          setCurrentThemeIndex(idx);
-          setIsThemeSaved(true);
-        } else {
-          setCurrentThemeIndex(0);
-        }
-      });
+    if (!visible) return;
+    if (!editTenantNameInput && currentEnterpriseName) {
+      onChangeTenantNameInput(currentEnterpriseName);
     }
+    buttonThemeService.getSavedTheme().then((saved) => {
+      const cfg = sanitizeCorporateThemeConfig(saved.corporateConfig);
+      setThemeConfig(cfg);
+      const slot = resolveSlotColors(cfg.targets[editTarget]);
+      setHexDraft(slot.finalHex);
+      setIsThemeSaved(true);
+    });
   }, [visible]);
 
-  const activeGroupList = selectedGroup === 2 ? BUTTON_THEME_PALETTES_G2 : BUTTON_THEME_PALETTES_G1;
-  const activePalette = activeGroupList[currentThemeIndex] || activeGroupList[0];
+  const builtPreviewTheme = useMemo(
+    () => buildButtonThemeFromConfig(themeConfig),
+    [themeConfig]
+  );
 
-  const handleSelectGroup = (g: 1 | 2) => {
-    if (selectedGroup === g) return;
-    setSelectedGroup(g);
-    setCurrentThemeIndex(0);
+  const activeSlot = themeConfig.targets[editTarget];
+  const activeResolved = useMemo(() => resolveSlotColors(activeSlot), [activeSlot]);
+  const activeHue = useMemo(
+    () => Math.round(hexToHsl(activeResolved.finalHex).h),
+    [activeResolved.finalHex]
+  );
+
+  const commitLiveDraft = (nextConfig: CorporateThemeConfig, targetForHex: ThemeEditTargetKey = editTarget) => {
+    const clean = sanitizeCorporateThemeConfig(nextConfig);
+    setThemeConfig(clean);
     setIsThemeSaved(false);
+    const slotRes = resolveSlotColors(clean.targets[targetForHex]);
+    setHexDraft(slotRes.finalHex);
+    const liveBuilt = buildButtonThemeFromConfig(clean);
+    buttonThemeService.notifyTheme(liveBuilt);
+    onThemeChanged?.(liveBuilt);
   };
 
-  const handlePrevTheme = () => {
-    setCurrentThemeIndex(prev => (prev - 1 + activeGroupList.length) % activeGroupList.length);
-    setIsThemeSaved(false);
+  const handleSelectTarget = (target: ThemeEditTargetKey) => {
+    setEditTarget(target);
+    const res = resolveSlotColors(themeConfig.targets[target]);
+    setHexDraft(res.finalHex);
   };
 
-  const handleNextTheme = () => {
-    setCurrentThemeIndex(prev => (prev + 1) % activeGroupList.length);
-    setIsThemeSaved(false);
+  const withUpdatedSlot = (
+    base: CorporateThemeConfig,
+    tgt: ThemeEditTargetKey,
+    patch: Partial<CorporateThemeConfig['targets'][ThemeEditTargetKey]>
+  ): CorporateThemeConfig => {
+    const updatedSlot = {
+      ...base.targets[tgt],
+      ...patch,
+    };
+    const nextTargets: CorporateThemeConfig['targets'] = {
+      ...base.targets,
+      [tgt]: updatedSlot,
+    };
+    // "İletişim" sekmesi hem Bilet hem Tartışma slotlarını tek noktadan senkronize yönetir
+    if (tgt === 'ticket' || tgt === 'disc') {
+      nextTargets.ticket = { ...updatedSlot };
+      nextTargets.disc = { ...updatedSlot };
+    }
+    return {
+      ...base,
+      targets: nextTargets,
+    };
   };
 
-  const handleSelectTheme = async () => {
-    const selected = activePalette;
-    await buttonThemeService.saveTheme(selected.id);
+  const handleTapSwatch = (fIdx: number, sIdx: number) => {
+    const next = withUpdatedSlot(themeConfig, editTarget, {
+      familyIdx: fIdx,
+      swatchIdx: sIdx,
+      customBaseHex: null,
+      mixSwatch: null,
+    });
+    commitLiveDraft(next);
+  };
+
+  const handleLongPressSwatch = (fIdx: number, sIdx: number) => {
+    const curr = themeConfig.targets[editTarget];
+    const isSamePrimary = !curr.customBaseHex && curr.familyIdx === fIdx && curr.swatchIdx === sIdx;
+    const isSameMix =
+      Boolean(curr.mixSwatch) &&
+      curr.mixSwatch!.familyIdx === fIdx &&
+      curr.mixSwatch!.swatchIdx === sIdx;
+
+    const nextMix = isSamePrimary || isSameMix ? null : { familyIdx: fIdx, swatchIdx: sIdx };
+    const next = withUpdatedSlot(themeConfig, editTarget, {
+      mixSwatch: nextMix,
+      mixRatio: typeof curr.mixRatio === 'number' ? curr.mixRatio : 0.35,
+    });
+    commitLiveDraft(next);
+  };
+
+  const handleSetMixRatio = (ratio: number) => {
+    const next = withUpdatedSlot(themeConfig, editTarget, {
+      mixRatio: ratio,
+    });
+    commitLiveDraft(next);
+  };
+
+  const handleClearMix = () => {
+    const next = withUpdatedSlot(themeConfig, editTarget, {
+      mixSwatch: null,
+    });
+    commitLiveDraft(next);
+  };
+
+  const handleSelectStep = (st: number) => {
+    const next = withUpdatedSlot(themeConfig, editTarget, {
+      step: st,
+    });
+    commitLiveDraft(next);
+  };
+
+  const editTargetRef = useRef<ThemeEditTargetKey>(editTarget);
+  editTargetRef.current = editTarget;
+
+  const spectrumPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (evt) => {
+          const x = evt.nativeEvent.locationX;
+          const w = Math.max(40, sliderWidthRef.current);
+          const hue = Math.round((Math.max(0, Math.min(w, x)) / w) * 360);
+          const hex = hueToCorporateHex(hue);
+          const tgt = editTargetRef.current;
+          setThemeConfig((prev) => {
+            const clean = sanitizeCorporateThemeConfig(
+              withUpdatedSlot(prev, tgt, {
+                customBaseHex: hex,
+                mixSwatch: null,
+                step: 0,
+              })
+            );
+            setHexDraft(hex);
+            setIsThemeSaved(false);
+            const liveBuilt = buildButtonThemeFromConfig(clean);
+            buttonThemeService.notifyTheme(liveBuilt);
+            return clean;
+          });
+        },
+        onPanResponderMove: (evt) => {
+          const x = evt.nativeEvent.locationX;
+          const w = Math.max(40, sliderWidthRef.current);
+          const hue = Math.round((Math.max(0, Math.min(w, x)) / w) * 360);
+          const hex = hueToCorporateHex(hue);
+          const tgt = editTargetRef.current;
+          setThemeConfig((prev) => {
+            const clean = sanitizeCorporateThemeConfig(
+              withUpdatedSlot(prev, tgt, {
+                customBaseHex: hex,
+                mixSwatch: null,
+                step: 0,
+              })
+            );
+            setHexDraft(hex);
+            setIsThemeSaved(false);
+            const liveBuilt = buildButtonThemeFromConfig(clean);
+            buttonThemeService.notifyTheme(liveBuilt);
+            return clean;
+          });
+        },
+      }),
+    []
+  );
+
+  const handleHexTextChange = (txt: string) => {
+    setHexDraft(txt);
+    const cleaned = txt.trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+      const validHex = `#${cleaned.toUpperCase()}`;
+      const next = withUpdatedSlot(themeConfig, editTarget, {
+        customBaseHex: validHex,
+        mixSwatch: null,
+        step: 0,
+      });
+      commitLiveDraft(next);
+    }
+  };
+
+  const handleApplyHexInput = () => {
+    const validHex = normalizeHexColor(hexDraft);
+    if (!validHex) return;
+    const next = withUpdatedSlot(themeConfig, editTarget, {
+      customBaseHex: validHex,
+      mixSwatch: null,
+      step: 0,
+    });
+    commitLiveDraft(next);
+  };
+
+  const handleSaveTheme = async () => {
+    const saved = await buttonThemeService.saveCorporateConfig(themeConfig);
     setIsThemeSaved(true);
+    onThemeChanged?.(saved);
 
     if (activeEnterpriseBlindId && activeEnterpriseBlindId !== 'default') {
       try {
-        const currConfig = await helpDeskLicenseService.getAdvancedFeaturesConfig(activeEnterpriseBlindId);
-        await helpDeskLicenseService.updateAdvancedFeaturesConfig(activeEnterpriseBlindId, {
+        const currConfig = await helpDeskLicenseService.getAdvancedFeaturesConfig(
+          activeEnterpriseBlindId,
+          false
+        );
+        const updatedCfg = {
           ...currConfig,
-          buttonThemeId: selected.id,
-        });
+          corporateTheme: themeConfig,
+        };
+        await helpDeskLicenseService.updateAdvancedFeaturesConfig(
+          activeEnterpriseBlindId,
+          updatedCfg
+        );
+        DeviceEventEmitter.emit('onAdvancedConfigUpdated', { config: updatedCfg });
       } catch (e) {
-        console.warn('[SettingsStationModal] Sync buttonTheme to D1 warning:', e);
+        console.warn('[SettingsStationModal] Sync corporateTheme to D1 warning:', e);
       }
     }
+  };
 
-    if (onThemeChanged) {
-      onThemeChanged(selected);
+  const handleSpectrumLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 20) {
+      sliderWidthRef.current = w;
+      setSliderWidthState(w);
     }
   };
+
+  const targetTabs: Array<{ key: ThemeEditTargetKey; label: string; color: string }> = [
+    { key: 'theme', label: t('settings.station.theme_tab_theme'), color: builtPreviewTheme.primaryHex },
+    { key: 'ticket', label: t('settings.station.theme_tab_communication'), color: builtPreviewTheme.ticket.bg },
+    { key: 'radio', label: t('settings.station.theme_tab_radio'), color: builtPreviewTheme.radio.bg },
+    { key: 'adminBubble', label: t('helpdesk.admin_role_short'), color: builtPreviewTheme.adminBubble.bg },
+    { key: 'userBubble', label: t('helpdesk.user'), color: builtPreviewTheme.userBubble.bg },
+  ];
+
+  const activeTargetLabel =
+    targetTabs.find((tb) => tb.key === editTarget)?.label || t('settings.station.theme_tab_theme');
 
   const quickChips = [
     t('settings.station.chip_model'),
@@ -183,6 +384,11 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
     t('settings.station.chip_color'),
     t('settings.station.chip_dimension'),
   ];
+
+  const thumbLeft = Math.max(
+    0,
+    Math.min(sliderWidthState - 22, (activeHue / 360) * sliderWidthState - 11)
+  );
 
   return (
     <Modal
@@ -197,8 +403,13 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
           {/* Header */}
           <View style={styles.consoleHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-              <View style={[styles.consoleIconBox, { backgroundColor: '#EFF6FF' }]}>
-                <Settings size={20} color="#2563EB" strokeWidth={2.2} />
+              <View
+                style={[
+                  styles.consoleIconBox,
+                  { backgroundColor: builtPreviewTheme.primaryTintHex },
+                ]}
+              >
+                <Settings size={20} color={builtPreviewTheme.primaryHex} strokeWidth={2.2} />
               </View>
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={styles.consoleTitleText}>{t('settings.station.title')}</Text>
@@ -221,11 +432,16 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 60, paddingTop: 14 }}
           >
-            {/* GOOGLE CARD 1: FİRMA ADI DÜZENLEME */}
+            {/* CARD 1: FİRMA ADI & AÇIKLAMA / SLOGAN (D1 + YEREL SQLITE KAYITLI) */}
             <View style={styles.googleCard}>
               <View style={styles.cardHeaderRow}>
-                <View style={styles.cardIconBox}>
-                  <Building2 size={16} color="#2563EB" strokeWidth={2.2} />
+                <View
+                  style={[
+                    styles.cardIconBox,
+                    { backgroundColor: builtPreviewTheme.primaryTintHex },
+                  ]}
+                >
+                  <Building2 size={16} color={builtPreviewTheme.primaryHex} strokeWidth={2.2} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.cardTitleText}>{t('settings.station.company_name_title')}</Text>
@@ -233,25 +449,48 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                 </View>
               </View>
 
-              <View style={styles.inlineInputRow}>
+              <View style={{ gap: 8 }}>
                 <TextInput
-                  style={styles.inlineInputText}
+                  style={styles.stackedInputText}
                   placeholder={t('settings.station.company_name_placeholder')}
                   placeholderTextColor="#94A3B8"
                   value={editTenantNameInput}
                   onChangeText={onChangeTenantNameInput}
                 />
-                <TouchableOpacity style={styles.inlineAddButton} onPress={onSaveEnterpriseName} activeOpacity={0.8}>
-                  <Text style={styles.inlineAddButtonText}>{t('settings.station.update_btn')}</Text>
-                </TouchableOpacity>
+                <TextInput
+                  style={styles.stackedInputText}
+                  placeholder={t('settings.station.company_desc_placeholder')}
+                  placeholderTextColor="#94A3B8"
+                  value={editTenantDescInput}
+                  onChangeText={onChangeTenantDescInput}
+                />
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+                  <TouchableOpacity
+                    style={[
+                      styles.inlineAddButton,
+                      { backgroundColor: builtPreviewTheme.primaryHex },
+                    ]}
+                    onPress={onSaveEnterpriseName}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.inlineAddButtonText}>
+                      {t('settings.station.update_btn')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
 
-            {/* GOOGLE CARD 2: GİRİŞ VE GÜVENLİK İLKELERİ */}
+            {/* CARD 2: GİRİŞ VE GÜVENLİK İLKELERİ */}
             <View style={styles.googleCard}>
               <View style={styles.cardHeaderRow}>
-                <View style={styles.cardIconBox}>
-                  <ShieldCheck size={16} color="#2563EB" strokeWidth={2.2} />
+                <View
+                  style={[
+                    styles.cardIconBox,
+                    { backgroundColor: builtPreviewTheme.primaryTintHex },
+                  ]}
+                >
+                  <ShieldCheck size={16} color={builtPreviewTheme.primaryHex} strokeWidth={2.2} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.cardTitleText}>{t('settings.station.login_policies_title')}</Text>
@@ -263,14 +502,16 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                 <View style={{ flex: 1, paddingRight: 10 }}>
                   <Text style={styles.toggleTitle}>{t('settings.station.require_name_title')}</Text>
                   <Text style={styles.toggleDesc}>
-                    {allowNameEntry ? t('settings.station.require_name_desc_on') : t('settings.station.require_name_desc_off')}
+                    {allowNameEntry
+                      ? t('settings.station.require_name_desc_on')
+                      : t('settings.station.require_name_desc_off')}
                   </Text>
                 </View>
                 <Switch
                   value={allowNameEntry}
                   onValueChange={onToggleAllowNameEntry}
-                  trackColor={{ false: '#CBD5E1', true: '#BFDBFE' }}
-                  thumbColor={allowNameEntry ? '#2563EB' : '#94A3B8'}
+                  trackColor={{ false: '#CBD5E1', true: builtPreviewTheme.primaryTintHex }}
+                  thumbColor={allowNameEntry ? builtPreviewTheme.primaryHex : '#94A3B8'}
                 />
               </View>
 
@@ -284,11 +525,16 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
               )}
             </View>
 
-            {/* GOOGLE CARD 3: LOGO YÖNETİMİ */}
+            {/* CARD 3: LOGO YÖNETİMİ */}
             <View style={styles.googleCard}>
               <View style={styles.cardHeaderRow}>
-                <View style={styles.cardIconBox}>
-                  <ImageIcon size={16} color="#2563EB" strokeWidth={2.2} />
+                <View
+                  style={[
+                    styles.cardIconBox,
+                    { backgroundColor: builtPreviewTheme.primaryTintHex },
+                  ]}
+                >
+                  <ImageIcon size={16} color={builtPreviewTheme.primaryHex} strokeWidth={2.2} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.cardTitleText}>{t('settings.station.logo_title')}</Text>
@@ -327,13 +573,16 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                     >
                       <AlignLeft
                         size={18}
-                        color={tenantLogoAlign === 'left' ? '#2563EB' : '#64748B'}
+                        color={tenantLogoAlign === 'left' ? builtPreviewTheme.primaryHex : '#64748B'}
                         strokeWidth={tenantLogoAlign === 'left' ? 2.5 : 2}
                       />
                       <Text
                         style={[
                           styles.alignControlBtnText,
-                          tenantLogoAlign === 'left' && styles.alignControlBtnTextActive,
+                          tenantLogoAlign === 'left' && {
+                            color: builtPreviewTheme.primaryHex,
+                            fontWeight: '700',
+                          },
                         ]}
                       >
                         {t('settings.station.align_left')}
@@ -350,13 +599,16 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                     >
                       <AlignCenter
                         size={18}
-                        color={tenantLogoAlign === 'center' ? '#2563EB' : '#64748B'}
+                        color={tenantLogoAlign === 'center' ? builtPreviewTheme.primaryHex : '#64748B'}
                         strokeWidth={tenantLogoAlign === 'center' ? 2.5 : 2}
                       />
                       <Text
                         style={[
                           styles.alignControlBtnText,
-                          tenantLogoAlign === 'center' && styles.alignControlBtnTextActive,
+                          tenantLogoAlign === 'center' && {
+                            color: builtPreviewTheme.primaryHex,
+                            fontWeight: '700',
+                          },
                         ]}
                       >
                         {t('settings.station.align_center')}
@@ -373,13 +625,16 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                     >
                       <AlignRight
                         size={18}
-                        color={tenantLogoAlign === 'right' ? '#2563EB' : '#64748B'}
+                        color={tenantLogoAlign === 'right' ? builtPreviewTheme.primaryHex : '#64748B'}
                         strokeWidth={tenantLogoAlign === 'right' ? 2.5 : 2}
                       />
                       <Text
                         style={[
                           styles.alignControlBtnText,
-                          tenantLogoAlign === 'right' && styles.alignControlBtnTextActive,
+                          tenantLogoAlign === 'right' && {
+                            color: builtPreviewTheme.primaryHex,
+                            fontWeight: '700',
+                          },
                         ]}
                       >
                         {t('settings.station.align_right')}
@@ -393,8 +648,10 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                       onPress={onLongPressLogoToCrop}
                       activeOpacity={0.7}
                     >
-                      <Crop size={16} color="#2563EB" style={{ marginRight: 6 }} />
-                      <Text style={styles.snippingToolBtnText}>{t('settings.station.recrop_btn')}</Text>
+                      <Crop size={16} color={builtPreviewTheme.primaryHex} style={{ marginRight: 6 }} />
+                      <Text style={[styles.snippingToolBtnText, { color: builtPreviewTheme.primaryHex }]}>
+                        {t('settings.station.recrop_btn')}
+                      </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -403,7 +660,9 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                       activeOpacity={0.7}
                     >
                       <Trash2 size={16} color="#DC2626" style={{ marginRight: 6 }} />
-                      <Text style={styles.logoActionBtnDangerText}>{t('settings.station.remove_logo_btn')}</Text>
+                      <Text style={styles.logoActionBtnDangerText}>
+                        {t('settings.station.remove_logo_btn')}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -411,16 +670,23 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                 <View style={{ alignItems: 'center', width: '100%' }}>
                   <View style={styles.logoPlaceholderBox}>
                     <ImageIcon size={32} color="#94A3B8" />
-                    <Text style={{ fontSize: 12, color: '#94A3B8', marginTop: 6 }}>{t('settings.station.no_logo_uploaded')}</Text>
+                    <Text style={{ fontSize: 12, color: '#94A3B8', marginTop: 6 }}>
+                      {t('settings.station.no_logo_uploaded')}
+                    </Text>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, width: '100%' }}>
                     <TouchableOpacity
-                      style={[styles.bluePillButton, { flex: 1, marginTop: 0 }]}
+                      style={[
+                        styles.bluePillButton,
+                        { flex: 1, marginTop: 0, backgroundColor: builtPreviewTheme.primaryHex },
+                      ]}
                       onPress={onPickLogo}
                       activeOpacity={0.7}
                     >
                       <UploadCloud size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                      <Text style={styles.bluePillButtonText}>{t('settings.station.upload_logo_btn')}</Text>
+                      <Text style={styles.bluePillButtonText}>
+                        {t('settings.station.upload_logo_btn')}
+                      </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -428,19 +694,26 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                       onPress={onPickDocumentForCrop}
                       activeOpacity={0.7}
                     >
-                      <Crop size={16} color="#2563EB" style={{ marginRight: 6 }} />
-                      <Text style={styles.snippingToolBtnText}>{t('settings.station.snipping_tool_btn')}</Text>
+                      <Crop size={16} color={builtPreviewTheme.primaryHex} style={{ marginRight: 6 }} />
+                      <Text style={[styles.snippingToolBtnText, { color: builtPreviewTheme.primaryHex }]}>
+                        {t('settings.station.snipping_tool_btn')}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
               )}
             </View>
 
-            {/* GOOGLE CARD 4: ÖZEL ALAN GİRİŞİ */}
+            {/* CARD 4: ÖZEL ALANLAR */}
             <View style={styles.googleCard}>
               <View style={styles.cardHeaderRow}>
-                <View style={styles.cardIconBox}>
-                  <ListPlus size={16} color="#2563EB" strokeWidth={2.2} />
+                <View
+                  style={[
+                    styles.cardIconBox,
+                    { backgroundColor: builtPreviewTheme.primaryTintHex },
+                  ]}
+                >
+                  <ListPlus size={16} color={builtPreviewTheme.primaryHex} strokeWidth={2.2} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.cardTitleText}>{t('settings.station.custom_fields_title')}</Text>
@@ -448,25 +721,36 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                 </View>
               </View>
 
-              <View style={{ marginTop: 2, marginBottom: 8 }}>
+              <View style={{ marginBottom: 10 }}>
                 <Text style={styles.quickChipsLabel}>{t('settings.station.quick_add_label')}</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginTop: 6 }}
+                >
                   {quickChips.map((chip) => {
-                    const isAdded = tenantCustomFields.some(
-                      f => f.label.toLowerCase() === chip.toLowerCase() || f.key.toLowerCase().includes(chip.toLowerCase().replace(/[^a-z0-9]/g, ''))
+                    const alreadyAdded = tenantCustomFields.some(
+                      (f) => f.label.toLowerCase() === chip.toLowerCase()
                     );
                     return (
                       <TouchableOpacity
-                        key={chip}
-                        style={[styles.quickChip, isAdded && styles.quickChipAdded]}
-                        onPress={() => {
-                          if (!isAdded && onAddChip) onAddChip(chip);
-                        }}
+                        key={`qchip_${chip}`}
+                        style={[styles.quickChip, alreadyAdded && styles.quickChipAdded]}
+                        onPress={() => !alreadyAdded && onAddChip && onAddChip(chip)}
                         activeOpacity={0.7}
-                        disabled={isAdded}
                       >
-                        <Plus size={12} color={isAdded ? '#16A34A' : '#2563EB'} style={{ marginRight: 4 }} />
-                        <Text style={[styles.quickChipText, isAdded && styles.quickChipTextAdded]}>
+                        <Plus
+                          size={12}
+                          color={alreadyAdded ? '#16A34A' : builtPreviewTheme.primaryHex}
+                          style={{ marginRight: 3 }}
+                        />
+                        <Text
+                          style={[
+                            styles.quickChipText,
+                            { color: builtPreviewTheme.primaryHex },
+                            alreadyAdded && styles.quickChipTextAdded,
+                          ]}
+                        >
                           {chip}
                         </Text>
                       </TouchableOpacity>
@@ -484,7 +768,11 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                   <View key={`cf_${field.key}`} style={styles.adminItemCard}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.adminItemName}>{field.label}</Text>
-                      <Text style={styles.adminItemSub}>{field.required ? t('settings.station.field_required') : t('settings.station.field_optional')}</Text>
+                      <Text style={styles.adminItemSub}>
+                        {field.required
+                          ? t('settings.station.field_required')
+                          : t('settings.station.field_optional')}
+                      </Text>
                     </View>
                     <TouchableOpacity
                       style={styles.deleteIconButton}
@@ -505,174 +793,322 @@ export const SettingsStationModal: React.FC<SettingsStationModalProps> = ({
                   value={newCustomFieldName}
                   onChangeText={onChangeNewCustomFieldName}
                 />
-                <TouchableOpacity style={styles.inlineAddButton} onPress={onAddCustomField} activeOpacity={0.8}>
-                  <Text style={styles.inlineAddButtonText}>{t('settings.station.add_custom_field_btn')}</Text>
+                <TouchableOpacity
+                  style={[
+                    styles.inlineAddButton,
+                    { backgroundColor: builtPreviewTheme.primaryHex },
+                  ]}
+                  onPress={onAddCustomField}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.inlineAddButtonText}>
+                    {t('settings.station.add_custom_field_btn')}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* GOOGLE CARD 5: BUTON TEMASI SEÇİCİ (DOĞRUDAN ÇERÇEVE İÇİ) */}
+            {/* CARD 5: "TEMA" (4 Bağımsız Sekme: Tema | Tartışma | Telsiz | Bilet + Uzun Basma Karışım + Gelişmiş Spektrum & #HEX + Evrensel Alt Tonlar) */}
             <View style={styles.googleCard}>
               <View style={styles.cardHeaderRow}>
-                <View style={styles.cardIconBox}>
-                  <Palette size={16} color="#2563EB" strokeWidth={2.2} />
+                <View
+                  style={[
+                    styles.cardIconBox,
+                    { backgroundColor: builtPreviewTheme.primaryTintHex },
+                  ]}
+                >
+                  <Palette size={16} color={builtPreviewTheme.primaryHex} strokeWidth={2.2} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
-                  <Text style={styles.cardTitleText}>{t('settings.station.button_theme_title')}</Text>
-                  <Text style={styles.cardSubText}>{t('settings.station.button_theme_sub')}</Text>
+                  <Text style={styles.cardTitleText}>{t('settings.station.theme_title')}</Text>
+                  <Text style={styles.cardSubText}>{t('settings.station.theme_sub')}</Text>
                 </View>
-                <View style={styles.badgeCounterBox}>
-                  <Text style={styles.badgeCounterText}>
-                    {String(currentThemeIndex + 1).padStart(2, '0')} / {activeGroupList.length}
+              </View>
+
+              {/* Üst 5'li Seçici Sekme: Tema | İletişim | Telsiz | Yönetici | Kullanıcı */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.targetTabsContainer}
+              >
+                {targetTabs.map((tb) => {
+                  const isActive = editTarget === tb.key;
+                  const activeIsLight = isActive && isLightHex(tb.color);
+                  return (
+                    <TouchableOpacity
+                      key={`ttab_${tb.key}`}
+                      style={[
+                        styles.targetTabBtn,
+                        isActive && {
+                          backgroundColor: tb.color,
+                          borderColor: activeIsLight ? '#CBD5E1' : tb.color,
+                        },
+                      ]}
+                      onPress={() => handleSelectTarget(tb.key)}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.targetTabBtnText,
+                          isActive && {
+                            color: activeIsLight ? '#0F172A' : '#FFFFFF',
+                            fontWeight: '700',
+                          },
+                        ]}
+                      >
+                        {tb.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              {/* 3 Ana Renk Ailesi (Mavi / Garanti BBVA Yeşili / Turuncu) × 6 Ana Ton */}
+              <View style={{ gap: 8, marginTop: 10 }}>
+                {CORPORATE_COLOR_FAMILIES.map((fam, fIdx) => (
+                  <View key={`cfam_${fam.key}`} style={styles.swatchFamilyPill}>
+                    <Text style={styles.swatchFamilyLabel}>{`${t(fam.i18nKey)}:`}</Text>
+                    <View style={styles.swatchDotsRow}>
+                      {fam.swatches.map((sw, sIdx) => {
+                        const isPrimary =
+                          !activeSlot.customBaseHex &&
+                          activeSlot.familyIdx === fIdx &&
+                          activeSlot.swatchIdx === sIdx;
+                        const isMix =
+                          Boolean(activeSlot.mixSwatch) &&
+                          activeSlot.mixSwatch!.familyIdx === fIdx &&
+                          activeSlot.mixSwatch!.swatchIdx === sIdx;
+                        return (
+                          <TouchableOpacity
+                            key={sw.id}
+                            onPress={() => handleTapSwatch(fIdx, sIdx)}
+                            onLongPress={() => handleLongPressSwatch(fIdx, sIdx)}
+                            delayLongPress={280}
+                            activeOpacity={0.8}
+                            style={[
+                              styles.swatchDotOuter,
+                              (isPrimary || isMix) && styles.swatchDotOuterActive,
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.swatchDotInner,
+                                { backgroundColor: sw.hex },
+                              ]}
+                            >
+                              {isPrimary && <Text style={styles.swatchBadgeText}>{'•'}</Text>}
+                              {!isPrimary && isMix && <Text style={styles.swatchBadgeText}>{'+'}</Text>}
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              {/* Turuncu Satırının Hemen Altında: "Gelişmiş" Butonu + Tam Renk Paleti (0-360°) & #HEX Kutusu */}
+              <View style={{ marginTop: 10 }}>
+                <View style={styles.advancedHeaderRow}>
+                  <TouchableOpacity
+                    style={styles.advancedTogglePill}
+                    onPress={() => setAdvancedOpen((prev) => !prev)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.advancedToggleText}>
+                      {t('settings.station.theme_advanced_btn')}
+                    </Text>
+                    {advancedOpen ? (
+                      <ChevronUp size={14} color="#334155" strokeWidth={2.3} />
+                    ) : (
+                      <ChevronDown size={14} color="#334155" strokeWidth={2.3} />
+                    )}
+                  </TouchableOpacity>
+
+                  {activeSlot.customBaseHex ? (
+                    <View style={styles.customHexMiniBadge}>
+                      <Text style={styles.customHexMiniBadgeText}>{activeSlot.customBaseHex}</Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                {advancedOpen && (
+                  <View style={styles.advancedExpandedCard}>
+                    <View style={styles.spectrumLabelRow}>
+                      <Text style={styles.spectrumTitleText}>
+                        {t('settings.station.theme_full_palette')}
+                      </Text>
+                      <Text style={styles.spectrumDegreeText}>{`${activeHue}°`}</Text>
+                    </View>
+
+                    <View
+                      style={styles.spectrumBarTouchArea}
+                      onLayout={handleSpectrumLayout}
+                      {...spectrumPanResponder.panHandlers}
+                    >
+                      <Svg width="100%" height={18} style={{ borderRadius: 9 }}>
+                        <Defs>
+                          <LinearGradient id="wdFullSpectrumGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <Stop offset="0%" stopColor="#DC2626" />
+                            <Stop offset="12%" stopColor="#D95B16" />
+                            <Stop offset="24%" stopColor="#CA8A04" />
+                            <Stop offset="38%" stopColor="#009242" />
+                            <Stop offset="51%" stopColor="#0C8481" />
+                            <Stop offset="66%" stopColor="#1F6CE7" />
+                            <Stop offset="81%" stopColor="#6D28D9" />
+                            <Stop offset="92%" stopColor="#BE185D" />
+                            <Stop offset="100%" stopColor="#DC2626" />
+                          </LinearGradient>
+                        </Defs>
+                        <Rect
+                          x="0"
+                          y="0"
+                          width="100%"
+                          height="18"
+                          rx="9"
+                          ry="9"
+                          fill="url(#wdFullSpectrumGrad)"
+                        />
+                      </Svg>
+                      <View
+                        pointerEvents="none"
+                        style={[
+                          styles.spectrumThumb,
+                          {
+                            left: thumbLeft,
+                            backgroundColor: activeResolved.finalHex,
+                          },
+                        ]}
+                      />
+                    </View>
+
+                    <View style={styles.hexInputRow}>
+                      <View
+                        style={[
+                          styles.hexColorSwatchBox,
+                          { backgroundColor: activeResolved.finalHex },
+                        ]}
+                      />
+                      <TextInput
+                        style={styles.hexTextInput}
+                        value={hexDraft}
+                        onChangeText={handleHexTextChange}
+                        onSubmitEditing={handleApplyHexInput}
+                        placeholder="#0F4C81"
+                        placeholderTextColor="#94A3B8"
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        maxLength={7}
+                      />
+                      <TouchableOpacity
+                        style={[
+                          styles.hexApplyBtn,
+                          { backgroundColor: builtPreviewTheme.primaryHex },
+                        ]}
+                        onPress={handleApplyHexInput}
+                        activeOpacity={0.85}
+                      >
+                        <Text style={styles.hexApplyBtnText}>
+                          {t('settings.station.theme_apply_btn')}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </View>
+
+              {/* İkili Renk Karışım Denge Satırı (65/35 · 50/50 · 35/65 — örn. Petrol Yeşili / Petrol Mavisi) */}
+              {activeResolved.isMixed && activeResolved.secHex && (
+                <View style={styles.mixStatusRow}>
+                  <View style={styles.mixSwatchesCluster}>
+                    <View style={[styles.mixMiniDot, { backgroundColor: activeResolved.baseHex }]} />
+                    <Text style={styles.mixSymbolText}>{'+'}</Text>
+                    <View style={[styles.mixMiniDot, { backgroundColor: activeResolved.secHex }]} />
+                    <Text style={styles.mixSymbolText}>{'→'}</Text>
+                    <View style={[styles.mixMiniDot, { backgroundColor: activeResolved.finalHex }]} />
+                  </View>
+
+                  <View style={styles.mixRatioBtnsCluster}>
+                    {MIX_RATIOS.map((mr) => {
+                      const active = Math.abs(activeResolved.mixRatio - mr.value) < 0.05;
+                      return (
+                        <TouchableOpacity
+                          key={mr.label}
+                          style={[styles.mixRatioPill, active && styles.mixRatioPillActive]}
+                          onPress={() => handleSetMixRatio(mr.value)}
+                          activeOpacity={0.8}
+                        >
+                          <Text
+                            style={[
+                              styles.mixRatioPillText,
+                              active && styles.mixRatioPillTextActive,
+                            ]}
+                          >
+                            {mr.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={handleClearMix}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <X size={15} color="#64748B" />
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Evrensel Alt Tonlar (-3 ↔ +3) — 4 Öğenin Tamamına Uygulanır */}
+              <View style={{ marginTop: 12 }}>
+                <Text style={styles.subtonesSectionLabel}>
+                  {t('settings.station.theme_subtones_label', { target: activeTargetLabel })}
+                </Text>
+                <View style={styles.subtonesPillBar}>
+                  {TONE_STEPS.map((st) => {
+                    const stepHex = shiftTrueTone(activeResolved.baseMixedHex, st);
+                    const isSelectedStep = activeSlot.step === st;
+                    const stepLabel = st > 0 ? `+${st}` : `${st}`;
+                    return (
+                      <TouchableOpacity
+                        key={`tstep_${st}`}
+                        style={[
+                          styles.subtoneStepBtn,
+                          { backgroundColor: stepHex },
+                          isSelectedStep && styles.subtoneStepBtnActive,
+                        ]}
+                        onPress={() => handleSelectStep(st)}
+                        activeOpacity={0.85}
+                      >
+                        <Text style={styles.subtoneStepBtnText}>{stepLabel}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Alt Aktif Hex Kodu & Kaydet Butonu (Yanlara Işık Saçma / Glow Yok) */}
+              <View style={styles.themeSaveFooterRow}>
+                <View style={styles.activeHexBadge}>
+                  <Text style={styles.activeHexBadgeText}>
+                    {`${activeTargetLabel}: ${activeResolved.finalHex}`}
                   </Text>
                 </View>
-              </View>
-
-              {/* Grup 1 ve Grup 2 Segment Seçici */}
-              <View style={styles.groupSelectorRow}>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => handleSelectGroup(1)}
-                  style={[styles.groupTabBtn, selectedGroup === 1 && styles.groupTabBtnActive]}
-                >
-                  <Text style={[styles.groupTabBadge, selectedGroup === 1 && styles.groupTabBadgeActive]}>1</Text>
-                  <Text style={[styles.groupTabText, selectedGroup === 1 && styles.groupTabTextActive]}>
-                    {t('settings.station.button_theme_group_1', '1. Grup')}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => handleSelectGroup(2)}
-                  style={[styles.groupTabBtn, selectedGroup === 2 && styles.groupTabBtnActive]}
-                >
-                  <Text style={[styles.groupTabBadge, selectedGroup === 2 && styles.groupTabBadgeActive]}>2</Text>
-                  <Text style={[styles.groupTabText, selectedGroup === 2 && styles.groupTabTextActive]}>
-                    {t('settings.station.button_theme_group_2', '2. Grup')}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Aktif Palet Adı (60 Dile Lokalize) */}
-              <View style={styles.themeNameWrapper}>
-                <Text style={styles.themeNameText}>
-                  {t(`settings.station.palette_${activePalette.id}`, activePalette.name)}
-                </Text>
-              </View>
-
-              {/* 3 Buton Canlı Önizleme Yığını */}
-              <View style={styles.buttonsStack}>
-                {/* 1. Bilet Oluştur (Mavi Palet) */}
-                <View
-                  style={[
-                    styles.previewBtn,
-                    {
-                      backgroundColor: activePalette.ticket.bg,
-                      borderColor: activePalette.ticket.border !== 'transparent' ? activePalette.ticket.border : 'transparent',
-                      borderWidth: activePalette.ticket.border !== 'transparent' ? 1 : 0,
-                    },
-                  ]}
-                >
-                  <View style={styles.previewBtnLeft}>
-                    <Plus size={16} color={activePalette.ticket.text} strokeWidth={2.5} />
-                    <Text style={[styles.previewBtnText, { color: activePalette.ticket.text }]}>
-                      {t('helpdesk.create_new_ticket_btn')}
-                    </Text>
-                  </View>
-                  <ArrowUp size={15} color={activePalette.ticket.text} strokeWidth={2.5} />
-                </View>
-
-                {/* 2. Tartışma Başlat (Turuncu Palet) */}
-                <View
-                  style={[
-                    styles.previewBtn,
-                    {
-                      backgroundColor: activePalette.disc.bg,
-                      borderColor: activePalette.disc.border !== 'transparent' ? activePalette.disc.border : 'transparent',
-                      borderWidth: activePalette.disc.border !== 'transparent' ? 1 : 0,
-                    },
-                  ]}
-                >
-                  <View style={styles.previewBtnLeft}>
-                    <MessageSquare size={16} color={activePalette.disc.text} strokeWidth={2.2} />
-                    <Text style={[styles.previewBtnText, { color: activePalette.disc.text }]}>
-                      {t('helpdesk.start_discussion_btn')}
-                    </Text>
-                  </View>
-                  <ArrowRight size={15} color={activePalette.disc.text} strokeWidth={2.5} />
-                </View>
-
-                {/* 3. Telsiz Yayını (Yeşil Palet) */}
-                <View
-                  style={[
-                    styles.previewBtn,
-                    {
-                      backgroundColor: activePalette.radio.bg,
-                      borderColor: activePalette.radio.border !== 'transparent' ? activePalette.radio.border : 'transparent',
-                      borderWidth: activePalette.radio.border !== 'transparent' ? 1 : 0,
-                    },
-                  ]}
-                >
-                  <View style={styles.previewBtnLeft}>
-                    <Radio size={16} color={activePalette.radio.text} strokeWidth={2.2} />
-                    <Text style={[styles.previewBtnText, { color: activePalette.radio.text }]}>
-                      {t('helpdesk.start_radio_broadcast_btn')}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Seçilen Paletin Hex Kodları */}
-              <View style={styles.hexRow}>
-                <Text style={styles.hexText}>
-                  {activePalette.ticket.border !== 'transparent' && activePalette.ticket.bg === '#FFFFFF'
-                    ? `BD: ${activePalette.ticket.border}`
-                    : activePalette.ticket.bg}
-                </Text>
-                <Text style={styles.hexText}>
-                  {activePalette.disc.border !== 'transparent' && activePalette.disc.bg === '#FFFFFF'
-                    ? `BD: ${activePalette.disc.border}`
-                    : activePalette.disc.bg}
-                </Text>
-                <Text style={styles.hexText}>
-                  {activePalette.radio.border !== 'transparent' && activePalette.radio.bg === '#FFFFFF'
-                    ? `BD: ${activePalette.radio.border}`
-                    : activePalette.radio.bg}
-                </Text>
-              </View>
-
-              {/* Alt Kontrol: Sol Ok, Seç Butonu, Sağ Ok */}
-              <View style={styles.navRow}>
-                <TouchableOpacity
-                  style={styles.navArrowBtn}
-                  onPress={handlePrevTheme}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                >
-                  <ChevronLeft size={20} color="#334155" strokeWidth={2.2} />
-                </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[
-                    styles.selectThemeBtn,
-                    isThemeSaved && styles.selectThemeBtnSaved,
+                    styles.saveThemeFlatBtn,
+                    { backgroundColor: builtPreviewTheme.primaryHex },
                   ]}
-                  onPress={handleSelectTheme}
+                  onPress={handleSaveTheme}
                   activeOpacity={0.85}
                 >
-                  <Check size={16} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 6 }} />
-                  <Text style={styles.selectThemeBtnText}>
-                    {isThemeSaved ? t('settings.station.button_theme_selected_btn') : t('settings.station.button_theme_select_btn')}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.navArrowBtn}
-                  onPress={handleNextTheme}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                >
-                  <ChevronRight size={20} color="#334155" strokeWidth={2.2} />
+                  {isThemeSaved && (
+                    <Check size={15} color="#FFFFFF" strokeWidth={2.6} style={{ marginRight: 5 }} />
+                  )}
+                  <Text style={styles.saveThemeFlatBtnText}>{t('common.save')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -695,11 +1131,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingHorizontal: 16,
     paddingTop: 16,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 20,
   },
   consoleHeader: {
     flexDirection: 'row',
@@ -735,19 +1166,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Google Material 3 Section Card
   googleCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 16,
+    padding: 15,
     marginBottom: 14,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -763,15 +1188,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardTitleText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#1E293B',
-    letterSpacing: 0.2,
+    color: '#0F172A',
+    letterSpacing: 0.1,
   },
   cardSubText: {
     fontSize: 11,
     color: '#64748B',
     marginTop: 1,
+  },
+  stackedInputText: {
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13,
+    color: '#1E293B',
   },
   inlineInputRow: {
     flexDirection: 'row',
@@ -790,7 +1226,7 @@ const styles = StyleSheet.create({
     color: '#1E293B',
   },
   inlineAddButton: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#1F6CE7',
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
@@ -868,30 +1304,26 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   alignControlBtnActive: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
+    backgroundColor: '#F1F5F9',
+    borderColor: '#CBD5E1',
   },
   alignControlBtnText: {
     fontSize: 11,
     fontWeight: '600',
     color: '#64748B',
   },
-  alignControlBtnTextActive: {
-    color: '#2563EB',
-    fontWeight: '700',
-  },
   snippingToolBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#CBD5E1',
     borderRadius: 10,
     paddingVertical: 9,
   },
   snippingToolBtnText: {
-    color: '#2563EB',
+    color: '#1F6CE7',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -925,7 +1357,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2563EB',
+    backgroundColor: '#1F6CE7',
     borderRadius: 10,
     paddingVertical: 9,
   },
@@ -942,9 +1374,9 @@ const styles = StyleSheet.create({
   quickChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#CBD5E1',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
@@ -957,7 +1389,6 @@ const styles = StyleSheet.create({
   quickChipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#2563EB',
   },
   quickChipTextAdded: {
     color: '#16A34A',
@@ -987,8 +1418,102 @@ const styles = StyleSheet.create({
   deleteIconButton: {
     padding: 6,
   },
-  // Button Theme Inline Styles
-  badgeCounterBox: {
+  // ─── NEW UNIFIED "TEMA" STYLES ──────────────────────────────────────────────
+  targetTabsContainer: {
+    flexDirection: 'row',
+    flexGrow: 1,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 4,
+    gap: 4,
+  },
+  targetTabBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 11,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  targetTabBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  swatchFamilyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  swatchFamilyLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  swatchDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  swatchDotOuter: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    padding: 1.5,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchDotOuterActive: {
+    borderWidth: 2,
+    borderColor: '#0F172A',
+    transform: [{ scale: 1.12 }],
+  },
+  swatchDotInner: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '900',
+    lineHeight: 13,
+  },
+  advancedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  advancedTogglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  advancedToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  customHexMiniBadge: {
     backgroundColor: '#F1F5F9',
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -996,154 +1521,235 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  badgeCounterText: {
+  customHexMiniBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#334155',
     fontFamily: 'monospace',
   },
-  groupSelectorRow: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
-    padding: 3,
+  advancedExpandedCard: {
     marginTop: 8,
-    marginBottom: 4,
+    padding: 11,
+    borderRadius: 14,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 10,
+  },
+  spectrumLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  spectrumTitleText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  spectrumDegreeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+    fontFamily: 'monospace',
+  },
+  spectrumBarTouchArea: {
+    width: '100%',
+    height: 28,
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  spectrumThumb: {
+    position: 'absolute',
+    top: 3,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
+  },
+  hexInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  hexColorSwatchBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  hexTextInput: {
+    flex: 1,
+    height: 34,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    fontFamily: 'monospace',
+  },
+  hexApplyBtn: {
+    height: 34,
+    paddingHorizontal: 13,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hexApplyBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  mixStatusRow: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  mixSwatchesCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  mixMiniDot: {
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  mixSymbolText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  mixRatioBtnsCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
   },
-  groupTabBtn: {
-    flex: 1,
+  mixRatioPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: '#E2E8F0',
+  },
+  mixRatioPillActive: {
+    backgroundColor: '#0F172A',
+  },
+  mixRatioPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  mixRatioPillTextActive: {
+    color: '#FFFFFF',
+  },
+  subtonesSectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+    marginBottom: 6,
+  },
+  subtonesPillBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+    padding: 4,
+    borderRadius: 999,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  subtoneStepBtn: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderRadius: 8,
+  },
+  subtoneStepBtnActive: {
+    borderColor: '#0F172A',
+  },
+  subtoneStepBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  miniPreviewGrid: {
+    marginTop: 12,
     gap: 6,
   },
-  groupTabBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 2,
+  miniPreviewRow: {
+    flexDirection: 'row',
+    gap: 6,
   },
-  groupTabBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
-    backgroundColor: '#E2E8F0',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  groupTabBadgeActive: {
-    color: '#FFFFFF',
-    backgroundColor: '#2563EB',
-  },
-  groupTabText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  groupTabTextActive: {
-    color: '#0F172A',
-    fontWeight: '700',
-  },
-  themeNameWrapper: {
+  miniPreviewItem: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    marginBottom: 10,
+    opacity: 0.86,
   },
-  themeNameText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E293B',
-    textAlign: 'center',
+  miniPreviewItemSelected: {
+    borderColor: '#0F172A',
+    opacity: 1,
   },
-  buttonsStack: {
-    flexDirection: 'column',
-    gap: 8,
-  },
-  previewBtn: {
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  previewBtnLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  previewBtnText: {
-    fontSize: 12,
+  miniPreviewItemText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
     fontWeight: '700',
   },
-  hexRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  hexText: {
-    fontSize: 11,
-    color: '#64748B',
-    fontFamily: 'monospace',
-    fontWeight: '600',
-  },
-  navRow: {
+  themeSaveFooterRow: {
+    marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    paddingTop: 10,
-    marginTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
   },
-  navArrowBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+  activeHexBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: '#E2E8F0',
   },
-  selectThemeBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#2563EB',
+  activeHexBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#334155',
+    fontFamily: 'monospace',
+  },
+  saveThemeFlatBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 11,
+    elevation: 0,
+    shadowOpacity: 0,
   },
-  selectThemeBtnSaved: {
-    backgroundColor: '#15803D',
-    shadowColor: '#15803D',
-  },
-  selectThemeBtnText: {
+  saveThemeFlatBtnText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
   },
 });

@@ -4,7 +4,7 @@ import {
   UserAdvancedPreferences,
   DEFAULT_USER_ADVANCED_PREFERENCES,
 } from '../../components/helpdesk/types';
-import { TenantLicenseData } from './types';
+import type { HelpDeskTicket, TenantLicenseData } from './types';
 import { PiiRedactionOptions } from '../piiSanitizer';
 
 export interface UserToggleState {
@@ -19,6 +19,46 @@ export interface ResolvedUserPreferenceLocks {
   remoteDesktop: UserToggleState;
   autoDownloadReceipt: UserToggleState;
   piiRedaction: UserToggleState;
+}
+
+export interface ClosurePolicy {
+  requireUserConfirmation: boolean;
+  autoCloseHours: number;
+}
+
+export function resolveClosurePolicy(config?: Partial<AdvancedFeaturesConfig> | null): ClosurePolicy {
+  const fallback = DEFAULT_ADVANCED_FEATURES_CONFIG.closure!;
+  const hours = Math.round(Number(config?.closure?.autoCloseHours) || 0);
+  return {
+    requireUserConfirmation: config?.closure?.requireUserConfirmation ?? fallback.requireUserConfirmation,
+    autoCloseHours: hours > 0 ? Math.min(hours, 720) : fallback.autoCloseHours,
+  };
+}
+
+/** When the user is asked again and when the ticket closes by itself; null while nobody waits for the user. */
+export function getClosureTimes(
+  ticket: Pick<HelpDeskTicket, 'status' | 'is_discussion' | 'resolved_at' | 'last_admin_reply_at'>,
+  policy: ClosurePolicy
+): { remindAt: number | null; closeAt: number | null } {
+  const since = Number(ticket.resolved_at || ticket.last_admin_reply_at || 0);
+  if (ticket.status !== 'answered' || ticket.is_discussion || !since) return { remindAt: null, closeAt: null };
+  const period = policy.autoCloseHours * 3600_000;
+  return { remindAt: ticket.resolved_at ? since : since + period / 2, closeAt: since + period };
+}
+
+export function resolveRatingPolicy(config?: Partial<AdvancedFeaturesConfig> | null): { enabled: boolean; instant: boolean } {
+  const fallback = DEFAULT_ADVANCED_FEATURES_CONFIG.rating!;
+  return {
+    enabled: config?.rating?.enabled ?? fallback.enabled,
+    instant: config?.rating?.allowInstantRating ?? fallback.allowInstantRating,
+  };
+}
+
+/** May this closed ticket be rated now? Without the instant permission only after the waiting time. */
+export function canRateTicket(config: Partial<AdvancedFeaturesConfig> | null | undefined, lifecycleStage: string): boolean {
+  const policy = resolveRatingPolicy(config);
+  if (!policy.enabled) return false;
+  return lifecycleStage === 'rating_pending' || (policy.instant && lifecycleStage === 'closed_cooling');
 }
 
 /**
@@ -55,10 +95,16 @@ export function mergeAdvancedFeaturesConfig(
       ...DEFAULT_ADVANCED_FEATURES_CONFIG.proofOfIntegrity,
       ...(src.proofOfIntegrity || {}),
     },
+    closure: resolveClosurePolicy(src),
+    rating: {
+      ...DEFAULT_ADVANCED_FEATURES_CONFIG.rating!,
+      ...(src.rating || {}),
+    },
     piiRedaction: {
       ...DEFAULT_ADVANCED_FEATURES_CONFIG.piiRedaction!,
       ...(src.piiRedaction || {}),
     },
+    ...(src.corporateTheme ? { corporateTheme: src.corporateTheme } : {}),
   };
 }
 
@@ -195,10 +241,10 @@ export function resolveRadioBroadcastVisibility(params: {
   if (!radioMaster) return false;
 
   const allowedOrgs = cfg.pushToTalk.allowedOrgs || [];
-  if (allowedOrgs.length > 0 && params.userOrgId && params.userOrgId !== 'all' && params.userOrgId !== '*') {
-    const lowerOrg = params.userOrgId.trim().toLowerCase();
+  if (allowedOrgs.length > 0 && !params.isAdmin) {
+    const lowerOrg = (params.userOrgId || 'default').trim().toLowerCase();
     const matched = allowedOrgs.some((o) => o.trim().toLowerCase() === lowerOrg);
-    if (!matched && !params.isAdmin) {
+    if (!matched) {
       return false;
     }
   }

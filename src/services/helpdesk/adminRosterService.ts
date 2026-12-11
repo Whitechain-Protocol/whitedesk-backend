@@ -12,6 +12,9 @@ const STORAGE_KEY_ROSTER_SNOOZE = 'wb_roster_admin_snooze_until';
 
 export type AdminSubStatus = 'izinde' | 'molada' | 'diger';
 
+/** The server keeps only the kind of break; the typed explanation never leaves the phone. */
+const DUTY_STATUS: Record<AdminSubStatus, string> = { molada: 'break', izinde: 'leave', diger: 'other' };
+
 export interface AdminBreakState {
   isActive: boolean;
   subStatus?: AdminSubStatus;
@@ -74,6 +77,35 @@ class AdminRosterService {
     }
   }
 
+  /** Signing out: the next person on this phone starts with his own status. */
+  async clearLocalStatus(): Promise<void> {
+    this.stopHeartbeat();
+    this.currentWhiteId = '';
+    this.currentEnterpriseBlindId = '';
+    this.currentAlias = '';
+    await Promise.all(
+      [STORAGE_KEY_ROSTER_STATUS, STORAGE_KEY_ROSTER_SUB_STATUS, STORAGE_KEY_ROSTER_CUSTOM_REASON, STORAGE_KEY_ROSTER_SNOOZE].map(
+        (key) => SafeSecureStore.deleteItemAsync(key)
+      )
+    );
+  }
+
+  /** A new phone takes over the status the server knows, so a break survives changing phones. */
+  private async adoptServerStatus(answer: { is_active?: number; snooze_until?: number; duty_status?: string }): Promise<void> {
+    if (answer.is_active === undefined) return;
+    // Chosen on this phone while the answer was on its way
+    if (await SafeSecureStore.getItemAsync(STORAGE_KEY_ROSTER_STATUS)) return;
+    const isActive = answer.is_active === 1;
+    const snoozeUntil = !isActive && answer.snooze_until ? answer.snooze_until : null;
+    const subStatus = isActive
+      ? undefined
+      : (Object.keys(DUTY_STATUS) as AdminSubStatus[]).find((key) => DUTY_STATUS[key] === answer.duty_status) || 'molada';
+    if (subStatus) await SafeSecureStore.setItemAsync(STORAGE_KEY_ROSTER_SUB_STATUS, subStatus);
+    if (snoozeUntil) await SafeSecureStore.setItemAsync(STORAGE_KEY_ROSTER_SNOOZE, String(snoozeUntil));
+    await SafeSecureStore.setItemAsync(STORAGE_KEY_ROSTER_STATUS, isActive ? 'active' : 'passive');
+    this.notifyListeners({ isActive, subStatus, snoozeUntil });
+  }
+
   stopHeartbeat(): void {
     if (this.timer) {
       clearInterval(this.timer);
@@ -114,7 +146,9 @@ class AdminRosterService {
           snoozeUntil,
         };
       }
-      return { isActive: true, snoozeUntil: null };
+      // The Founder takes tickets only after turning himself on
+      const role = savedStatus ? null : await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ROLE);
+      return { isActive: role !== 'founder', snoozeUntil: null };
     } catch {
       return { isActive: true, snoozeUntil: null };
     }
@@ -212,7 +246,9 @@ class AdminRosterService {
 
     try {
       const blindId = WhiteDeskCrypto.generateBlindId(this.currentWhiteId);
-      const { isActive, snoozeUntil } = await this.getBreakStatus();
+      const statusKnown =
+        forceIsActive !== undefined || Boolean(await SafeSecureStore.getItemAsync(STORAGE_KEY_ROSTER_STATUS));
+      const { isActive, snoozeUntil, subStatus } = await this.getBreakStatus();
 
       const effectiveIsActive = forceIsActive !== undefined ? forceIsActive : (isActive ? 1 : 0);
       const effectiveSnoozeUntil = forceSnoozeUntil !== undefined ? forceSnoozeUntil : (snoozeUntil || undefined);
@@ -228,10 +264,16 @@ class AdminRosterService {
         blind_id: blindId,
         enterprise_blind_id: this.currentEnterpriseBlindId,
         name: cleanName || undefined,
-        is_active: effectiveIsActive,
-        snooze_until: effectiveSnoozeUntil,
+        ...(statusKnown
+          ? {
+              is_active: effectiveIsActive,
+              snooze_until: effectiveSnoozeUntil,
+              duty_status: effectiveIsActive ? 'online' : DUTY_STATUS[subStatus || 'molada'],
+            }
+          : {}),
         open_tickets: openCount,
       });
+      if (!statusKnown && res.success) await this.adoptServerStatus(res);
 
       console.log(`[AdminRosterService] Heartbeat sent (${effectiveIsActive === 1 ? 'AKTIF' : 'PASIF'}, open: ${openCount}):`, res);
     } catch (e) {

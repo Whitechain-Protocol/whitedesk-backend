@@ -286,7 +286,7 @@ export const AdminRatingsOverviewModal: React.FC<AdminRatingsOverviewModalProps>
                     </Text>
                   </TouchableOpacity>
                   {availableOrgs.map((o: any) => {
-                    const oKey = o.org_id || o.id;
+                    const oKey = o.unit_id || o.id;
                     const isSel = selectedOrg === oKey;
                     return (
                       <TouchableOpacity

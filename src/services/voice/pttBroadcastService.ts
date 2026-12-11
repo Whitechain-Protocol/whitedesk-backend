@@ -12,15 +12,19 @@ import { VoiceCallSession } from './types';
  * 2. Birim (Org) İzolasyonu: Eğer birim seçilmişse sadece o birime, seçilmemişse tenant geneline (all) kilitlenir.
  */
 export function buildPttRoomName(tenantId?: string, orgId?: string): string {
-  const rawTenant = (tenantId || 'unassigned').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-  const cleanTenant =
-    !rawTenant || rawTenant === 'default' || rawTenant === 'unassigned' || rawTenant.startsWith('ent_1fc4c76b722c')
-      ? 'ent_1fc4c76b722c'
-      : rawTenant;
+  // Unknown enterprise: the server resolves `unassigned` to the caller's own enterprise
+  const cleanTenant = (tenantId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_') || 'unassigned';
   const cleanOrg = (!orgId || orgId === 'all' || orgId === '*' || orgId === 'global')
     ? 'all'
     : orgId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
   return `wd_ptt_t_${cleanTenant}_org_${cleanOrg}`;
+}
+
+/** Radio only rings inside one enterprise; an unknown enterprise on either side is a refusal. */
+export function isSameEnterprise(a?: string | null, b?: string | null): boolean {
+  const left = (a || '').trim().toLowerCase();
+  const right = (b || '').trim().toLowerCase();
+  return Boolean(left) && left !== 'default' && left !== 'unassigned' && left === right;
 }
 
 export function normalizeOrgPttTenant(tenantId?: string): string {

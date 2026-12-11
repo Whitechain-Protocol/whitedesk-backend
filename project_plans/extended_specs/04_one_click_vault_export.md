@@ -3,7 +3,7 @@
 ## 1. Modül Özeti ve Amacı
 Geleneksel bulut masalarının müşterileri içeride tutmak için bilet verilerini dışa aktarmayı zorlaştırma (Vendor Lock-in) taktiğini yıkar.
 
-Kuruluş yöneticisi (WhiteCosmos), dilediği an tek bir düğmeye basarak kuruluşun geçmiş tüm biletlerini, çözümlerini, müşteri puanlarını ve denetim kayıtlarını tek bir bağımsız, şifreli **SQLite / JSON Kriptografik Kasa (.vault)** dosyası olarak bilgisayarına indirir.
+Kuruluş yöneticisi (Küresel Yönetici), dilediği an tek bir düğmeye basarak kuruluşun geçmiş tüm biletlerini, çözümlerini, müşteri puanlarını ve denetim kayıtlarını tek bir bağımsız, şifreli **SQLite / JSON Kriptografik Kasa (.vault)** dosyası olarak bilgisayarına indirir.
 
 ---
 

@@ -18,6 +18,8 @@ import {
   generateAttachmentKeyHex,
   encryptAttachmentBytesWithFileKey,
   decryptAttachmentBytesWithFileKey,
+  encryptAttachmentBytesFastAsync,
+  decryptAttachmentBytesFastAsync,
   verifyAdminRosterTrustChain,
   Wd1RecipientTarget,
   SignedAdminRecord,
@@ -59,6 +61,35 @@ export interface RelayInboxMessage {
   _verifiedSenderPubKey?: string;
   _attachmentKeys?: Record<string, string>;
   _roomKeyHex?: string;
+  /** An own message that nobody fetched in time; the server wrote this row in its place */
+  _undelivered?: boolean;
+}
+
+const UNDELIVERED_MARK = 'WDN1:UNDELIVERED';
+
+function r2KeysOf(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed?.chunks;
+    if (Array.isArray(list)) return list.map(String);
+  } catch {}
+  return [raw];
+}
+
+/**
+ * The file of a message and its key. The sender signs the storage name together with the key; older servers list a
+ * file in several parts in another form, and only the signed one knows its checksum.
+ */
+export function resolveSignedAttachment(
+  item: { attachment_r2_key?: string | null; _attachmentKeys?: Record<string, string> },
+  inner?: string | null
+): { r2Key: string | null; fileKeyHex?: string } {
+  const r2Key = item.attachment_r2_key || inner || null;
+  const keys = item._attachmentKeys || {};
+  if (!r2Key || keys[r2Key]) return { r2Key, fileKeyHex: r2Key ? keys[r2Key] : undefined };
+  const first = r2KeysOf(r2Key)[0];
+  const signed = Object.keys(keys).find((k) => r2KeysOf(k)[0] === first);
+  return signed ? { r2Key: signed, fileKeyHex: keys[signed] } : { r2Key };
 }
 
 // In-memory session cache of verified blind_id -> P-256 public key
@@ -129,15 +160,18 @@ export async function resolveEnterpriseAdminTargets(
       signed_at: r.signed_at ? Number(r.signed_at) : null,
     }));
 
-  // Verify Section 7.5 root trust chain first; if any admins have verified certs use them,
-  // and always enforce strict `computeBlindIdFromPublicKey(pub_key) === blind_id` binding.
+  // Section 7.5 trust chain (the roster also carries TheWhite founders, only as certificate signers).
   const verifiedMap = verifyAdminRosterTrustChain(signedRecords, {
     enterpriseSelfGenesisPubKeyHex: selfGenesisPub,
   });
 
   const out: Wd1RecipientTarget[] = [];
   const seen = new Set<string>();
-  const sourceList = verifiedMap.size > 0 ? Array.from(verifiedMap.values()) : signedRecords;
+  // Only admins of this enterprise receive a copy. Admins who joined with a code have no certificate yet:
+  // they are included too, always bound by `computeBlindIdFromPublicKey(pub_key) === blind_id` below.
+  const sourceList = signedRecords
+    .filter((rec) => rec.enterprise_blind_id === cleanEnt)
+    .sort((a, b) => Number(verifiedMap.has(b.blind_id)) - Number(verifiedMap.has(a.blind_id)));
 
   for (const rec of sourceList) {
     if (!isValidP256PublicKey(rec.pub_key)) continue;
@@ -169,9 +203,8 @@ export const relayClient = {
     attachment_keys?: Record<string, string>;
     attachment_count?: number;
     attachment_total_bytes?: number;
-    tenant_blind_id?: string | null;
     enterprise_blind_id?: string | null;
-    org_id?: string | null;
+    unit_id?: string | null;
     app_id?: string | null;
     category?: string | null;
     is_unassigned?: boolean;
@@ -180,6 +213,8 @@ export const relayClient = {
     actor_role?: string;
     ticket_type?: 'ticket' | 'discussion';
     thread_id?: string | null;
+    /** For the response time: the server cannot read what this message is */
+    sla_event?: 'answered' | 'taken_over';
     key_envelopes?: Array<{ admin_blind_id: string; encrypted_room_key: string }> | string | null;
     pending_admins?: string[] | string | null;
     expires_at?: number;
@@ -187,7 +222,7 @@ export const relayClient = {
     try {
       const ownIdentity = await CryptoService.ensureDeviceIdentity();
       const msgId = payload.id || `msg_${bytesToHex(sha256(utf8ToBytes(`${payload.ticket_id}:${Date.now()}:${Math.random()}`))).slice(0, 16)}`;
-      const entId = payload.enterprise_blind_id || payload.tenant_blind_id || null;
+      const entId = payload.enterprise_blind_id || null;
 
       let sealedPayload = payload.encrypted_payload;
       if (!isWd1TextEnvelope(sealedPayload)) {
@@ -301,6 +336,7 @@ export const relayClient = {
 
       const rawMessages = res.data!.messages!;
       return rawMessages.map((msg) => {
+        if (msg.encrypted_payload === UNDELIVERED_MARK) return { ...msg, _undelivered: true };
         if (!msg.encrypted_payload || !isWd1TextEnvelope(msg.encrypted_payload)) {
           return { ...msg, _decryptFailed: true };
         }
@@ -433,7 +469,7 @@ export const relayClient = {
       const end = Math.min(start + R2_CHUNK_MAX_BYTES, rawBytes.length);
       const plainSlice = rawBytes.subarray(start, end);
       const chunkKey = `tickets/${safeTicket}/${safeMsg}/${safeAtt}_p${String(idx).padStart(3, '0')}.enc`;
-      const wireBytes = encryptAttachmentBytesWithFileKey(plainSlice, fileKeyHex);
+      const wireBytes = await encryptAttachmentBytesFastAsync(plainSlice, fileKeyHex);
 
       let chunkOk = false;
       let lastErr = 'Chunk upload failed';
@@ -517,10 +553,16 @@ export const relayClient = {
         const path = `/api/relay/attachment/${encodeURIComponent(chunkKey)}`;
         const fullUrl = `${RELAY_BASE_URL}${path}`;
         const authHeaders = await CryptoService.buildSignedHeaders('GET', fullUrl, null);
-        const res = await fetch(fullUrl, { method: 'GET', headers: { ...authHeaders } });
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 15000);
+        const res = await fetch(fullUrl, {
+          method: 'GET',
+          headers: { ...authHeaders },
+          signal: ctrl.signal,
+        }).finally(() => clearTimeout(tid));
         if (!res.ok) return null;
         const bytes = new Uint8Array(await res.arrayBuffer());
-        const plainSlice = decryptAttachmentBytesWithFileKey(bytes, fileKeyHex);
+        const plainSlice = await decryptAttachmentBytesFastAsync(bytes, fileKeyHex);
         if (!plainSlice) return null;
         plainParts.push(plainSlice);
         totalLen += plainSlice.length;
@@ -659,7 +701,7 @@ export const relayClient = {
         };
       }
 
-      const sealedBytes = encryptAttachmentBytesWithFileKey(rawBytes, fileKeyHex);
+      const sealedBytes = await encryptAttachmentBytesFastAsync(rawBytes, fileKeyHex);
       const res = await signedApiFetch<{ success: boolean; r2_key?: string }>(
         '/api/relay/upload-attachment',
         {
@@ -745,14 +787,22 @@ export const relayClient = {
   async sendRosterHeartbeat(params: {
     blind_id: string;
     enterprise_blind_id: string;
-    org_id?: string;
+    unit_id?: string;
     app_id?: string;
     name?: string;
     categories?: string[] | string;
     open_tickets?: number;
     is_active?: number;
     snooze_until?: number;
-  }): Promise<{ success: boolean; is_active?: number; counter?: number; snooze_until?: number; error?: string }> {
+    duty_status?: string;
+  }): Promise<{
+    success: boolean;
+    is_active?: number;
+    counter?: number;
+    snooze_until?: number;
+    duty_status?: string;
+    error?: string;
+  }> {
     try {
       const res = await signedApiFetch<any>('/api/roster/heartbeat', {
         method: 'POST',
@@ -766,15 +816,47 @@ export const relayClient = {
     }
   },
 
+  async syncUserBinding(params: {
+    enterprise_blind_id: string;
+    org_pub?: string | null;
+    unit_id?: string | null;
+    app_id?: string | null;
+  }): Promise<{ success: boolean; error?: string }> {
+    try {
+      if (!params.enterprise_blind_id || params.enterprise_blind_id === 'default' || params.enterprise_blind_id === 'all') {
+        return { success: false, error: 'Invalid enterprise_blind_id' };
+      }
+      const res = await signedApiFetch<any>('/api/users/sync-binding', {
+        method: 'POST',
+        baseUrl: RELAY_BASE_URL,
+        body: {
+          enterprise_blind_id: params.enterprise_blind_id,
+          org_pub: params.org_pub || '',
+          unit_id: params.unit_id || 'default',
+          app_id: params.app_id || 'whitedesk',
+        },
+      });
+      if (res.ok && res.data?.success) return { success: true };
+      return { success: false, error: res.error || res.data?.error };
+    } catch (e: any) {
+      return { success: false, error: e?.message };
+    }
+  },
+
   async allocateTicketAdmin(params: {
     enterprise_blind_id: string;
-    org_id?: string;
+    unit_id?: string;
     app_id?: string;
     category?: string;
+    root_support?: boolean;
+    ticket_id?: string;
+    /** SLA timeout: the admin who did not answer in time and must not get the ticket again */
+    reassign_from?: string;
   }): Promise<{
     success: boolean;
     assigned_admin_blind_id: string;
     assigned_admin_pub_key?: string | null;
+    target_enterprise_blind_id?: string | null;
     name?: string | null;
     counter?: number;
     open_tickets?: number;
@@ -837,21 +919,60 @@ export const relayClient = {
     }
   },
 
+  /**
+   * SLA timeout: seals the ticket for the next admin and the notice for the other side (owner or late admin).
+   * Both are stored together or not at all; fails closed when a public key is missing.
+   */
   async reissueTwinTickets(params: {
-    twin_a: Partial<RelayInboxMessage>;
-    twin_b: Partial<RelayInboxMessage>;
-    old_admin_blind_id?: string;
-    new_admin_blind_id?: string;
-    enterprise_blind_id?: string;
-  }): Promise<{ success: boolean; twin_a_id?: string; twin_b_id?: string; error?: string }> {
+    ticket_id: string;
+    old_admin_blind_id: string;
+    enterprise_blind_id?: string | null;
+    to_new_admin: {
+      recipient_blind_id: string;
+      recipient_pub_key?: string | null;
+      body: string;
+      attachment_r2_key?: string | null;
+      attachment_keys?: Record<string, string>;
+    };
+    notice: { recipient_blind_id: string; body: string };
+  }): Promise<{ success: boolean; error?: string; status?: number }> {
     try {
+      const own = await CryptoService.ensureDeviceIdentity();
+      const seal = async (recipient: string, body: string, knownPub?: string | null, attachmentKeys?: Record<string, string>) => {
+        const pub = (knownPub || (await resolveVerifiedRecipientPublicKey(recipient, params.enterprise_blind_id)) || '').toLowerCase();
+        if (!isValidP256PublicKey(pub) || computeBlindIdFromPublicKey(pub) !== recipient) return null;
+        const id = `msg_${bytesToHex(sha256(utf8ToBytes(`${params.ticket_id}:${recipient}:${Date.now()}:${Math.random()}`))).slice(0, 16)}`;
+        return {
+          id,
+          ticket_id: params.ticket_id,
+          recipient_blind_id: recipient,
+          encrypted_payload: sealSignedRelayMessage({
+            ticketId: params.ticket_id,
+            msgId: id,
+            senderPrivateKeyHex: own.privateKeyHex,
+            senderPublicKeyHex: own.publicKeyHex,
+            recipientBlindId: recipient,
+            recipientPublicKeyHex: pub,
+            body,
+            attachmentKeys,
+          }),
+        };
+      };
+      const next = params.to_new_admin;
+      const twinA = await seal(next.recipient_blind_id.toLowerCase(), next.body, next.recipient_pub_key, next.attachment_keys);
+      const twinB = await seal(params.notice.recipient_blind_id.toLowerCase(), params.notice.body);
+      if (!twinA || !twinB) return { success: false, error: 'ERR_WD1_RECIPIENT_PUBKEY_UNAVAILABLE' };
       const res = await signedApiFetch<any>('/api/tickets/reissue-twin', {
         method: 'POST',
         baseUrl: RELAY_BASE_URL,
-        body: params,
+        body: {
+          twin_a: { ...twinA, attachment_r2_key: next.attachment_r2_key || null },
+          twin_b: twinB,
+          old_admin_blind_id: params.old_admin_blind_id,
+          enterprise_blind_id: params.enterprise_blind_id,
+        },
       });
-      if (res.ok && res.data) return res.data;
-      return { success: false, error: res.error };
+      return { success: Boolean(res.ok && res.data?.success), error: res.error, status: res.status };
     } catch (e: any) {
       return { success: false, error: e?.message };
     }

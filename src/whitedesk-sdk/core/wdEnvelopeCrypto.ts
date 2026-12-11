@@ -783,6 +783,72 @@ export function decryptAttachmentBytesWithFileKey(
   }
 }
 
+/**
+ * Hardware-accelerated async `WDA1` binary attachment encryption (uses `crypto.subtle` AES-NI / ARMv8 CE
+ * when available in Web/Worker/Node, falling back transparently to `@noble/ciphers` on Hermes).
+ * Wire format is 100% byte-for-byte identical: `[4B "WDA1"][12B IV][ciphertext || 16B tag]`.
+ */
+export async function encryptAttachmentBytesFastAsync(
+  plainBytes: Uint8Array,
+  fileKeyHex: string
+): Promise<Uint8Array> {
+  const subtle = (globalThis as any).crypto?.subtle;
+  if (subtle && typeof subtle.importKey === 'function' && typeof subtle.encrypt === 'function') {
+    const key32 = hexToBytesStrict(fileKeyHex, AES_KEY_BYTES);
+    if (!key32) throw new Error('ERR_WDA1_INVALID_FILE_KEY');
+    const iv12 = csprngBytes(AES_IV_BYTES);
+    const cryptoKey = await subtle.importKey('raw', key32, { name: 'AES-GCM' }, false, ['encrypt']);
+    const ctBuf: ArrayBuffer = await subtle.encrypt(
+      { name: 'AES-GCM', iv: iv12, additionalData: WDA1_AAD, tagLength: 128 },
+      cryptoKey,
+      plainBytes
+    );
+    const ct = new Uint8Array(ctBuf);
+    const out = new Uint8Array(4 + AES_IV_BYTES + ct.length);
+    out.set(WD1_BIN_ATT_MAGIC, 0);
+    out.set(iv12, 4);
+    out.set(ct, 4 + AES_IV_BYTES);
+    return out;
+  }
+  return encryptAttachmentBytesWithFileKey(plainBytes, fileKeyHex);
+}
+
+export async function decryptAttachmentBytesFastAsync(
+  sealedBytes: Uint8Array,
+  fileKeyHex: string
+): Promise<Uint8Array | null> {
+  const subtle = (globalThis as any).crypto?.subtle;
+  if (subtle && typeof subtle.importKey === 'function' && typeof subtle.decrypt === 'function') {
+    try {
+      const key32 = hexToBytesStrict(fileKeyHex, AES_KEY_BYTES);
+      if (!key32) return null;
+      if (!(sealedBytes instanceof Uint8Array) || sealedBytes.length < 4 + AES_IV_BYTES + AES_TAG_BYTES) {
+        return null;
+      }
+      if (
+        sealedBytes[0] !== 0x57 ||
+        sealedBytes[1] !== 0x44 ||
+        sealedBytes[2] !== 0x41 ||
+        sealedBytes[3] !== 0x31
+      ) {
+        return null;
+      }
+      const iv12 = sealedBytes.subarray(4, 4 + AES_IV_BYTES);
+      const ct = sealedBytes.subarray(4 + AES_IV_BYTES);
+      const cryptoKey = await subtle.importKey('raw', key32, { name: 'AES-GCM' }, false, ['decrypt']);
+      const plainBuf: ArrayBuffer = await subtle.decrypt(
+        { name: 'AES-GCM', iv: iv12, additionalData: WDA1_AAD, tagLength: 128 },
+        cryptoKey,
+        ct
+      );
+      return new Uint8Array(plainBuf);
+    } catch {
+      return null;
+    }
+  }
+  return decryptAttachmentBytesWithFileKey(sealedBytes, fileKeyHex);
+}
+
 /* ========================================================================== */
 /* ROOT-ANCHORED SIGNED ADMIN ROSTER (Section 7.5)                            */
 /* ========================================================================== */

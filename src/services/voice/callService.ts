@@ -5,6 +5,7 @@ import { InWhiteRingtone } from '../../../modules/inwhite-ringtone';
 import { NotificationService } from '../notificationService';
 import { VoiceCallSession } from './types';
 import { signalingService } from './signalingService';
+import { signalWaker } from './signalWaker';
 
 export class CallService {
   /**
@@ -116,7 +117,9 @@ export class CallService {
         return;
       }
 
+      if (!signalWaker.shouldRead(roomName, cleanCallerId)) return;
       const signal = await apiClient.fetchFastSignal(roomName, 'caller') as any;
+      if (!signal) signalWaker.readAgain();
       if (signal && signal.found) {
         const hasValidAnswerSdp = typeof signal.answerSdp === 'string' && (signal.answerSdp.includes('v=') || signal.answerSdp.includes('m='));
         const remoteAnswerSdp = hasValidAnswerSdp ? (signal.answerSdp || '') : '';
@@ -169,6 +172,7 @@ export class CallService {
   ): NodeJS.Timeout {
     let ringingNotFoundCount = 0;
     return setInterval(async () => {
+      if (!signalWaker.shouldRead(roomName, ownWhiteId || '')) return;
       const signal = await apiClient.fetchFastSignal(roomName, 'callee');
       if (signal?.signalType === 'hangup' || signal?.signalType === 'reject') {
         console.warn('[CallService] Caller explicitly cancelled call before answer.');
@@ -182,6 +186,7 @@ export class CallService {
       }
 
       if (!signal || !signal.found) {
+        signalWaker.readAgain();
         ringingNotFoundCount++;
         if (ringingNotFoundCount >= 12) {
           console.warn('[CallService] Caller signal expired/cancelled before answer.');

@@ -4,6 +4,7 @@ import { apiClient } from '../apiClient';
 import { WhiteDeskCrypto } from '../../whitedesk-sdk';
 import { i18nService } from '../i18nService';
 import { BRAND } from '../../config/brand';
+import { resolveSignedAttachment } from '../relayClient';
 import { signedApiFetch, generateTicketId } from './db';
 import { csprngHex } from '../../whitedesk-sdk/core/wdEnvelopeCrypto';
 import {
@@ -17,6 +18,534 @@ import { helpDeskAuthService } from './helpDeskAuthService';
 import { helpDeskRelayService } from './helpDeskRelayService';
 import { helpDeskStationService } from './helpDeskStationService';
 import { helpDeskLicenseService } from './helpDeskLicenseService';
+import { normalizeLegacyUnitFields } from './legacyUnitNaming';
+import { resolveClosurePolicy } from './featurePolicyResolver';
+import { receiptMessages } from './ticketReceipt';
+import { listFiles, withoutBytes } from '../harvest/harvestPackage';
+import { packTicketHistory, readAsText } from './ticketHistoryPackage';
+import { ticketOutbox, type ResendResult } from './ticketOutbox';
+import { attachReceipt, notifyTicketCounterparties, purgeExpiredTickets, getTicketOwnerBlindId, setStatusFields, ticketCounterpart, ticketDeskEnterprise } from './ticketLifecycleSync';
+
+async function isReceiptEnabled(ticket: HelpDeskTicket): Promise<boolean> {
+  const cfg = await helpDeskLicenseService.getAdvancedFeaturesConfig(ticket.enterprise_blind_id || undefined, false);
+  return Boolean(cfg?.proofOfIntegrity?.enabled);
+}
+
+/** Finds an admin for a new ticket and sends it. Runs again for a ticket that could not leave the phone. */
+async function relayNewTicket(
+  newTicket: HelpDeskTicket,
+  firstMsg: HelpDeskMessage,
+  attachment: { data: string; name: string; type: string } | null | undefined,
+  o: { category: string; orgId?: string }
+): Promise<boolean> {
+  const { category, orgId } = o;
+  const ticketId = newTicket.id;
+  const appId = newTicket.app_id;
+  const isDiscussion = Boolean(newTicket.is_discussion);
+  const finalEnterpriseBlindId = newTicket.enterprise_blind_id;
+  const entName = newTicket.enterprise_name;
+  const attachmentsList = firstMsg.attachments;
+  const blindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
+  const [userEnt, adminEnt, localRole] = await Promise.all([
+    helpDeskAuthService.getUserEnterprise(blindId, true),
+    helpDeskAuthService.getAdminEnterprise(blindId, true),
+    SafeSecureStore.getItemAsync('inwhite_helpdesk_admin_role'),
+  ]);
+  let sent = false;
+  try {
+    const isTheWhiteEnt = Boolean(
+      entName &&
+      (entName.toLowerCase().includes('thewhite') || entName.toLowerCase().includes('the white'))
+    );
+    const isRootSupportRoute = Boolean(
+      !isDiscussion &&
+      (category === 'root_support' || (localRole === 'global_admin' && !isTheWhiteEnt))
+    );
+    let targetRecipientBlindId = finalEnterpriseBlindId || 'blind_thewhite_root';
+    let targetEnterpriseForRelay = finalEnterpriseBlindId || 'default';
+    let allocatedAdminPubKey: string | null = null;
+    let bindingSynced = false;
+    if (!isDiscussion) {
+      try {
+        let alloc = await apiClient.allocateTicketAdmin({
+          enterprise_blind_id: finalEnterpriseBlindId || (isRootSupportRoute ? 'blind_thewhite_root' : 'default'),
+          category: isRootSupportRoute ? 'root_support' : category,
+          unit_id: isRootSupportRoute ? undefined : orgId,
+          root_support: isRootSupportRoute,
+          ticket_id: ticketId,
+        });
+        // Self-healing: if existing paired user device is missing its D1 whitedesk_user_bindings row (403),
+        // verify org_pub with D1 via /api/users/sync-binding and retry allocation once!
+        if (!alloc?.success && !isRootSupportRoute && finalEnterpriseBlindId) {
+          const syncRes = await apiClient.syncUserBinding({
+            enterprise_blind_id: finalEnterpriseBlindId,
+            org_pub: userEnt.orgPub || adminEnt.orgPub || '',
+            unit_id: orgId || userEnt.orgId || 'default',
+            app_id: appId,
+          });
+          bindingSynced = true;
+          if (syncRes.success) {
+            alloc = await apiClient.allocateTicketAdmin({
+              enterprise_blind_id: finalEnterpriseBlindId,
+              category,
+              unit_id: orgId,
+              ticket_id: ticketId,
+            });
+          }
+        }
+        if (isRootSupportRoute) {
+          newTicket.category = 'root_support';
+          newTicket.support_enterprise_blind_id = alloc?.target_enterprise_blind_id || undefined;
+        }
+        if (alloc && alloc.success && alloc.assigned_admin_blind_id && alloc.assigned_admin_blind_id !== 'unassigned') {
+          targetRecipientBlindId = alloc.assigned_admin_blind_id;
+          allocatedAdminPubKey = alloc.assigned_admin_pub_key || null;
+          if (alloc.target_enterprise_blind_id) {
+            targetEnterpriseForRelay = alloc.target_enterprise_blind_id;
+          }
+          newTicket.assigned_admin_blind_id = alloc.assigned_admin_blind_id;
+          // 0 = the enterprise does not watch the response time
+          newTicket.sla_limit_minutes = Number(alloc.sla_minutes) || 0;
+          if (alloc.name) {
+            newTicket.assigned_admin_name = alloc.name;
+          }
+        } else {
+          // Online admin bulunamadı -> Bilet havuzda (Atama Bekliyor)
+          targetRecipientBlindId = alloc?.target_enterprise_blind_id || finalEnterpriseBlindId || 'blind_thewhite_root';
+          if (alloc?.target_enterprise_blind_id) {
+            targetEnterpriseForRelay = alloc.target_enterprise_blind_id;
+          }
+          newTicket.assigned_admin_blind_id = 'unassigned';
+          // Counts from the moment an admin gets it out of the pool
+          newTicket.sla_limit_minutes = Number(alloc?.sla_minutes) || 0;
+        }
+        await keystoreTicketVault.upsertTicket(newTicket);
+      } catch (assignErr) {
+        console.warn('[HelpDeskTicketService] load-balance assignment fallback:', assignErr);
+        targetRecipientBlindId = finalEnterpriseBlindId || 'blind_thewhite_root';
+        newTicket.assigned_admin_blind_id = 'unassigned';
+        await keystoreTicketVault.upsertTicket(newTicket);
+      }
+    }
+    const effectiveR2Recipient = isDiscussion ? (finalEnterpriseBlindId || 'default') : targetRecipientBlindId;
+    let attachmentR2Key: string | null = null;
+    let attachmentFileKeyHex: string | null = null;
+    let attachmentTotalBytes = 0;
+    const attachmentCount = Array.isArray(attachmentsList) && attachmentsList.length > 0
+      ? attachmentsList.length
+      : (attachment?.data ? 1 : 0);
+    if (attachment?.data) {
+      console.log(`[HelpDeskTicketService] Encrypting & offloading attachment to Cloudflare R2 (WDA1 AES-256-GCM)...`);
+      const r2Upload = await apiClient.uploadRelayAttachmentBase64(
+        attachment.data,
+        'application/octet-stream',
+        { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient },
+        {
+          ticketId,
+          msgId: firstMsg.id,
+          tenantBlindId: finalEnterpriseBlindId || 'default',
+          attachmentCount,
+        }
+      );
+      if (r2Upload.success && r2Upload.r2_key) {
+        attachmentR2Key = r2Upload.r2_key;
+        attachmentFileKeyHex = r2Upload.fileKeyHex || null;
+        attachmentTotalBytes = Number(r2Upload.total_size || 0);
+        console.log(`[HelpDeskTicketService] Encrypted attachment uploaded to R2 successfully:`, attachmentR2Key);
+      } else {
+        console.warn('[HelpDeskTicketService] R2 attachment upload warning:', r2Upload.error);
+        // Without its file the ticket waits; only a file over the limit is left out
+        if (!isDiscussion && !String(r2Upload.error || '').includes('LIMIT_EXCEEDED')) return false;
+      }
+    }
+    const attachmentKeysMap = attachmentR2Key && attachmentFileKeyHex ? { [attachmentR2Key]: attachmentFileKeyHex } : undefined;
+    const sanitizedAttachments = attachmentsList ? attachmentsList.map((a: any) => ({ name: a.name, type: a.type, data: '' })) : undefined;
+    const relayPayload = JSON.stringify({
+      type: 'ticket_header',
+      ticket: {
+        ...newTicket,
+        attachment_data: null,
+        attachment_name: attachment?.name || null,
+        attachment_type: attachment?.type || null,
+        attachment_r2_key: attachmentR2Key,
+        attachments: sanitizedAttachments,
+      },
+      initial_message: {
+        ...firstMsg,
+        attachment_data: null,
+        attachment_name: attachment?.name || null,
+        attachment_type: attachment?.type || null,
+        attachment_r2_key: attachmentR2Key,
+        attachments: sanitizedAttachments,
+      },
+    });
+    if (isDiscussion) {
+      // 📡 MİMARİ KARAR: WD1M Multi-Recipient ECDH Envelope + pending_admins (Zero Plaintext Room Keys — A10)
+      try {
+        const entAdmins = await helpDeskStationService.getEnterpriseAdmins(finalEnterpriseBlindId);
+        const otherAdmins = entAdmins.filter(adm => adm.blind_id && adm.blind_id !== blindId);
+        const pendingAdminsList = otherAdmins.map(adm => adm.blind_id);
+        const roomKeyHex = csprngHex(32);
+        const discussionPayload = JSON.stringify({
+          ...JSON.parse(relayPayload),
+          room_key: roomKeyHex,
+        });
+        let calculatedExpiresAt: number | undefined;
+        try {
+          const { keystoreConfigVault } = require('../keystoreConfigVault');
+          const cfg = await keystoreConfigVault.getAdvancedConfig(finalEnterpriseBlindId);
+          const slaHours = cfg?.escalation?.slaHours || cfg?.selfDestruct?.retentionAfterResolvedHours || 72;
+          calculatedExpiresAt = Date.now() + (slaHours * 3600 * 1000);
+        } catch {
+          calculatedExpiresAt = Date.now() + (72 * 3600 * 1000);
+        }
+        console.log(`[HelpDeskTicketService] Sending WD1M discussion to D1 relay with ${pendingAdminsList.length} pending admins`);
+        await apiClient.sendRelayMessage({
+          ticket_id: ticketId,
+          ticket_type: 'discussion',
+          thread_id: ticketId,
+          recipient_blind_id: finalEnterpriseBlindId || 'default',
+          enterprise_blind_id: finalEnterpriseBlindId || 'default',
+          sender_blind_id: blindId,
+          encrypted_payload: discussionPayload,
+          pending_admins: pendingAdminsList,
+          attachment_r2_key: attachmentR2Key,
+          attachment_keys: attachmentKeysMap,
+          attachment_count: attachmentCount,
+          attachment_total_bytes: attachmentTotalBytes,
+          client_platform: 'mobile',
+          expires_at: calculatedExpiresAt,
+        });
+      } catch (fanErr) {
+        console.warn('[HelpDeskTicketService] discussion single-row relay error:', fanErr);
+      }
+    } else {
+      const isUnassignedPool = newTicket.assigned_admin_blind_id === 'unassigned';
+      console.log(`[HelpDeskTicketService] Sending ticket relay -> recipient: ${targetRecipientBlindId}, unassigned: ${isUnassignedPool}, ticket: ${ticketId}`);
+      let relayRes = await apiClient.sendRelayMessage({
+        id: ticketOutbox.relayId(firstMsg.id),
+        ticket_id: ticketId,
+        recipient_blind_id: targetRecipientBlindId,
+        recipient_pub_key: allocatedAdminPubKey,
+        enterprise_blind_id: targetEnterpriseForRelay,
+        is_unassigned: isUnassignedPool,
+        sender_blind_id: blindId,
+        encrypted_payload: relayPayload,
+        attachment_r2_key: attachmentR2Key,
+        attachment_keys: attachmentKeysMap,
+        attachment_count: attachmentCount,
+        attachment_total_bytes: attachmentTotalBytes,
+        client_platform: 'mobile',
+      });
+      if (!relayRes.success && !bindingSynced && !isRootSupportRoute && finalEnterpriseBlindId) {
+        const syncRes = await apiClient.syncUserBinding({
+          enterprise_blind_id: finalEnterpriseBlindId,
+          org_pub: userEnt.orgPub || adminEnt.orgPub || '',
+          unit_id: orgId || userEnt.orgId || 'default',
+          app_id: appId,
+        });
+        if (syncRes.success) {
+          relayRes = await apiClient.sendRelayMessage({
+            id: ticketOutbox.relayId(firstMsg.id),
+            ticket_id: ticketId,
+            recipient_blind_id: targetRecipientBlindId,
+            recipient_pub_key: allocatedAdminPubKey,
+            enterprise_blind_id: targetEnterpriseForRelay,
+            is_unassigned: isUnassignedPool,
+            sender_blind_id: blindId,
+            encrypted_payload: relayPayload,
+            attachment_r2_key: attachmentR2Key,
+            attachment_keys: attachmentKeysMap,
+            attachment_count: attachmentCount,
+            attachment_total_bytes: attachmentTotalBytes,
+            client_platform: 'mobile',
+          });
+        }
+      }
+      console.log(`[HelpDeskTicketService] Ticket relay response:`, relayRes);
+      sent = relayRes.success;
+      if (!sent) return false;
+      try {
+        let pushTargetBlindId = targetRecipientBlindId;
+        if (!pushTargetBlindId || !/^([0-9a-f]{60}|blind_)/i.test(pushTargetBlindId) || pushTargetBlindId === 'blind_thewhite_root') {
+          pushTargetBlindId = await helpDeskAuthService.getAdminWhiteId();
+        }
+        if (pushTargetBlindId && pushTargetBlindId.toLowerCase() !== blindId.toLowerCase()) {
+          await apiClient.sendHelpDeskPushNotification(
+            pushTargetBlindId,
+            blindId,
+            {
+              titleTr: i18nService.t('ticket_service.push_support_title'),
+              titleEn: i18nService.t('ticket_service.push_support_title_en'),
+              bodyTr: i18nService.t('ticket_service.push_new_ticket_title'),
+              bodyEn: i18nService.t('ticket_service.push_new_ticket_title_en'),
+              ticketId,
+              eventType: 'NEW_TICKET',
+            }
+          );
+        }
+      } catch {}
+    }
+  } catch (e) {
+    console.warn('[HelpDeskTicketService] createTicket relay warning:', e);
+  }
+  return sent;
+}
+
+/** Sends one reply, note or whisper. Runs again for a reply that could not leave the phone. */
+async function relayReply(
+  target: HelpDeskTicket | undefined,
+  newEntry: HelpDeskMessage,
+  attachment: { data: string; name: string; type: string } | null | undefined,
+  isFirstAnswer: boolean
+): Promise<boolean> {
+  const ticketId = newEntry.ticket_id;
+  const isAdmin = newEntry.is_admin;
+  const isInternal = Boolean(newEntry.is_internal);
+  const isWhisper = Boolean(newEntry.is_whisper);
+  const whisperTargetBlindId = newEntry.whisper_target_blind_id;
+  const senderAlias = newEntry.sender_alias;
+  const attachmentsList = newEntry.attachments;
+  const now = newEntry.created_at;
+  const blindId = WhiteDeskCrypto.generateBlindId(newEntry.sender_blind_id || newEntry.sender_white_id);
+  let sent = false;
+  try {
+    // Hedef Blind ID Belirleme (Kullanıcıya Sıfır Sızıntı İlkesi!)
+    let targetBlindId: string;
+    let pooled = false;
+    if (isWhisper && whisperTargetBlindId) {
+      targetBlindId = whisperTargetBlindId; // Sadece hedef admine gider
+    } else if (isInternal) {
+      targetBlindId = target?.enterprise_blind_id || 'blind_thewhite_root'; // Masa havuzuna gider, müşteriye asla gitmez
+    } else {
+      const to = target ? ticketCounterpart(target, blindId) : { recipient: 'blind_unknown', pooled: false };
+      targetBlindId = to.recipient;
+      pooled = to.pooled;
+    }
+    const effectiveR2Recipient = target?.is_discussion ? (target.enterprise_blind_id || 'default') : targetBlindId;
+    let attachmentR2Key: string | null = null;
+    let replyAttachmentFileKeyHex: string | null = null;
+    let replyAttachmentTotalBytes = 0;
+    const replyAttachmentCount = Array.isArray(attachmentsList) && attachmentsList.length > 0
+      ? attachmentsList.length
+      : (attachment?.data ? 1 : 0);
+    if (attachment?.data) {
+      console.log(`[HelpDeskTicketService] Encrypting & offloading reply attachment to Cloudflare R2 (WDA1 AES-256-GCM)...`);
+      const r2Upload = await apiClient.uploadRelayAttachmentBase64(
+        attachment.data,
+        'application/octet-stream',
+        { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient },
+        {
+          ticketId,
+          msgId: newEntry.id,
+          tenantBlindId: target?.enterprise_blind_id || 'default',
+          attachmentCount: replyAttachmentCount,
+        }
+      );
+      if (r2Upload.success && r2Upload.r2_key) {
+        attachmentR2Key = r2Upload.r2_key;
+        replyAttachmentFileKeyHex = r2Upload.fileKeyHex || null;
+        replyAttachmentTotalBytes = Number(r2Upload.total_size || 0);
+        console.log(`[HelpDeskTicketService] Encrypted reply attachment uploaded to R2:`, attachmentR2Key);
+      } else {
+        console.warn('[HelpDeskTicketService] R2 reply attachment upload warning:', r2Upload.error);
+        if (!target?.is_discussion && !String(r2Upload.error || '').includes('LIMIT_EXCEEDED')) return false;
+      }
+    }
+    const replyAttachmentKeysMap = attachmentR2Key && replyAttachmentFileKeyHex ? { [attachmentR2Key]: replyAttachmentFileKeyHex } : undefined;
+    const sanitizedAttachments = attachmentsList ? attachmentsList.map((a: any) => ({ name: a.name, type: a.type, data: '' })) : undefined;
+    const relayPayload = JSON.stringify({
+      type: 'ticket_reply',
+      ticket_id: ticketId,
+      status: target ? target.status : (isAdmin ? 'answered' : 'open'),
+      updated_at: now,
+      message: {
+        ...newEntry,
+        attachment_data: null,
+        attachment_name: attachment?.name || null,
+        attachment_type: attachment?.type || null,
+        attachment_r2_key: attachmentR2Key,
+        attachments: sanitizedAttachments,
+      },
+    });
+    if (target?.is_discussion) {
+      // 📡 MİMARİ KARAR: Shared Room Key + pending_admins Modeli (Tartışma Yanıtları için Tek Satır)
+      // Self-Healing Catch-up: Çevrimdışı kalmış adminler için son 10 mesajlık geçmiş ve bilet başlığı pakete eklenir.
+      try {
+        const entAdmins = await helpDeskStationService.getEnterpriseAdmins(target.enterprise_blind_id);
+        const otherAdmins = entAdmins.filter(adm => adm.blind_id && adm.blind_id !== blindId);
+        const pendingAdminsList = otherAdmins.map(adm => adm.blind_id);
+        let calculatedExpiresAt: number | undefined;
+        try {
+          const { keystoreConfigVault } = require('../keystoreConfigVault');
+          const cfg = await keystoreConfigVault.getAdvancedConfig(target.enterprise_blind_id);
+          const slaHours = cfg?.escalation?.slaHours || cfg?.selfDestruct?.retentionAfterResolvedHours || 72;
+          calculatedExpiresAt = Date.now() + (slaHours * 3600 * 1000);
+        } catch {
+          calculatedExpiresAt = Date.now() + (72 * 3600 * 1000);
+        }
+        // Yerel Keystore'dan son 10 mesajlık geçmişi al (Catch-Up History)
+        let catchupMessages: any[] = [];
+        try {
+          const allLocalMsgs = await keystoreTicketVault.getMessages(ticketId);
+          catchupMessages = allLocalMsgs.slice(-10).map(m => ({
+            id: m.id,
+            sender_blind_id: m.sender_blind_id,
+            sender_alias: m.sender_alias,
+            message: m.message,
+            created_at: m.created_at,
+          }));
+        } catch {}
+        const enrichedDiscussionPayload = JSON.stringify({
+          ...JSON.parse(relayPayload),
+          ticket_header: {
+            id: target.id,
+            subject: target.subject,
+            is_discussion: true,
+            enterprise_blind_id: target.enterprise_blind_id,
+            enterprise_name: target.enterprise_name,
+            unit_id: target.unit_id,
+            app_id: target.app_id,
+            status: target.status,
+            created_at: target.created_at,
+          },
+          catchup_history: catchupMessages,
+        });
+        await apiClient.sendRelayMessage({
+          ticket_id: ticketId,
+          ticket_type: 'discussion',
+          thread_id: ticketId,
+          recipient_blind_id: target.enterprise_blind_id || 'default',
+          enterprise_blind_id: target.enterprise_blind_id || 'default',
+          sender_blind_id: blindId,
+          encrypted_payload: enrichedDiscussionPayload,
+          pending_admins: pendingAdminsList,
+          attachment_r2_key: attachmentR2Key,
+          attachment_keys: replyAttachmentKeysMap,
+          attachment_count: replyAttachmentCount,
+          attachment_total_bytes: replyAttachmentTotalBytes,
+          client_platform: 'mobile',
+          expires_at: calculatedExpiresAt,
+        });
+      } catch (fanErr) {
+        console.warn('[HelpDeskTicketService] discussion reply single-row relay error:', fanErr);
+      }
+    } else {
+      const res = await apiClient.sendRelayMessage({
+        ...(isInternal ? {} : { id: ticketOutbox.relayId(newEntry.id) }),
+        ticket_id: ticketId,
+        recipient_blind_id: targetBlindId,
+        enterprise_blind_id: target ? ticketDeskEnterprise(target) : 'default',
+        is_unassigned: pooled,
+        sender_blind_id: blindId,
+        encrypted_payload: relayPayload,
+        attachment_r2_key: attachmentR2Key,
+        attachment_keys: replyAttachmentKeysMap,
+        attachment_count: replyAttachmentCount,
+        attachment_total_bytes: replyAttachmentTotalBytes,
+        client_platform: 'mobile',
+        ...(isFirstAnswer ? { sla_event: 'answered' as const } : {}),
+      });
+      sent = res.success;
+      if (!sent && !isInternal) return false;
+    }
+    try {
+      let targetWhiteId: string | null = null;
+      let titleTr = i18nService.t('ticket_service.push_support_title');
+      let titleEn = i18nService.t('ticket_service.push_support_title_en');
+      let bodyTr = i18nService.t('ticket_service.push_support_message_body');
+      let bodyEn = i18nService.t('ticket_service.push_support_message_body_en');
+      if (isWhisper && whisperTargetBlindId) {
+        targetWhiteId = WhiteDeskCrypto.generateBlindId(whisperTargetBlindId);
+        titleTr = i18nService.t('ticket_service.push_whisper_title');
+        titleEn = i18nService.t('ticket_service.push_whisper_title_en');
+        bodyTr = i18nService.t('ticket_service.push_whisper_body', {
+          sender: senderAlias || i18nService.t('ticket_service.push_whisper_default_admin'),
+          ticketId,
+        });
+        bodyEn = i18nService.t('ticket_service.push_whisper_body_en', {
+          sender: senderAlias || i18nService.t('ticket_service.push_whisper_default_admin_en'),
+          ticketId,
+        });
+      } else if (isInternal) {
+        targetWhiteId = null; // Dahili not müşteriye push bildirimi olarak ASLA gitmez
+      } else if (isAdmin) {
+        const rawUserTarget = target?.user_blind_id || target?.user_white_id;
+        if (rawUserTarget) {
+          targetWhiteId = WhiteDeskCrypto.generateBlindId(rawUserTarget.trim());
+        }
+      } else {
+        const assignedAdmin = target?.assigned_admin_blind_id;
+        targetWhiteId = (assignedAdmin && assignedAdmin !== 'unassigned')
+          ? WhiteDeskCrypto.generateBlindId(assignedAdmin)
+          : await helpDeskAuthService.getAdminWhiteId();
+        bodyTr = i18nService.t('ticket_service.push_user_message_body');
+        bodyEn = i18nService.t('ticket_service.push_user_message_body_en');
+      }
+      if (targetWhiteId && targetWhiteId.toLowerCase() !== blindId.toLowerCase()) {
+        await apiClient.sendHelpDeskPushNotification(
+          targetWhiteId,
+          blindId,
+          {
+            titleTr,
+            titleEn,
+            bodyTr,
+            bodyEn,
+            ticketId,
+            eventType: isWhisper ? 'WHISPER' : (isAdmin ? 'ADMIN_REPLY' : 'USER_REPLY'),
+          }
+        );
+      }
+    } catch (pushErr) {
+      console.warn('[HelpDeskTicketService] reply push notice:', pushErr);
+    }
+  } catch (e) {
+    console.warn('[HelpDeskTicketService] replyToTicket background relay warning:', e);
+  }
+  return sent;
+}
+
+/** The file of a stored message as it was when the user attached it. */
+async function storedAttachment(m: HelpDeskMessage): Promise<{ data: string; name: string; type: string } | null> {
+  const files = listFiles(m);
+  if (files.length === 0) return null;
+  const data = await Promise.all(files.map((f) => readAsText(f.data)));
+  if (!data.some(Boolean)) return null;
+  if (m.attachment_type === 'multi' || files.length > 1) {
+    const list = files.map((f, i) => ({ ...(m.attachments?.[i] || f), data: data[i] }));
+    return { data: JSON.stringify(list), name: m.attachment_name || '', type: 'multi' };
+  }
+  return { data: data[0], name: m.attachment_name || files[0].name, type: m.attachment_type || files[0].type };
+}
+
+/** One more try for a message that never reached anybody. */
+async function resendFromVault(ticketId: string, messageId: string): Promise<ResendResult> {
+  const ticket = (await keystoreTicketVault.getTickets()).find((t) => t.id === ticketId);
+  const messages = [...(await keystoreTicketVault.getMessages(ticketId))].sort((a, b) => a.created_at - b.created_at);
+  const message = messages.find((m) => m.id === messageId);
+  if (!ticket || !message || ticket.status === 'closed' || ticket.status === 'revoked') return 'gone';
+  const own = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId()).toLowerCase();
+  const attachment = await storedAttachment(message);
+  const isOpening = messages[0].id === messageId && getTicketOwnerBlindId(ticket) === own;
+  const ok = await ticketOutbox.run(ticketId, messageId, () =>
+    isOpening
+      ? relayNewTicket({ ...ticket }, message, attachment, { category: ticket.category || 'general', orgId: ticket.unit_id })
+      : relayReply(ticket, message, attachment, message.is_admin && !message.is_whisper)
+  );
+  return ok ? 'sent' : 'failed';
+}
+ticketOutbox.onResend(resendFromVault);
+
+async function clearTransferRequest(ticketId: string): Promise<void> {
+  const ticket = (await keystoreTicketVault.getTickets()).find((t) => t.id === ticketId);
+  if (!ticket || ticket.transfer_status !== 'pending') return;
+  ticket.transfer_status = null;
+  ticket.transfer_target_blind_id = null;
+  ticket.transfer_target_alias = null;
+  ticket.transfer_note = null;
+  ticket.transfer_requested_at = null;
+  await keystoreTicketVault.upsertTicket(ticket);
+}
 
 /**
  * WhiteDesk Ticket & Messaging Service:
@@ -38,7 +567,7 @@ export const helpDeskTicketService = {
     const blindId = WhiteDeskCrypto.generateBlindId(ownWhiteId);
 
     // 1. ANINDA 0ms: Donanımsal Keystore'dan yerel mühürlü biletleri oku
-    const allTickets = await keystoreTicketVault.getTickets();
+    const allTickets = await purgeExpiredTickets(await keystoreTicketVault.getTickets(), blindId);
 
     // 2. Rol ve yetki durumuna göre hafızada (in-memory) anında filtrele
     let filtered: HelpDeskTicket[] = [];
@@ -120,6 +649,7 @@ export const helpDeskTicketService = {
             if (item.sender_blind_id === ownBlindId) {
               continue;
             }
+            if (item._undelivered) continue;
             if ((item as any)._decryptFailed) {
               console.warn('[HelpDeskTicketService] Skipping ACK for item with failed E2EE decryption:', item.id);
               continue;
@@ -127,7 +657,7 @@ export const helpDeskTicketService = {
 
             let payloadData: any = null;
             try {
-              payloadData = JSON.parse(item.encrypted_payload);
+              payloadData = normalizeLegacyUnitFields(JSON.parse(item.encrypted_payload));
             } catch {
               payloadData = { message: item.encrypted_payload };
             }
@@ -156,8 +686,11 @@ export const helpDeskTicketService = {
               continue;
             }
 
-            const rawMsg = payloadData.message || payloadData.initial_message || payloadData;
-            const r2Key = item.attachment_r2_key || rawMsg.attachment_r2_key;
+            // Everything else (new ticket, status, hand-over, receipt …) belongs to `syncRelayInbox`
+            if (payloadData?.type && payloadData.type !== 'ticket_reply') continue;
+
+            const rawMsg = payloadData.message && typeof payloadData.message === 'object' ? payloadData.message : payloadData;
+            const { r2Key, fileKeyHex } = resolveSignedAttachment(item, rawMsg.attachment_r2_key);
             let downloadedBase64: string | null = null;
             if (r2Key) {
               try {
@@ -165,7 +698,7 @@ export const helpDeskTicketService = {
                 downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
                   senderBlindId: item.sender_blind_id,
                   recipientBlindId: item.recipient_blind_id,
-                  fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
+                  fileKeyHex,
                 });
               } catch (r2Err) {
                 console.warn('[HelpDeskTicketService] getTicketMessages R2 fetch error:', r2Err);
@@ -243,7 +776,7 @@ export const helpDeskTicketService = {
             }
 
             const newMsg: HelpDeskMessage = {
-              id: item.id,
+              id: rawMsg.id || item.id,
               ticket_id: item.ticket_id || cleanTicketId,
               app_id: rawMsg.app_id || payloadData.app_id || 'inwhite',
               sender_white_id: rawMsg.sender_white_id || payloadData.sender_white_id || '',
@@ -251,7 +784,7 @@ export const helpDeskTicketService = {
               sender_blind_id: item.sender_blind_id,
               is_admin: Boolean(rawMsg.is_admin ?? payloadData.is_admin),
               sender_role: rawMsg.sender_role || payloadData.sender_role || null,
-              message: rawMsg.message || payloadData.message || '',
+              message: typeof rawMsg.message === 'string' ? rawMsg.message : '',
               attachment_data: attData,
               attachment_name: attName,
               attachment_type: attType,
@@ -339,7 +872,7 @@ export const helpDeskTicketService = {
       id: ticketId,
       enterprise_blind_id: finalEnterpriseBlindId,
       enterprise_name: entName,
-      org_id: orgId || userEnt.orgId || adminEnt.orgId || 'default',
+      unit_id: orgId || userEnt.orgId || adminEnt.orgId || 'default',
       app_id: appId,
       user_white_id: blindId,
       user_blind_id: blindId,
@@ -379,187 +912,10 @@ export const helpDeskTicketService = {
     await keystoreTicketVault.upsertTicket(newTicket);
     await keystoreTicketVault.saveMessages(ticketId, [firstMsg]);
 
-    void (async () => {
-      try {
-        let targetRecipientBlindId = finalEnterpriseBlindId || 'blind_thewhite_root';
-        if (!isDiscussion && category !== 'root_support') {
-          let tenantSlaMins = 30;
-          try {
-            const advCfg = await helpDeskLicenseService.getAdvancedFeaturesConfig(finalEnterpriseBlindId);
-            if (advCfg?.escalation?.slaMinutes && advCfg.escalation.slaMinutes > 0) {
-              tenantSlaMins = advCfg.escalation.slaMinutes;
-            } else if (advCfg?.escalation?.slaHours && advCfg.escalation.slaHours > 0) {
-              tenantSlaMins = advCfg.escalation.slaHours * 60;
-            }
-          } catch {}
-          newTicket.sla_limit_minutes = tenantSlaMins;
-
-          try {
-            const alloc = await apiClient.allocateTicketAdmin({
-              enterprise_blind_id: finalEnterpriseBlindId || 'default',
-              category,
-              org_id: orgId,
-            });
-            if (alloc && alloc.success && alloc.assigned_admin_blind_id && alloc.assigned_admin_blind_id !== 'unassigned') {
-              targetRecipientBlindId = alloc.assigned_admin_blind_id;
-              newTicket.assigned_admin_blind_id = alloc.assigned_admin_blind_id;
-            } else {
-              // Online admin bulunamadı -> Bilet havuzda (Atama Bekliyor)
-              targetRecipientBlindId = finalEnterpriseBlindId || 'blind_thewhite_root';
-              newTicket.assigned_admin_blind_id = 'unassigned';
-            }
-            await keystoreTicketVault.upsertTicket(newTicket);
-          } catch (assignErr) {
-            console.warn('[HelpDeskTicketService] load-balance assignment fallback:', assignErr);
-            targetRecipientBlindId = finalEnterpriseBlindId || 'blind_thewhite_root';
-            newTicket.assigned_admin_blind_id = 'unassigned';
-            await keystoreTicketVault.upsertTicket(newTicket);
-          }
-        } else if (category === 'root_support') {
-          // Strictly Confidential to TheWhite Root!
-          targetRecipientBlindId = 'blind_thewhite_root';
-        }
-
-        const effectiveR2Recipient = isDiscussion ? (finalEnterpriseBlindId || 'default') : targetRecipientBlindId;
-        let attachmentR2Key: string | null = null;
-        let attachmentFileKeyHex: string | null = null;
-        let attachmentTotalBytes = 0;
-        const attachmentCount = Array.isArray(attachmentsList) && attachmentsList.length > 0
-          ? attachmentsList.length
-          : (attachment?.data ? 1 : 0);
-        if (attachment?.data) {
-          console.log(`[HelpDeskTicketService] Encrypting & offloading attachment to Cloudflare R2 (WDA1 AES-256-GCM)...`);
-          const r2Upload = await apiClient.uploadRelayAttachmentBase64(
-            attachment.data,
-            'application/octet-stream',
-            { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient },
-            {
-              ticketId,
-              msgId: firstMsg.id,
-              tenantBlindId: finalEnterpriseBlindId || 'default',
-              attachmentCount,
-            }
-          );
-          if (r2Upload.success && r2Upload.r2_key) {
-            attachmentR2Key = r2Upload.r2_key;
-            attachmentFileKeyHex = r2Upload.fileKeyHex || null;
-            attachmentTotalBytes = Number(r2Upload.total_size || 0);
-            console.log(`[HelpDeskTicketService] Encrypted attachment uploaded to R2 successfully:`, attachmentR2Key);
-          } else {
-            console.warn('[HelpDeskTicketService] R2 attachment upload warning:', r2Upload.error);
-          }
-        }
-        const attachmentKeysMap = attachmentR2Key && attachmentFileKeyHex ? { [attachmentR2Key]: attachmentFileKeyHex } : undefined;
-
-        const sanitizedAttachments = attachmentsList ? attachmentsList.map((a: any) => ({ name: a.name, type: a.type, data: '' })) : undefined;
-        const relayPayload = JSON.stringify({
-          type: 'ticket_header',
-          ticket: {
-            ...newTicket,
-            attachment_data: null,
-            attachment_name: attachment?.name || null,
-            attachment_type: attachment?.type || null,
-            attachment_r2_key: attachmentR2Key,
-            attachments: sanitizedAttachments,
-          },
-          initial_message: {
-            ...firstMsg,
-            attachment_data: null,
-            attachment_name: attachment?.name || null,
-            attachment_type: attachment?.type || null,
-            attachment_r2_key: attachmentR2Key,
-            attachments: sanitizedAttachments,
-          },
-        });
-
-        if (isDiscussion) {
-          // 📡 MİMARİ KARAR: WD1M Multi-Recipient ECDH Envelope + pending_admins (Zero Plaintext Room Keys — A10)
-          try {
-            const entAdmins = await helpDeskStationService.getEnterpriseAdmins(finalEnterpriseBlindId);
-            const otherAdmins = entAdmins.filter(adm => adm.blind_id && adm.blind_id !== blindId);
-            const pendingAdminsList = otherAdmins.map(adm => adm.blind_id);
-            const roomKeyHex = csprngHex(32);
-
-            const discussionPayload = JSON.stringify({
-              ...JSON.parse(relayPayload),
-              room_key: roomKeyHex,
-            });
-
-            let calculatedExpiresAt: number | undefined;
-            try {
-              const { keystoreConfigVault } = require('../keystoreConfigVault');
-              const cfg = await keystoreConfigVault.getAdvancedConfig(finalEnterpriseBlindId);
-              const slaHours = cfg?.escalation?.slaHours || cfg?.selfDestruct?.retentionAfterResolvedHours || 72;
-              calculatedExpiresAt = Date.now() + (slaHours * 3600 * 1000);
-            } catch {
-              calculatedExpiresAt = Date.now() + (72 * 3600 * 1000);
-            }
-
-            console.log(`[HelpDeskTicketService] Sending WD1M discussion to D1 relay with ${pendingAdminsList.length} pending admins`);
-            await apiClient.sendRelayMessage({
-              ticket_id: ticketId,
-              ticket_type: 'discussion',
-              thread_id: ticketId,
-              recipient_blind_id: finalEnterpriseBlindId || 'default',
-              enterprise_blind_id: finalEnterpriseBlindId || 'default',
-              sender_blind_id: blindId,
-              encrypted_payload: discussionPayload,
-              pending_admins: pendingAdminsList,
-              attachment_r2_key: attachmentR2Key,
-              attachment_keys: attachmentKeysMap,
-              tenant_blind_id: finalEnterpriseBlindId || 'default',
-              attachment_count: attachmentCount,
-              attachment_total_bytes: attachmentTotalBytes,
-              client_platform: 'mobile',
-              expires_at: calculatedExpiresAt,
-            });
-          } catch (fanErr) {
-            console.warn('[HelpDeskTicketService] discussion single-row relay error:', fanErr);
-          }
-        } else {
-          const isUnassignedPool = newTicket.assigned_admin_blind_id === 'unassigned';
-          console.log(`[HelpDeskTicketService] Sending ticket relay -> recipient: ${targetRecipientBlindId}, unassigned: ${isUnassignedPool}, ticket: ${ticketId}`);
-          const relayRes = await apiClient.sendRelayMessage({
-            ticket_id: ticketId,
-            recipient_blind_id: targetRecipientBlindId,
-            enterprise_blind_id: finalEnterpriseBlindId || 'default',
-            is_unassigned: isUnassignedPool,
-            sender_blind_id: blindId,
-            encrypted_payload: relayPayload,
-            attachment_r2_key: attachmentR2Key,
-            attachment_keys: attachmentKeysMap,
-            tenant_blind_id: finalEnterpriseBlindId || 'default',
-            attachment_count: attachmentCount,
-            attachment_total_bytes: attachmentTotalBytes,
-            client_platform: 'mobile',
-          });
-          console.log(`[HelpDeskTicketService] Ticket relay response:`, relayRes);
-
-          try {
-            let pushTargetBlindId = targetRecipientBlindId;
-            if (!pushTargetBlindId || !/^([0-9a-f]{60}|blind_)/i.test(pushTargetBlindId) || pushTargetBlindId === 'blind_thewhite_root') {
-              pushTargetBlindId = await helpDeskAuthService.getAdminWhiteId();
-            }
-            if (pushTargetBlindId && pushTargetBlindId.toLowerCase() !== blindId.toLowerCase()) {
-              await apiClient.sendHelpDeskPushNotification(
-                pushTargetBlindId,
-                blindId,
-                {
-                  titleTr: i18nService.t('ticket_service.push_support_title'),
-                  titleEn: i18nService.t('ticket_service.push_support_title_en'),
-                  bodyTr: i18nService.t('ticket_service.push_new_ticket_title'),
-                  bodyEn: i18nService.t('ticket_service.push_new_ticket_title_en'),
-                  ticketId,
-                  eventType: 'NEW_TICKET',
-                }
-              );
-            }
-          } catch {}
-        }
-      } catch (e) {
-        console.warn('[HelpDeskTicketService] createTicket relay warning:', e);
-      }
-    })();
+    const send = () => relayNewTicket(newTicket, firstMsg, attachment, { category, orgId });
+    void (isDiscussion ? send() : ticketOutbox.run(ticketId, messageId, send)).catch((e) =>
+      console.warn('[HelpDeskTicketService] createTicket relay warning:', e)
+    );
 
     return ticketId;
   },
@@ -611,35 +967,15 @@ export const helpDeskTicketService = {
   },
 
   /**
-   * Deletes a single ticket and all associated messages from Keystore and notifies D1 relay.
+   * "Bileti sil" (global admin and founder): deletes the ticket and its messages on this device only.
+   * The other side keeps its own copy. An ordinary admin is refused: his copies stay for the data harvest.
    */
   async deleteTicket(ticketId: string | number): Promise<boolean> {
     const cleanId = String(ticketId).trim();
     try {
-      const tickets = await keystoreTicketVault.getTickets();
-      const target = tickets.find(t => t.id === cleanId);
+      const role = await helpDeskAuthService.getAdminRole(await helpDeskAuthService.getOwnWhiteId());
+      if (role !== 'global_admin' && role !== 'founder') return false;
       await keystoreTicketVault.deleteTicket(cleanId);
-
-      if (target) {
-        try {
-          const ownWhiteId = await helpDeskAuthService.getOwnWhiteId();
-          const blindId = WhiteDeskCrypto.generateBlindId(ownWhiteId);
-          const isAdmin = await helpDeskAuthService.checkIfAdmin(ownWhiteId);
-          const targetBlindId = isAdmin
-            ? (target.user_blind_id || 'blind_unknown')
-            : (target.enterprise_blind_id || 'blind_thewhite_root');
-
-          await apiClient.sendRelayMessage({
-            ticket_id: cleanId,
-            recipient_blind_id: targetBlindId,
-            sender_blind_id: blindId,
-            encrypted_payload: JSON.stringify({
-              type: 'ticket_delete',
-              ticket_id: cleanId,
-            }),
-          });
-        } catch {}
-      }
       return true;
     } catch (e) {
       console.warn('[HelpDeskTicketService] deleteTicket error:', e);
@@ -663,6 +999,9 @@ export const helpDeskTicketService = {
     const customAlias = await helpDeskAuthService.getCustomAlias();
     const senderAlias = customAlias || (isAdmin ? await helpDeskAuthService.getAdminAlias(ownWhiteId) : null);
     const blindId = WhiteDeskCrypto.generateBlindId(ownWhiteId);
+    const known = (await keystoreTicketVault.getTickets()).find((t) => t.id === ticketId);
+    // An admin writing in a ticket he opened himself asks, he does not answer
+    if (known && !known.is_discussion && getTicketOwnerBlindId(known) === blindId.toLowerCase()) isAdmin = false;
 
     // Seviye 3 (Fısıltı: @[rumuz]) veya Seviye 2 (Dahili Not) Ayrımı
     let isWhisper = false;
@@ -677,7 +1016,8 @@ export const helpDeskTicketService = {
       if (atMatch && atMatch[1]) {
         const queryAlias = atMatch[1].trim().toLowerCase();
         try {
-          const entAdmins = await helpDeskStationService.getEnterpriseAdmins();
+          const whisperTicket = (await keystoreTicketVault.getTickets()).find(t => t.id === ticketId);
+          const entAdmins = await helpDeskStationService.getEnterpriseAdmins(whisperTicket?.enterprise_blind_id);
           const targetAdmin = entAdmins.find((a: any) => 
             a.alias.toLowerCase() === queryAlias ||
             a.blind_id.toLowerCase().includes(queryAlias) ||
@@ -734,10 +1074,13 @@ export const helpDeskTicketService = {
 
     const allTickets = await keystoreTicketVault.getTickets();
     const target = allTickets.find(t => t.id === ticketId);
+    // An internal note or a whisper is no answer to the customer
+    const isAnswer = isAdmin && !isInternal && !isWhisper;
+    const isFirstAnswer = isAnswer && !target?.is_discussion && !target?.last_admin_reply_at;
     if (target) {
-      target.status = isAdmin ? 'answered' : 'open';
+      if (isAnswer || !isAdmin) setStatusFields(target, isAdmin ? 'answered' : 'open', now);
       target.updated_at = now;
-      if (isAdmin) {
+      if (isAnswer) {
         target.last_admin_reply_at = now;
         target.assigned_admin_blind_id = blindId;
       }
@@ -747,212 +1090,11 @@ export const helpDeskTicketService = {
       await keystoreTicketVault.upsertTicket(target);
     }
 
-    void (async () => {
-      try {
-        // Hedef Blind ID Belirleme (Kullanıcıya Sıfır Sızıntı İlkesi!)
-        let targetBlindId: string;
-        if (isWhisper && whisperTargetBlindId) {
-          targetBlindId = whisperTargetBlindId; // Sadece hedef admine gider
-        } else if (target?.category === 'root_support') {
-          // Strictly Confidential Root Support
-          targetBlindId = isAdmin ? 'blind_thewhite_root' : (target?.user_blind_id || 'blind_unknown');
-        } else if (isInternal) {
-          targetBlindId = target?.enterprise_blind_id || 'blind_thewhite_root'; // Masa havuzuna gider, müşteriye asla gitmez
-        } else {
-          targetBlindId = isAdmin
-            ? WhiteDeskCrypto.generateBlindId(target?.user_blind_id || target?.user_white_id || 'blind_unknown')
-            : (target?.assigned_admin_blind_id && target.assigned_admin_blind_id !== 'unassigned'
-                ? WhiteDeskCrypto.generateBlindId(target.assigned_admin_blind_id)
-                : (target?.enterprise_blind_id || 'blind_thewhite_root'));
-        }
-
-        const effectiveR2Recipient = target?.is_discussion ? (target.enterprise_blind_id || 'default') : targetBlindId;
-        let attachmentR2Key: string | null = null;
-        let replyAttachmentFileKeyHex: string | null = null;
-        let replyAttachmentTotalBytes = 0;
-        const replyAttachmentCount = Array.isArray(attachmentsList) && attachmentsList.length > 0
-          ? attachmentsList.length
-          : (attachment?.data ? 1 : 0);
-        if (attachment?.data) {
-          console.log(`[HelpDeskTicketService] Encrypting & offloading reply attachment to Cloudflare R2 (WDA1 AES-256-GCM)...`);
-          const r2Upload = await apiClient.uploadRelayAttachmentBase64(
-            attachment.data,
-            'application/octet-stream',
-            { senderBlindId: blindId, recipientBlindId: effectiveR2Recipient },
-            {
-              ticketId,
-              msgId: newEntry.id,
-              tenantBlindId: target?.enterprise_blind_id || 'default',
-              attachmentCount: replyAttachmentCount,
-            }
-          );
-          if (r2Upload.success && r2Upload.r2_key) {
-            attachmentR2Key = r2Upload.r2_key;
-            replyAttachmentFileKeyHex = r2Upload.fileKeyHex || null;
-            replyAttachmentTotalBytes = Number(r2Upload.total_size || 0);
-            console.log(`[HelpDeskTicketService] Encrypted reply attachment uploaded to R2:`, attachmentR2Key);
-          } else {
-            console.warn('[HelpDeskTicketService] R2 reply attachment upload warning:', r2Upload.error);
-          }
-        }
-        const replyAttachmentKeysMap = attachmentR2Key && replyAttachmentFileKeyHex ? { [attachmentR2Key]: replyAttachmentFileKeyHex } : undefined;
-
-        const sanitizedAttachments = attachmentsList ? attachmentsList.map((a: any) => ({ name: a.name, type: a.type, data: '' })) : undefined;
-        const relayPayload = JSON.stringify({
-          type: 'ticket_reply',
-          ticket_id: ticketId,
-          status: target ? target.status : (isAdmin ? 'answered' : 'open'),
-          updated_at: now,
-          message: {
-            ...newEntry,
-            attachment_data: null,
-            attachment_name: attachment?.name || null,
-            attachment_type: attachment?.type || null,
-            attachment_r2_key: attachmentR2Key,
-            attachments: sanitizedAttachments,
-          },
-        });
-
-        if (target?.is_discussion) {
-          // 📡 MİMARİ KARAR: Shared Room Key + pending_admins Modeli (Tartışma Yanıtları için Tek Satır)
-          // Self-Healing Catch-up: Çevrimdışı kalmış adminler için son 10 mesajlık geçmiş ve bilet başlığı pakete eklenir.
-          try {
-            const entAdmins = await helpDeskStationService.getEnterpriseAdmins(target.enterprise_blind_id);
-            const otherAdmins = entAdmins.filter(adm => adm.blind_id && adm.blind_id !== blindId);
-            const pendingAdminsList = otherAdmins.map(adm => adm.blind_id);
-
-            let calculatedExpiresAt: number | undefined;
-            try {
-              const { keystoreConfigVault } = require('../keystoreConfigVault');
-              const cfg = await keystoreConfigVault.getAdvancedConfig(target.enterprise_blind_id);
-              const slaHours = cfg?.escalation?.slaHours || cfg?.selfDestruct?.retentionAfterResolvedHours || 72;
-              calculatedExpiresAt = Date.now() + (slaHours * 3600 * 1000);
-            } catch {
-              calculatedExpiresAt = Date.now() + (72 * 3600 * 1000);
-            }
-
-            // Yerel Keystore'dan son 10 mesajlık geçmişi al (Catch-Up History)
-            let catchupMessages: any[] = [];
-            try {
-              const allLocalMsgs = await keystoreTicketVault.getMessages(ticketId);
-              catchupMessages = allLocalMsgs.slice(-10).map(m => ({
-                id: m.id,
-                sender_blind_id: m.sender_blind_id,
-                sender_alias: m.sender_alias,
-                message: m.message,
-                created_at: m.created_at,
-              }));
-            } catch {}
-
-            const enrichedDiscussionPayload = JSON.stringify({
-              ...JSON.parse(relayPayload),
-              ticket_header: {
-                id: target.id,
-                subject: target.subject,
-                is_discussion: true,
-                enterprise_blind_id: target.enterprise_blind_id,
-                enterprise_name: target.enterprise_name,
-                org_id: target.org_id,
-                app_id: target.app_id,
-                status: target.status,
-                created_at: target.created_at,
-              },
-              catchup_history: catchupMessages,
-            });
-
-            await apiClient.sendRelayMessage({
-              ticket_id: ticketId,
-              ticket_type: 'discussion',
-              thread_id: ticketId,
-              recipient_blind_id: target.enterprise_blind_id || 'default',
-              enterprise_blind_id: target.enterprise_blind_id || 'default',
-              sender_blind_id: blindId,
-              encrypted_payload: enrichedDiscussionPayload,
-              pending_admins: pendingAdminsList,
-              attachment_r2_key: attachmentR2Key,
-              attachment_keys: replyAttachmentKeysMap,
-              tenant_blind_id: target.enterprise_blind_id || 'default',
-              attachment_count: replyAttachmentCount,
-              attachment_total_bytes: replyAttachmentTotalBytes,
-              client_platform: 'mobile',
-              expires_at: calculatedExpiresAt,
-            });
-          } catch (fanErr) {
-            console.warn('[HelpDeskTicketService] discussion reply single-row relay error:', fanErr);
-          }
-        } else {
-          await apiClient.sendRelayMessage({
-            ticket_id: ticketId,
-            recipient_blind_id: targetBlindId,
-            enterprise_blind_id: target?.enterprise_blind_id || 'default',
-            is_unassigned: !isAdmin && target?.assigned_admin_blind_id === 'unassigned',
-            sender_blind_id: blindId,
-            encrypted_payload: relayPayload,
-            attachment_r2_key: attachmentR2Key,
-            attachment_keys: replyAttachmentKeysMap,
-            tenant_blind_id: target?.enterprise_blind_id || 'default',
-            attachment_count: replyAttachmentCount,
-            attachment_total_bytes: replyAttachmentTotalBytes,
-            client_platform: 'mobile',
-          });
-        }
-
-        try {
-          let targetWhiteId: string | null = null;
-          let titleTr = i18nService.t('ticket_service.push_support_title');
-          let titleEn = i18nService.t('ticket_service.push_support_title_en');
-          let bodyTr = i18nService.t('ticket_service.push_support_message_body');
-          let bodyEn = i18nService.t('ticket_service.push_support_message_body_en');
-
-          if (isWhisper && whisperTargetBlindId) {
-            targetWhiteId = WhiteDeskCrypto.generateBlindId(whisperTargetBlindId);
-            titleTr = i18nService.t('ticket_service.push_whisper_title');
-            titleEn = i18nService.t('ticket_service.push_whisper_title_en');
-            bodyTr = i18nService.t('ticket_service.push_whisper_body', {
-              sender: senderAlias || i18nService.t('ticket_service.push_whisper_default_admin'),
-              ticketId,
-            });
-            bodyEn = i18nService.t('ticket_service.push_whisper_body_en', {
-              sender: senderAlias || i18nService.t('ticket_service.push_whisper_default_admin_en'),
-              ticketId,
-            });
-          } else if (isInternal) {
-            targetWhiteId = null; // Dahili not müşteriye push bildirimi olarak ASLA gitmez
-          } else if (isAdmin) {
-            const rawUserTarget = target?.user_blind_id || target?.user_white_id;
-            if (rawUserTarget) {
-              targetWhiteId = WhiteDeskCrypto.generateBlindId(rawUserTarget.trim());
-            }
-          } else {
-            const assignedAdmin = target?.assigned_admin_blind_id;
-            targetWhiteId = (assignedAdmin && assignedAdmin !== 'unassigned')
-              ? WhiteDeskCrypto.generateBlindId(assignedAdmin)
-              : await helpDeskAuthService.getAdminWhiteId();
-            bodyTr = i18nService.t('ticket_service.push_user_message_body');
-            bodyEn = i18nService.t('ticket_service.push_user_message_body_en');
-          }
-
-          if (targetWhiteId && targetWhiteId.toLowerCase() !== blindId.toLowerCase()) {
-            await apiClient.sendHelpDeskPushNotification(
-              targetWhiteId,
-              blindId,
-              {
-                titleTr,
-                titleEn,
-                bodyTr,
-                bodyEn,
-                ticketId,
-                eventType: isWhisper ? 'WHISPER' : (isAdmin ? 'ADMIN_REPLY' : 'USER_REPLY'),
-              }
-            );
-          }
-        } catch (pushErr) {
-          console.warn('[HelpDeskTicketService] reply push notice:', pushErr);
-        }
-      } catch (e) {
-        console.warn('[HelpDeskTicketService] replyToTicket background relay warning:', e);
-      }
-    })();
+    const send = () => relayReply(target, newEntry, attachment, isFirstAnswer);
+    const tracked = !target?.is_discussion && !isInternal;
+    void (tracked ? ticketOutbox.run(ticketId, messageId, send) : send()).catch((e) =>
+      console.warn('[HelpDeskTicketService] replyToTicket background relay warning:', e)
+    );
 
     return true;
   },
@@ -967,7 +1109,9 @@ export const helpDeskTicketService = {
       const tickets = await keystoreTicketVault.getTickets();
       const target = tickets.find(t => t.id === cleanId);
       if (target) {
-        target.status = status;
+        const wasClosed = target.status === 'closed';
+        setStatusFields(target, status, now);
+        if (status === 'closed' && !wasClosed) await attachReceipt(target, await isReceiptEnabled(target));
         target.updated_at = now;
         if (resolutionNote !== undefined) target.resolution_note = resolutionNote;
         await keystoreTicketVault.upsertTicket(target);
@@ -977,49 +1121,16 @@ export const helpDeskTicketService = {
             const ownWhiteId = await helpDeskAuthService.getOwnWhiteId();
             const blindId = WhiteDeskCrypto.generateBlindId(ownWhiteId);
             const isAdmin = await helpDeskAuthService.checkIfAdmin(ownWhiteId);
-            const targetBlindId = isAdmin
-              ? (target.user_blind_id || 'blind_unknown')
-              : (target.enterprise_blind_id || 'blind_thewhite_root');
-
-            await apiClient.sendRelayMessage({
+            await notifyTicketCounterparties(target, ownWhiteId, {
+              type: 'ticket_status_update',
               ticket_id: cleanId,
-              recipient_blind_id: targetBlindId,
-              sender_blind_id: blindId,
-              encrypted_payload: JSON.stringify({
-                type: 'ticket_status_update',
-                ticket_id: cleanId,
-                status,
-                resolution_note: resolutionNote,
-              }),
-            });
+              status,
+              resolution_note: resolutionNote,
+              closed_at: target.closed_at,
+              receipt: target.receipt,
+              assigned_admin_blind_id: target.assigned_admin_blind_id,
+            }, isAdmin && status === 'open' && target.assigned_admin_blind_id === blindId ? 'taken_over' : undefined);
 
-            // Completion Hook: Admin bilet kapattığında havuzda bekleyen sıradaki bilet varsa otomatik olarak bu admine atanır
-            if (isAdmin && status === 'closed') {
-              try {
-                const claimRes = await apiClient.claimNextPoolTicket({
-                  enterprise_blind_id: target.enterprise_blind_id || 'default',
-                  admin_blind_id: blindId,
-                  admin_name: ownWhiteId,
-                });
-                if (claimRes && claimRes.claimed && claimRes.item) {
-                  console.log(`[HelpDeskTicketService] Auto-claimed next pool ticket upon completion: ${claimRes.ticket_id}`);
-                  try {
-                    const payload = JSON.parse(claimRes.item.encrypted_payload);
-                    if (payload.ticket) {
-                      payload.ticket.is_relay_pending = false;
-                      await keystoreTicketVault.upsertTicket(payload.ticket);
-                      if (payload.initial_message) {
-                        await keystoreTicketVault.appendMessage(payload.ticket.id, payload.initial_message);
-                      }
-                    }
-                  } catch (parseErr) {
-                    console.warn('[HelpDeskTicketService] Ingest claimed pool ticket error:', parseErr);
-                  }
-                }
-              } catch (claimErr) {
-                console.warn('[HelpDeskTicketService] Auto-claim pool error:', claimErr);
-              }
-            }
           } catch {}
         })();
       }
@@ -1049,6 +1160,15 @@ export const helpDeskTicketService = {
             target.attachments = [attachment];
           }
           await keystoreTicketVault.saveMessages(ticketId, msgs);
+          const ticket = (await keystoreTicketVault.getTickets()).find((t) => t.id === ticketId);
+          if (ticket && receiptMessages([target]).length > 0) {
+            void notifyTicketCounterparties(ticket, await helpDeskAuthService.getOwnWhiteId(), {
+              type: 'ticket_message_edited',
+              ticket_id: ticketId,
+              message_id: messageId,
+              message: newMessage,
+            }).catch((err) => console.warn('[HelpDeskTicketService] edit notice error:', err));
+          }
           return true;
         }
       }
@@ -1079,7 +1199,7 @@ export const helpDeskTicketService = {
         const localTickets = await keystoreTicketVault.getTickets();
         const target = localTickets.find(t => t.id === ticketId);
         if (target) {
-          target.org_id = cleanOrg;
+          target.unit_id = cleanOrg;
           target.app_id = cleanApp;
           target.updated_at = Date.now();
           await keystoreTicketVault.upsertTicket(target);
@@ -1093,7 +1213,7 @@ export const helpDeskTicketService = {
             action: 'reassign',
             user_blind_id: userBlindId,
             enterprise_blind_id: cleanEnt === 'all' ? 'default' : cleanEnt,
-            org_id: cleanOrg,
+            unit_id: cleanOrg,
             app_id: cleanApp,
           },
         });
@@ -1112,25 +1232,21 @@ export const helpDeskTicketService = {
       const tickets = await keystoreTicketVault.getTickets();
       const target = tickets.find(t => t.id === cleanId);
       if (target) {
-        target.status = 'closed';
+        if (target.status === 'closed') return true;
+        setStatusFields(target, 'closed', Date.now());
+        await attachReceipt(target, await isReceiptEnabled(target));
         target.resolution_note = resolutionNote || target.resolution_note;
         target.updated_at = Date.now();
         await keystoreTicketVault.upsertTicket(target);
 
         try {
-          const ownBlindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
-          const recipientBlindId = target.user_blind_id || target.enterprise_blind_id || 'default';
-          await apiClient.sendRelayMessage({
+          await notifyTicketCounterparties(target, await helpDeskAuthService.getOwnWhiteId(), {
+            type: 'ticket_status_update',
             ticket_id: cleanId,
-            sender_blind_id: ownBlindId,
-            recipient_blind_id: recipientBlindId,
-            enterprise_blind_id: target.enterprise_blind_id || 'default',
-            encrypted_payload: JSON.stringify({
-              type: 'ticket_status_update',
-              ticket_id: cleanId,
-              status: 'closed',
-              resolution_note: resolutionNote,
-            }),
+            status: 'closed',
+            closed_at: target.closed_at,
+            receipt: target.receipt,
+            resolution_note: resolutionNote,
           });
         } catch {}
       }
@@ -1139,6 +1255,46 @@ export const helpDeskTicketService = {
       console.warn('[HelpDeskTicketService] resolveTicketByUser error:', e);
       return false;
     }
+  },
+
+  /**
+   * The assigned admin says the ticket is solved. If the enterprise wants the user's confirmation, the ticket stays open
+   * and the user is asked; otherwise it closes at once.
+   */
+  async markTicketResolved(ticketId: string): Promise<'asked' | 'closed' | 'failed'> {
+    const target = (await keystoreTicketVault.getTickets()).find((t) => t.id === String(ticketId).trim());
+    if (!target || target.status === 'closed') return 'failed';
+    const cfg = await helpDeskLicenseService.getAdvancedFeaturesConfig(target.enterprise_blind_id || undefined, false);
+    if (!resolveClosurePolicy(cfg).requireUserConfirmation) {
+      return (await this.setTicketStatus(target.id, 'closed')) ? 'closed' : 'failed';
+    }
+    const before = { ...target };
+    const now = Date.now();
+    setStatusFields(target, 'answered', now, now);
+    target.updated_at = now;
+    await keystoreTicketVault.upsertTicket(target);
+    const ownWhiteId = await helpDeskAuthService.getOwnWhiteId();
+    const sent = await notifyTicketCounterparties(
+      target,
+      ownWhiteId,
+      { type: 'ticket_status_update', ticket_id: target.id, status: 'answered', resolved_at: now, assigned_admin_blind_id: target.assigned_admin_blind_id },
+      'answered'
+    ).catch(() => false);
+    if (!sent) {
+      await keystoreTicketVault.upsertTicket(before);
+      return 'failed';
+    }
+    void apiClient
+      .sendHelpDeskPushNotification(getTicketOwnerBlindId(target), WhiteDeskCrypto.generateBlindId(ownWhiteId), {
+        titleTr: i18nService.t('ticket_service.push_support_title'),
+        titleEn: i18nService.t('ticket_service.push_support_title_en'),
+        bodyTr: i18nService.t('ticket_service.push_support_message_body'),
+        bodyEn: i18nService.t('ticket_service.push_support_message_body_en'),
+        ticketId: target.id,
+        eventType: 'ADMIN_REPLY',
+      })
+      .catch(() => {});
+    return 'asked';
   },
 
   async startTicketSelfDestruct(ticketId: string, days: number = 7): Promise<{ success: boolean; expiryMs: number }> {
@@ -1158,19 +1314,11 @@ export const helpDeskTicketService = {
         await keystoreTicketVault.upsertTicket(target);
 
         try {
-          const ownBlindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
-          const recipientBlindId = target.user_blind_id || target.enterprise_blind_id || 'default';
-          await apiClient.sendRelayMessage({
+          await notifyTicketCounterparties(target, await helpDeskAuthService.getOwnWhiteId(), {
+            type: 'ticket_status_update',
             ticket_id: cleanId,
-            sender_blind_id: ownBlindId,
-            recipient_blind_id: recipientBlindId,
-            enterprise_blind_id: target.enterprise_blind_id || 'default',
-            encrypted_payload: JSON.stringify({
-              type: 'ticket_status_update',
-              ticket_id: cleanId,
-              status: 'closed',
-              resolution_note: note,
-            }),
+            status: 'closed',
+            resolution_note: note,
           });
         } catch {}
       }
@@ -1196,18 +1344,10 @@ export const helpDeskTicketService = {
         await keystoreTicketVault.upsertTicket(target);
 
         try {
-          const ownBlindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
-          const recipientBlindId = target.user_blind_id || target.enterprise_blind_id || 'default';
-          await apiClient.sendRelayMessage({
+          await notifyTicketCounterparties(target, await helpDeskAuthService.getOwnWhiteId(), {
+            type: 'ticket_status_update',
             ticket_id: cleanId,
-            sender_blind_id: ownBlindId,
-            recipient_blind_id: recipientBlindId,
-            enterprise_blind_id: target.enterprise_blind_id || 'default',
-            encrypted_payload: JSON.stringify({
-              type: 'ticket_status_update',
-              ticket_id: cleanId,
-              status: 'open',
-            }),
+            status: 'open',
           });
         } catch {}
       }
@@ -1233,24 +1373,38 @@ export const helpDeskTicketService = {
     }
   },
 
+  /**
+   * Starts the deletion countdown. Only the ticket owner can start it; the admin side gets a notice and shows the green leaf.
+   */
   async scheduleTicketAutoDelete(ticketId: string | number, hours: number = 72): Promise<boolean> {
     const cleanId = String(ticketId).trim();
-    const deleteAt = Date.now() + (hours * 60 * 60 * 1000);
-    const note = `TTL_${Math.max(1, Math.round(hours / 24))}D_${deleteAt}`;
+    const deleteAt = Date.now() + hours * 60 * 60 * 1000;
     try {
-      await SafeSecureStore.setItemAsync(`ticket_ttl_expiry_${cleanId}`, deleteAt.toString());
-      const tickets = await keystoreTicketVault.getTickets();
-      const target = tickets.find(t => t.id === cleanId);
-      if (target) {
-        target.auto_delete_at = deleteAt;
-        target.resolution_note = note;
-        target.updated_at = Date.now();
-        await keystoreTicketVault.upsertTicket(target);
+      const target = (await keystoreTicketVault.getTickets()).find(t => t.id === cleanId);
+      if (!target) return false;
+      const ownWhiteId = await helpDeskAuthService.getOwnWhiteId();
+      const isOwner = getTicketOwnerBlindId(target) === WhiteDeskCrypto.generateBlindId(ownWhiteId).toLowerCase();
+      if (!isOwner) return false;
+
+      target.auto_delete_at = deleteAt;
+      target.resolution_note = `TTL_${Math.max(1, Math.round(hours / 24))}D_${deleteAt}`;
+      if (target.status !== 'closed') {
+        setStatusFields(target, 'closed', Date.now());
+        await attachReceipt(target, await isReceiptEnabled(target));
       }
+      target.updated_at = Date.now();
+      await keystoreTicketVault.upsertTicket(target);
+      void notifyTicketCounterparties(target, ownWhiteId, {
+        type: 'ticket_deletion_started',
+        ticket_id: cleanId,
+        delete_at: deleteAt,
+        closed_at: target.closed_at,
+        receipt: target.receipt,
+      }).catch((e) => console.warn('[HelpDeskTicketService] deletion start notice error:', e));
       return true;
     } catch (e) {
       console.warn('[HelpDeskTicketService] scheduleTicketAutoDelete error:', e);
-      return true;
+      return false;
     }
   },
 
@@ -1259,18 +1413,21 @@ export const helpDeskTicketService = {
     try {
       await SafeSecureStore.deleteItemAsync(`ticket_ttl_expiry_${cleanId}`);
       await SafeSecureStore.deleteItemAsync(`admin_vault_ttl_${cleanId}`);
-      const tickets = await keystoreTicketVault.getTickets();
-      const target = tickets.find(t => t.id === cleanId);
-      if (target) {
-        target.auto_delete_at = undefined;
-        target.resolution_note = undefined;
-        target.updated_at = Date.now();
-        await keystoreTicketVault.upsertTicket(target);
+      const target = (await keystoreTicketVault.getTickets()).find(t => t.id === cleanId);
+      if (!target) return false;
+      target.auto_delete_at = null;
+      target.resolution_note = undefined;
+      target.updated_at = Date.now();
+      await keystoreTicketVault.upsertTicket(target);
+      const ownWhiteId = await helpDeskAuthService.getOwnWhiteId();
+      if (getTicketOwnerBlindId(target) === WhiteDeskCrypto.generateBlindId(ownWhiteId).toLowerCase()) {
+        void notifyTicketCounterparties(target, ownWhiteId, { type: 'ticket_deletion_canceled', ticket_id: cleanId })
+          .catch((e) => console.warn('[HelpDeskTicketService] deletion cancel notice error:', e));
       }
       return true;
     } catch (e) {
       console.warn('[HelpDeskTicketService] cancelTicketAutoDelete error:', e);
-      return true;
+      return false;
     }
   },
 
@@ -1294,19 +1451,11 @@ export const helpDeskTicketService = {
         await keystoreTicketVault.upsertTicket(target);
 
         try {
-          const ownBlindId = WhiteDeskCrypto.generateBlindId(await helpDeskAuthService.getOwnWhiteId());
-          const recipientBlindId = target.user_blind_id || target.enterprise_blind_id || 'default';
-          await apiClient.sendRelayMessage({
+          await notifyTicketCounterparties(target, await helpDeskAuthService.getOwnWhiteId(), {
+            type: 'ticket_status_update',
             ticket_id: cleanId,
-            sender_blind_id: ownBlindId,
-            recipient_blind_id: recipientBlindId,
-            enterprise_blind_id: target.enterprise_blind_id || 'default',
-            encrypted_payload: JSON.stringify({
-              type: 'ticket_status_update',
-              ticket_id: cleanId,
-              status: 'closed',
-              resolution_note: note,
-            }),
+            status: 'closed',
+            resolution_note: note,
           });
         } catch {}
       }
@@ -1323,18 +1472,17 @@ export const helpDeskTicketService = {
     adminBlindId: string,
     score: number,
     comment?: string,
-    orgId?: string,
-    delayHours: number = 2
+    orgId?: string
   ): Promise<{ success: boolean; note: string }> {
     try {
       const cleanId = String(ticketId).trim();
       const now = Date.now();
-      await this.submitTicketRating(cleanId, enterpriseBlindId, adminBlindId, score, comment, orgId);
-      const ttlStartDueAt = now + delayHours * 3600 * 1000;
+      if (!(await this.submitTicketRating(cleanId, enterpriseBlindId, adminBlindId, score, comment, orgId))) {
+        return { success: false, note: '' };
+      }
       const meta = {
         rated_at: now,
         score,
-        ttl_start_due_at: ttlStartDueAt,
       };
       const note = JSON.stringify(meta);
 
@@ -1389,45 +1537,15 @@ export const helpDeskTicketService = {
         const meta = JSON.parse(note);
         const now = Date.now();
 
-        if (meta.ttl_expiry) {
-          const { remainingDays, remainingText } = computeRemaining(meta.ttl_expiry);
+        // Rated tickets stay until the user starts the deletion from the ticket menu
+        if (meta.rated_at) {
           return {
-            stage: 'self_destructing',
-            inDestruction: true,
+            stage: 'rated_cooling',
+            inDestruction: false,
             closedAt: meta.closed_at,
             ratedAt: meta.rated_at,
             score: meta.score,
-            expiryMs: meta.ttl_expiry,
-            remainingDays,
-            remainingText,
           };
-        }
-
-        if (meta.rated_at) {
-          const ttlDue = meta.ttl_start_due_at || (meta.rated_at + defaultDelayHours * 3600 * 1000);
-          if (now < ttlDue) {
-            return {
-              stage: 'rated_cooling',
-              inDestruction: false,
-              closedAt: meta.closed_at,
-              ratedAt: meta.rated_at,
-              score: meta.score,
-              ttlStartDueAt: ttlDue,
-            };
-          } else {
-            const exp = ttlDue + 7 * 24 * 3600 * 1000;
-            const { remainingDays, remainingText } = computeRemaining(exp);
-            return {
-              stage: 'self_destructing',
-              inDestruction: true,
-              closedAt: meta.closed_at,
-              ratedAt: meta.rated_at,
-              score: meta.score,
-              expiryMs: exp,
-              remainingDays,
-              remainingText,
-            };
-          }
         }
 
         if (meta.closed_at) {
@@ -1451,7 +1569,9 @@ export const helpDeskTicketService = {
       } catch (e) {}
     }
 
-    return { stage: 'closed_cooling', inDestruction: false, closedAt: ticket.updated_at };
+    const closedAt = Number(ticket.closed_at || ticket.updated_at);
+    const ratingDueAt = closedAt + defaultDelayHours * 3600 * 1000;
+    return { stage: Date.now() < ratingDueAt ? 'closed_cooling' : 'rating_pending', inDestruction: false, closedAt, ratingDueAt };
   },
 
   getTicketSelfDestructInfo(ticket?: HelpDeskTicket | null): { inDestruction: boolean; expiryMs?: number; remainingDays?: number; remainingText?: string } {
@@ -1488,7 +1608,7 @@ export const helpDeskTicketService = {
           admin_blind_id: adminBlindId,
           score: clampedScore,
           feedback_note: safeNote,
-          org_id: orgId,
+          unit_id: orgId,
         },
       });
       return res.ok;
@@ -1561,7 +1681,7 @@ export const helpDeskTicketService = {
           : allTickets.filter(t => t.enterprise_blind_id === enterpriseBlindId);
 
         if (filterOrgId && filterOrgId !== 'all') {
-          tenantTickets = tenantTickets.filter(t => (t.org_id === filterOrgId || (t as any).organization_id === filterOrgId));
+          tenantTickets = tenantTickets.filter(t => (t.unit_id === filterOrgId || (t as any).org_id === filterOrgId));
         }
         if (filterAppId && filterAppId !== 'all') {
           tenantTickets = tenantTickets.filter(t => (t.app_id === filterAppId || (t as any).application_id === filterAppId));
@@ -1611,7 +1731,7 @@ export const helpDeskTicketService = {
 
       let effectiveRatings = ratings;
       if (filterOrgId && filterOrgId !== 'all') {
-        effectiveRatings = ratings.filter((r: any) => r.org_id === filterOrgId);
+        effectiveRatings = ratings.filter((r: any) => r.unit_id === filterOrgId);
       }
 
       for (const row of effectiveRatings) {
@@ -1626,7 +1746,7 @@ export const helpDeskTicketService = {
           adminMap[aId] = {
             scores: [],
             notes: [],
-            orgId: row.org_id ? String(row.org_id) : i18nService.t('ticket_service.general_support_org'),
+            orgId: row.unit_id ? String(row.unit_id) : i18nService.t('ticket_service.general_support_org'),
           };
         }
         adminMap[aId].scores.push(sc);
@@ -1854,9 +1974,7 @@ export const helpDeskTicketService = {
             await keystoreTicketVault.upsertTicket(target);
           }
 
-          const targetBlindId = isAdmin
-            ? (target.user_blind_id || 'blind_unknown')
-            : (target.enterprise_blind_id || 'blind_thewhite_root');
+          const to = ticketCounterpart(target, blindId);
 
           const sanitizedAttachments = [{ name: diagFile.name, type: diagFile.type, data: '' }];
           const relayPayload = JSON.stringify({
@@ -1876,8 +1994,9 @@ export const helpDeskTicketService = {
 
           await apiClient.sendRelayMessage({
             ticket_id: cleanId,
-            recipient_blind_id: targetBlindId,
-            enterprise_blind_id: target.enterprise_blind_id || 'default',
+            recipient_blind_id: to.recipient,
+            enterprise_blind_id: ticketDeskEnterprise(target),
+            is_unassigned: to.pooled,
             sender_blind_id: blindId,
             encrypted_payload: relayPayload,
             attachment_r2_key: attachmentR2Key,
@@ -1966,14 +2085,13 @@ export const helpDeskTicketService = {
           try {
             const ownWhiteId = await helpDeskAuthService.getOwnWhiteId();
             const blindId = WhiteDeskCrypto.generateBlindId(ownWhiteId);
-            const isAdmin = await helpDeskAuthService.checkIfAdmin(ownWhiteId);
-            const targetBlindId = isAdmin
-              ? (target.user_blind_id || 'blind_unknown')
-              : (target.enterprise_blind_id || 'blind_thewhite_root');
+            const to = ticketCounterpart(target, blindId);
 
             await apiClient.sendRelayMessage({
               ticket_id: cleanId,
-              recipient_blind_id: targetBlindId,
+              recipient_blind_id: to.recipient,
+              enterprise_blind_id: ticketDeskEnterprise(target),
+              is_unassigned: to.pooled,
               sender_blind_id: blindId,
               encrypted_payload: JSON.stringify({
                 type: 'ticket_diagnostic_delete',
@@ -2036,54 +2154,65 @@ export const helpDeskTicketService = {
           note: transferNote ? ': ' + transferNote : '',
         }),
         created_at: now,
+        ...(attachment?.data
+          ? {
+              attachment_data: attachment.data,
+              attachment_name: attachment.name,
+              attachment_type: attachment.type,
+              attachments: attachment.type === 'multi' ? JSON.parse(attachment.data) : [attachment],
+            }
+          : {}),
       };
       await keystoreTicketVault.appendMessage(cleanId, noteMsg);
 
-      const allMsgs = await keystoreTicketVault.getMessages(cleanId);
-
       // SADECE hedef admine efemer transfer sinyali (Müşteriye asla gitmez!)
-      void (async () => {
-        try {
-          let attachmentR2Key: string | null = null;
-          let transferFileKeyHex: string | null = null;
-          if (attachment?.data) {
-            const r2Upload = await apiClient.uploadRelayAttachmentBase64(
-              attachment.data,
-              attachment.type === 'multi' ? 'application/json' : 'application/octet-stream'
-            );
-            if (r2Upload.success && r2Upload.r2_key) {
-              attachmentR2Key = r2Upload.r2_key;
-              transferFileKeyHex = r2Upload.fileKeyHex || null;
-            }
+      try {
+        let attachmentR2Key: string | null = null;
+        let transferFileKeyHex: string | null = null;
+        // The files of the whole conversation go along; they are not on the server any more
+        const history = await packTicketHistory(cleanId);
+        if (history.files) {
+          const r2Upload = await apiClient.uploadRelayAttachmentBase64(history.files, 'application/octet-stream', undefined, {
+            ticketId: cleanId,
+            tenantBlindId: target.enterprise_blind_id || 'default',
+            attachmentCount: 1,
+          });
+          if (r2Upload.success && r2Upload.r2_key) {
+            attachmentR2Key = r2Upload.r2_key;
+            transferFileKeyHex = r2Upload.fileKeyHex || null;
+          } else if (!String(r2Upload.error || '').includes('LIMIT_EXCEEDED')) {
+            throw new Error(r2Upload.error || 'files not uploaded');
           }
-
-          const transferPayload = JSON.stringify({
-            type: 'ticket_transfer_request',
-            ticket_id: cleanId,
-            ticket: target,
-            messages: allMsgs,
-            transfer_note: transferNote || null,
-            sender_alias: ownAlias,
-            sender_blind_id: ownBlindId,
-            sender_white_id: ownBlindId,
-            target_alias: targetAdminAlias,
-            target_blind_id: targetAdminBlindId,
-            created_at: now,
-          });
-
-          await apiClient.sendRelayMessage({
-            ticket_id: cleanId,
-            recipient_blind_id: targetAdminBlindId,
-            enterprise_blind_id: target.enterprise_blind_id || 'default',
-            sender_blind_id: ownBlindId,
-            encrypted_payload: transferPayload,
-            attachment_r2_key: attachmentR2Key,
-            attachment_keys: attachmentR2Key && transferFileKeyHex ? { [attachmentR2Key]: transferFileKeyHex } : undefined,
-          });
-        } catch (relayErr) {
-          console.warn('[HelpDeskTicketService] requestTicketTransfer relay error:', relayErr);
         }
-      })();
+        const transferPayload = JSON.stringify({
+          type: 'ticket_transfer_request',
+          ticket_id: cleanId,
+          ticket: withoutBytes(target),
+          messages: history.messages,
+          transfer_note: transferNote || null,
+          sender_alias: ownAlias,
+          sender_blind_id: ownBlindId,
+          sender_white_id: ownBlindId,
+          target_alias: targetAdminAlias,
+          target_blind_id: targetAdminBlindId,
+          created_at: now,
+        });
+        const res = await apiClient.sendRelayMessage({
+          ticket_id: cleanId,
+          recipient_blind_id: targetAdminBlindId,
+          enterprise_blind_id: target.enterprise_blind_id || 'default',
+          sender_blind_id: ownBlindId,
+          encrypted_payload: transferPayload,
+          attachment_r2_key: attachmentR2Key,
+          attachment_keys: attachmentR2Key && transferFileKeyHex ? { [attachmentR2Key]: transferFileKeyHex } : undefined,
+        });
+        if (!res.success) throw new Error(res.error || 'not sent');
+      } catch (relayErr) {
+        console.warn('[HelpDeskTicketService] requestTicketTransfer relay error:', relayErr);
+        // The colleague never hears of it: the ticket stays here
+        await clearTransferRequest(cleanId);
+        return { success: false, error: i18nService.t('ticket_service.transfer_initiate_failed') };
+      }
 
       return { success: true };
     } catch (e: any) {
@@ -2207,6 +2336,14 @@ export const helpDeskTicketService = {
 
       // Yük Sayaçlarını Güncelle
       void helpDeskStationService.incrementAdminTicketCount(ownWhiteId).catch(() => {});
+
+      // The ticket owner writes to the new admin from now on, and the new admin gets his own response time
+      void notifyTicketCounterparties(
+        target,
+        ownWhiteId,
+        { type: 'ticket_status_update', ticket_id: cleanId, status: target.status, assigned_admin_blind_id: ownBlindId },
+        'taken_over'
+      ).catch(() => {});
 
       if (prevSenderBlindId) {
         void (async () => {

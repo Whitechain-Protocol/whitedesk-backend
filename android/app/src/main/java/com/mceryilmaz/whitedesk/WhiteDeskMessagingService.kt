@@ -69,6 +69,13 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
         val data = remoteMessage.data
         val notification = remoteMessage.notification
 
+        // Silent: role or membership changed. No sound, no notification; the app asks the server itself.
+        if (data["silent"] == "authority_refresh") {
+            WhiteDeskNotificationModule.markAuthorityRefresh(applicationContext)
+            if (data["harvest"] == "1" || data["sla"] == "1") WhiteDeskHarvestTaskService.start(applicationContext)
+            return
+        }
+
         val rawType = (data["type"] ?: "").trim()
         val isHelpDeskMsg = rawType == "helpdesk_message" ||
             data["isHelpDesk"] == "true" ||
@@ -145,19 +152,7 @@ class WhiteDeskMessagingService : FirebaseMessagingService() {
         // Eğer push bildirimi belirli bir şirkete aitse ve bu cihaz o şirkete ait değilse DERHAL DÜŞÜR!
         val targetTenantId = (data["tenantId"] ?: "").trim().lowercase()
         val myTenantId = WhiteDeskNotificationModule.getSavedTenantId(applicationContext)?.trim()?.lowercase() ?: ""
-        val isTenantEquivalent = { t1: String, t2: String ->
-            val c1 = t1.trim().lowercase()
-            val c2 = t2.trim().lowercase()
-            if (c1.isEmpty() || c2.isEmpty()) true
-            else if (c1 == c2) true
-            else {
-                val isP1 = c1 == "default" || c1.startsWith("ent_1fc4c76b722c")
-                val isP2 = c2 == "default" || c2.startsWith("ent_1fc4c76b722c")
-                isP1 && isP2
-            }
-        }
-
-        if (targetTenantId.isNotEmpty() && myTenantId.isNotEmpty() && !isTenantEquivalent(targetTenantId, myTenantId)) {
+        if (targetTenantId.isNotEmpty() && myTenantId.isNotEmpty() && targetTenantId != myTenantId) {
             Log.w(TAG, "Cross-tenant call push dropped at native level! TargetTenant: $targetTenantId, MyTenant: $myTenantId")
             return
         }

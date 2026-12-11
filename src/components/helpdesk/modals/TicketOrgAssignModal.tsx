@@ -22,8 +22,8 @@ export interface TicketOrgAssignModalProps {
   visible: boolean;
   onClose: () => void;
   ticket: HelpDeskTicket | null;
-  orgs: Array<{ org_id: string; name: string }>;
-  apps: Array<{ app_id: string; name: string; org_id?: string }>;
+  orgs: Array<{ unit_id: string; name: string }>;
+  apps: Array<{ app_id: string; name: string; unit_id?: string }>;
   onSave: (orgId: string, appId: string) => Promise<void>;
 }
 
@@ -39,8 +39,8 @@ export function TicketOrgAssignModal({
   const [selectedOrgId, setSelectedOrgId] = useState<string>('default');
   const [selectedAppId, setSelectedAppId] = useState<string>('inwhite');
   const [saving, setSaving] = useState<boolean>(false);
-  const [localOrgs, setLocalOrgs] = useState<Array<{ org_id: string; name: string }>>(orgs);
-  const [localApps, setLocalApps] = useState<Array<{ app_id: string; name: string; org_id?: string }>>(apps);
+  const [localOrgs, setLocalOrgs] = useState<Array<{ unit_id: string; name: string }>>(orgs);
+  const [localApps, setLocalApps] = useState<Array<{ app_id: string; name: string; unit_id?: string }>>(apps);
 
   useEffect(() => {
     if (orgs && orgs.length > 0) setLocalOrgs(orgs);
@@ -52,20 +52,20 @@ export function TicketOrgAssignModal({
 
   useEffect(() => {
     if (visible && ticket) {
-      setSelectedOrgId(ticket.org_id && ticket.org_id !== 'all' ? ticket.org_id : 'default');
+      setSelectedOrgId(ticket.unit_id && ticket.unit_id !== 'all' ? ticket.unit_id : 'default');
       setSelectedAppId(ticket.app_id || 'inwhite');
       setSaving(false);
 
       const entId = ticket.enterprise_blind_id || 'default';
       helpDeskService.getOrgsList(entId).then(fetchedOrgs => {
         if (fetchedOrgs && fetchedOrgs.length > 0) {
-          setLocalOrgs(fetchedOrgs.map((o: any) => ({ org_id: o.org_id, name: o.name })));
+          setLocalOrgs(fetchedOrgs.map((o: any) => ({ unit_id: o.unit_id, name: o.name })));
         }
       }).catch(() => {});
 
       helpDeskService.getAppCatList(entId).then(fetchedApps => {
         if (fetchedApps && fetchedApps.length > 0) {
-          setLocalApps(fetchedApps.map((a: any) => ({ app_id: a.app_id, name: a.name || a.app_id, org_id: a.org_id })));
+          setLocalApps(fetchedApps.map((a: any) => ({ app_id: a.app_id, name: a.name || a.app_id, unit_id: a.unit_id })));
         }
       }).catch(() => {});
     }
@@ -76,14 +76,14 @@ export function TicketOrgAssignModal({
   // Seçilen organizasyon birimine bağlı uygulamaları filtrele
   const effectiveApps = localApps.length > 0 ? localApps : apps;
   const availableAppsForOrg = effectiveApps.filter(
-    a => !a.org_id || a.org_id === 'all' || a.org_id === 'default' || a.org_id === selectedOrgId
+    a => !a.unit_id || a.unit_id === 'all' || a.unit_id === 'default' || a.unit_id === selectedOrgId
   );
 
   const handleOrgChange = (newOrgId: string) => {
     setSelectedOrgId(newOrgId);
     // Org değiştiğinde seçili app o org'da yoksa inwhite'a sıfırla
     const appsInNewOrg = effectiveApps.filter(
-      a => !a.org_id || a.org_id === 'all' || a.org_id === 'default' || a.org_id === newOrgId
+      a => !a.unit_id || a.unit_id === 'all' || a.unit_id === 'default' || a.unit_id === newOrgId
     );
     if (appsInNewOrg.length === 0) {
       setSelectedAppId('inwhite');
@@ -173,12 +173,12 @@ export function TicketOrgAssignModal({
 
                 {/* Kayıtlı Organizasyonlar */}
                 {localOrgs.map(org => {
-                  const isSel = selectedOrgId === org.org_id;
+                  const isSel = selectedOrgId === org.unit_id;
                   return (
                     <TouchableOpacity
-                      key={`org_btn_${org.org_id}`}
+                      key={`org_btn_${org.unit_id}`}
                       style={[styles.chipPill, isSel && styles.chipPillActive]}
-                      onPress={() => handleOrgChange(org.org_id)}
+                      onPress={() => handleOrgChange(org.unit_id)}
                       activeOpacity={0.7}
                     >
                       <Text style={[styles.chipPillText, isSel && styles.chipPillTextActive]}>

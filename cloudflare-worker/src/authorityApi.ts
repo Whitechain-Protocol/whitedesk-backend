@@ -26,6 +26,10 @@ import {
   buildAdminAuthorityCanonicalString,
   MAX_JSON_BODY_BYTES,
 } from './securityAuth';
+import { getRootEnterpriseId } from './relayScope';
+import type { AuthorityChange } from './authorityNotice';
+import { countHarvestWork } from './harvestApi';
+import { listGlobalAdminIds, listReencryptSenders, removeUserFromEnterprise } from './enterpriseMembership';
 
 function jsonRes(
   payload: Record<string, any>,
@@ -51,6 +55,15 @@ function parseJsonBodyStrict(rawText: string): { ok: true; data: any } | { ok: f
   }
 }
 
+/** Enterprise of a list request. Founder's `all` means TheWhite: customer data is not listed across enterprises. */
+function resolveListEnterprise(caller: AuthenticatedCaller, requested: string | null): string {
+  const clean = String(requested || caller.effectiveEnterpriseBlindId || '').trim();
+  if (clean === 'all' && caller.isActiveAdmin && caller.role === 'founder') {
+    return String(caller.adminEnterpriseBlindId || '');
+  }
+  return clean;
+}
+
 export async function handleAuthorityAndStationRoutes(params: {
   request: Request;
   url: URL;
@@ -58,8 +71,12 @@ export async function handleAuthorityAndStationRoutes(params: {
   corsHeaders: Record<string, string>;
   isAdminSecretValid: boolean;
   wdrunWrapPubKeyHex?: string | null;
+  /** Called after a role or membership change was written; the caller sends the silent signal */
+  onAuthorityChanged?: (change: AuthorityChange) => void;
+  /** Called with the raw R2 key fields of deleted relay rows */
+  burnAttachments?: (rawKeys: string[]) => Promise<void>;
 }): Promise<Response | null> {
-  const { request, url, db, corsHeaders, isAdminSecretValid, wdrunWrapPubKeyHex } = params;
+  const { request, url, db, corsHeaders, isAdminSecretValid, wdrunWrapPubKeyHex, onAuthorityChanged, burnAttachments } = params;
   const path = url.pathname;
   const method = request.method;
 
@@ -97,22 +114,22 @@ export async function handleAuthorityAndStationRoutes(params: {
       if (!['founder', 'global_admin', 'admin', 'user'].includes(type)) {
         return jsonRes({ success: false, error: 'Invalid code type' }, 400, corsHeaders);
       }
-      let tenantBlindId = String(body.tenant_blind_id || body.tenantBlindId || '').trim();
+      let tenantBlindId = String(body.enterprise_blind_id || body.tenant_blind_id || body.tenantBlindId || '').trim(); // tenant_blind_id: legacy clients
       if (type === 'founder' && !tenantBlindId) {
         const fEnt = await db
-          .prepare('SELECT enterprise_blind_id FROM whitedesk_enterprises WHERE is_founder_tenant = 1 LIMIT 1')
+          .prepare('SELECT enterprise_blind_id FROM whitedesk_enterprises WHERE is_founder_enterprise = 1 LIMIT 1')
           .first<any>();
         tenantBlindId = fEnt?.enterprise_blind_id ? String(fEnt.enterprise_blind_id) : 'blind_thewhite_root';
       }
       if (!tenantBlindId) {
-        return jsonRes({ success: false, error: 'tenant_blind_id is required' }, 400, corsHeaders);
+        return jsonRes({ success: false, error: 'enterprise_blind_id is required' }, 400, corsHeaders);
       }
 
       const created = await createUnifiedServerCode({
         db,
         type,
         tenantBlindId,
-        orgId: body.org_id || body.orgId || 'default',
+        orgId: body.unit_id || body.org_id || body.orgId || 'default',
         appId: body.app_id || body.appId || 'whitedesk',
         categories: Array.isArray(body.categories) ? body.categories : ['all'],
         invitedAlias: body.invited_alias || body.alias || undefined,
@@ -126,16 +143,16 @@ export async function handleAuthorityAndStationRoutes(params: {
 
     if (method === 'GET' && path === '/api/codes/list') {
       await purgeExpiredCodesAndPreregs(db);
-      const tenantFilter = (url.searchParams.get('tenant_blind_id') || '').trim();
+      const tenantFilter = (url.searchParams.get('enterprise_blind_id') || url.searchParams.get('tenant_blind_id') || '').trim();
       const typeFilter = (url.searchParams.get('type') || '').trim();
-      let q = `SELECT hash, code_prefix, type, tenant_blind_id, org_id, app_id, categories,
+      let q = `SELECT hash, code_prefix, type, enterprise_blind_id, unit_id, app_id, categories,
                       invited_alias, pre_reg_id, wdrun_sealed_code, used, used_at, used_by_blind_id,
                       max_uses, uses_count, expires_at, created_at
                FROM whitedesk_recovery_hashes
                WHERE used = 0 AND type NOT LIKE 'profile:%'`;
       const binds: any[] = [];
       if (tenantFilter) {
-        q += ' AND tenant_blind_id = ?';
+        q += ' AND enterprise_blind_id = ?';
         binds.push(tenantFilter);
       }
       if (typeFilter) {
@@ -194,6 +211,15 @@ export async function handleAuthorityAndStationRoutes(params: {
     return jsonRes({ success: true }, 200, corsHeaders);
   }
 
+  // `wdrun` writes roles and memberships with SQL; this sends the silent signal for them (`X-Admin-Secret`)
+  if (isAdminSecretValid && method === 'POST' && path === '/api/station/notify-authority') {
+    const body = (await request.json().catch(() => ({}))) as any;
+    const people = (Array.isArray(body.blind_ids) ? body.blind_ids : []).map((id: unknown) => String(id));
+    if (people.length === 0) return jsonRes({ success: false, error: 'blind_ids required' }, 400, corsHeaders);
+    onAuthorityChanged?.({ enterpriseId: String(body.enterprise_blind_id || ''), people });
+    return jsonRes({ success: true }, 200, corsHeaders);
+  }
+
   // Enforce 1 MB payload size cap on JSON authority/station routes (413 Payload Too Large)
   const declaredLen = Number(request.headers.get('Content-Length') || 0);
   if (declaredLen > MAX_JSON_BODY_BYTES) {
@@ -241,6 +267,15 @@ export async function handleAuthorityAndStationRoutes(params: {
       userOrgPub = ent?.org_pub ? String(ent.org_pub) : null;
     }
 
+    const ownEnterprise = caller.adminEnterpriseBlindId || caller.userEnterpriseBlindId;
+    const unit =
+      ownEnterprise && caller.orgId
+        ? await db
+            .prepare('SELECT name FROM whitedesk_units WHERE enterprise_blind_id = ? AND unit_id = ? LIMIT 1')
+            .bind(ownEnterprise, caller.orgId)
+            .first<any>()
+        : null;
+
     // Check if any pending sent messages from this caller need re-encryption to a rotated admin
     const { results: reencryptRows } = await db
       .prepare(
@@ -262,15 +297,21 @@ export async function handleAuthorityAndStationRoutes(params: {
         role: caller.isActiveAdmin ? caller.role : 'none',
         user_bound: Boolean(caller.userEnterpriseBlindId && !caller.isBlockedUser),
         is_blocked: caller.isBlockedUser,
+        // The phone erases this enterprise and its tickets, unless it is still an admin there
+        removed_from_enterprise:
+          caller.removedFromEnterpriseBlindId !== caller.adminEnterpriseBlindId
+            ? caller.removedFromEnterpriseBlindId
+            : null,
         alias: caller.alias,
-        org_id: caller.orgId,
+        unit_id: caller.orgId,
+        unit_name: unit?.name ? String(unit.name) : null,
         app_id: caller.appId,
         admin_enterprise: caller.adminEnterpriseBlindId
           ? {
               enterprise_blind_id: caller.adminEnterpriseBlindId,
               name: adminEnterpriseName,
               org_pub: adminOrgPub,
-              org_id: caller.orgId || 'all',
+              unit_id: caller.orgId || 'all',
             }
           : null,
         user_enterprise: caller.userEnterpriseBlindId
@@ -278,10 +319,12 @@ export async function handleAuthorityAndStationRoutes(params: {
               enterprise_blind_id: caller.userEnterpriseBlindId,
               name: userEnterpriseName,
               org_pub: userOrgPub,
-              org_id: caller.orgId || 'default',
+              unit_id: caller.orgId || 'default',
             }
           : null,
         reencrypt_requests: reencryptRows || [],
+        // Data harvest: orders this phone must answer, packages this Global Admin can collect
+        harvest: await countHarvestWork(db, caller.blindId),
       },
       200,
       corsHeaders
@@ -290,11 +333,12 @@ export async function handleAuthorityAndStationRoutes(params: {
 
   if (method === 'POST' && path === '/api/auth/alias') {
     const cleanAlias = String(body.alias || '').trim().slice(0, 64);
-    if (!cleanAlias) return jsonRes({ success: false, error: 'Alias required' }, 400, corsHeaders);
+    // An empty name removes it
+    if (typeof body.alias !== 'string') return jsonRes({ success: false, error: 'Alias required' }, 400, corsHeaders);
     if (caller.isActiveAdmin) {
       await db
-        .prepare('UPDATE whitedesk_admins SET alias = ?, is_custom_alias = 1 WHERE white_id = ? OR blind_id = ?')
-        .bind(cleanAlias, caller.blindId, caller.blindId)
+        .prepare('UPDATE whitedesk_admins SET alias = ?, is_custom_alias = ? WHERE white_id = ? OR blind_id = ?')
+        .bind(cleanAlias, cleanAlias ? 1 : 0, caller.blindId, caller.blindId)
         .run();
     }
     if (caller.userEnterpriseBlindId) {
@@ -325,7 +369,7 @@ export async function handleAuthorityAndStationRoutes(params: {
     await db
       .prepare(
         `INSERT INTO whitedesk_approvals (
-          type, tenant_blind_id, tenant_name, candidate_white_id, candidate_blind_id, candidate_pub_key, status, requested_at
+          type, enterprise_blind_id, enterprise_name, candidate_white_id, candidate_blind_id, candidate_pub_key, status, requested_at
         ) VALUES ('user', ?, ?, ?, ?, ?, 'pending', ?)`
       )
       .bind(ent.enterprise_blind_id, ent.name, caller.blindId, caller.blindId, caller.publicKeyHex, now)
@@ -357,7 +401,7 @@ export async function handleAuthorityAndStationRoutes(params: {
         .bind(targetBlind, targetBlind)
         .first<any>(),
       db
-        .prepare('SELECT tenant_blind_id, pub_key FROM whitedesk_user_bindings WHERE user_blind_id = ? LIMIT 1')
+        .prepare('SELECT enterprise_blind_id, pub_key FROM whitedesk_user_bindings WHERE user_blind_id = ? LIMIT 1')
         .bind(targetBlind)
         .first<any>(),
     ]);
@@ -370,14 +414,20 @@ export async function handleAuthorityAndStationRoutes(params: {
       return jsonRes({ success: false, error: 'Stored public key failed blind_id verification' }, 409, corsHeaders);
     }
 
-    const targetEnt = admRow?.enterprise_blind_id || usrRow?.tenant_blind_id || null;
+    const targetEnt = admRow?.enterprise_blind_id || usrRow?.enterprise_blind_id || null;
     const isRootTarget = admRow?.role === 'founder';
     if (
       caller.role !== 'founder' &&
       !isRootTarget &&
       targetBlind !== caller.blindId &&
       targetEnt &&
-      !canCallerAccessTenant(caller, targetEnt, false)
+      !canCallerAccessTenant(caller, targetEnt, false) &&
+      // TheWhite support staff answer the Global Admins of customer enterprises
+      !(
+        caller.isActiveAdmin &&
+        admRow?.role === 'global_admin' &&
+        caller.adminEnterpriseBlindId === (await getRootEnterpriseId(db))
+      )
     ) {
       return jsonRes({ success: false, error: 'Cross-tenant key lookup denied' }, 403, corsHeaders);
     }
@@ -419,13 +469,20 @@ export async function handleAuthorityAndStationRoutes(params: {
         corsHeaders
       );
     }
+    if (res.replacedAdminBlindIds.length > 0) {
+      onAuthorityChanged?.({
+        enterpriseId: res.enterpriseBlindId,
+        people: res.replacedAdminBlindIds,
+        reencryptSenders: await listReencryptSenders(db, res.replacedAdminBlindIds, caller.blindId),
+      });
+    }
     return jsonRes(
       {
         success: true,
         role: res.role,
         enterprise_blind_id: res.enterpriseBlindId,
         enterprise_name: res.enterpriseName,
-        org_id: res.orgId,
+        unit_id: res.orgId,
         app_id: res.appId,
         alias: res.alias,
         blind_id: caller.blindId,
@@ -439,7 +496,7 @@ export async function handleAuthorityAndStationRoutes(params: {
   if (method === 'POST' && path === '/api/codes/create') {
     const type = String(body.type || '') as UnifiedCodeType;
     const tenantBlindId = String(
-      body.tenant_blind_id || body.enterprise_blind_id || caller.adminEnterpriseBlindId || ''
+      body.enterprise_blind_id || body.tenant_blind_id || caller.adminEnterpriseBlindId || ''
     ).trim();
 
     if (type === 'founder') {
@@ -458,7 +515,9 @@ export async function handleAuthorityAndStationRoutes(params: {
         );
       }
     } else if (type === 'admin' || type === 'user') {
-      if (!canCallerManageTenant(caller, tenantBlindId)) {
+      // Issuing codes is the one authority Founder has for customer enterprises
+      const isFounderIssuer = caller.isActiveAdmin && caller.role === 'founder';
+      if (!isFounderIssuer && !canCallerManageTenant(caller, tenantBlindId)) {
         return jsonRes(
           { success: false, error: 'Forbidden: Global Admin or Founder of this enterprise required' },
           403,
@@ -470,14 +529,14 @@ export async function handleAuthorityAndStationRoutes(params: {
     }
 
     if (!tenantBlindId) {
-      return jsonRes({ success: false, error: 'tenant_blind_id required' }, 400, corsHeaders);
+      return jsonRes({ success: false, error: 'enterprise_blind_id required' }, 400, corsHeaders);
     }
 
     const created = await createUnifiedServerCode({
       db,
       type,
       tenantBlindId,
-      orgId: body.org_id || 'default',
+      orgId: body.unit_id || body.org_id || 'default',
       appId: body.app_id || 'whitedesk',
       categories: Array.isArray(body.categories) ? body.categories : ['all'],
       invitedAlias: body.invited_alias || body.alias || undefined,
@@ -540,7 +599,7 @@ export async function handleAuthorityAndStationRoutes(params: {
     const trialExpiresAt = now + 7 * 24 * 3600 * 1000;
     const fieldsJson = Array.isArray(body.custom_fields) ? JSON.stringify(body.custom_fields) : '[]';
     const catalogJson = Array.isArray(body.catalog) ? JSON.stringify(body.catalog) : '[]';
-    const gaAlias = String(body.alias || 'Global Admin').trim().slice(0, 64);
+    const gaAlias = String(body.alias || '').trim().slice(0, 64);
     const defaultOrgId = `merkez_${enterpriseBlindId.slice(-6)}`;
 
     // Verify optional self-signed authority cert from creator's own P-256 key
@@ -564,7 +623,7 @@ export async function handleAuthorityAndStationRoutes(params: {
       db
         .prepare(
           `INSERT INTO whitedesk_enterprises (
-            enterprise_blind_id, name, org_pub, is_founder_tenant,
+            enterprise_blind_id, name, org_pub, is_founder_enterprise,
             custom_fields, catalog, plan_id, billing_cycle,
             subscription_start_at, subscription_end_at, created_at
           ) VALUES (?, ?, ?, 0, ?, ?, 'trial', 'monthly', ?, ?, ?)`
@@ -581,17 +640,17 @@ export async function handleAuthorityAndStationRoutes(params: {
         ),
       db
         .prepare(
-          `INSERT INTO whitedesk_orgs (org_id, org_blind_id, enterprise_blind_id, name, created_by, created_at)
-           VALUES (?, ?, ?, 'Merkez', ?, ?)`
+          `INSERT INTO whitedesk_units (unit_id, enterprise_blind_id, name, created_by, created_at)
+           VALUES (?, ?, 'Merkez', ?, ?)`
         )
-        .bind(defaultOrgId, defaultOrgId, enterpriseBlindId, caller.blindId, now),
+        .bind(defaultOrgId, enterpriseBlindId, caller.blindId, now),
       // Creator ONLY becomes Global Admin of THEIR newly created enterprise!
       db
         .prepare(
           `INSERT INTO whitedesk_admins (
             white_id, blind_id, enterprise_blind_id, alias, role, pub_key,
             authority_sig, signed_by_blind_id, signed_by_pub_key, signed_at,
-            org_id, app_id, categories, is_active, date_time, created_at
+            unit_id, app_id, categories, is_active, date_time, created_at
           ) VALUES (?, ?, ?, ?, 'global_admin', ?, ?, ?, ?, ?, 'all', 'all', '["all"]', 1, ?, ?)
           ON CONFLICT(white_id) DO UPDATE SET
             blind_id = excluded.blind_id,
@@ -652,7 +711,7 @@ export async function handleAuthorityAndStationRoutes(params: {
       {
         success: true,
         enterprise_blind_id: enterpriseBlindId,
-        tenant_name: cleanName,
+        enterprise_name: cleanName,
         admin_recovery_key: adminRec.rawCode,
         user_access_keys: userAccessKeys,
       },
@@ -668,7 +727,7 @@ export async function handleAuthorityAndStationRoutes(params: {
       if (!ownEntId) return jsonRes({ success: true, tenants: [] }, 200, corsHeaders);
       const row = await db
         .prepare(
-          'SELECT enterprise_blind_id, name, org_pub, is_founder_tenant, created_at FROM whitedesk_enterprises WHERE enterprise_blind_id = ? LIMIT 1'
+          `SELECT enterprise_blind_id, name, COALESCE(description, '') AS description, org_pub, is_founder_enterprise, created_at FROM whitedesk_enterprises WHERE enterprise_blind_id = ? LIMIT 1`
         )
         .bind(ownEntId)
         .first<any>();
@@ -676,9 +735,9 @@ export async function handleAuthorityAndStationRoutes(params: {
     }
     const { results } = await db
       .prepare(
-        `SELECT enterprise_blind_id, name, org_pub, is_founder_tenant, created_at
+        `SELECT enterprise_blind_id, name, COALESCE(description, '') AS description, org_pub, is_founder_enterprise, created_at
          FROM whitedesk_enterprises
-         ORDER BY is_founder_tenant DESC, created_at ASC`
+         ORDER BY is_founder_enterprise DESC, created_at ASC`
       )
       .all<any>();
     return jsonRes({ success: true, tenants: results || [] }, 200, corsHeaders);
@@ -688,13 +747,17 @@ export async function handleAuthorityAndStationRoutes(params: {
     const requestedEnt = String(
       url.searchParams.get('enterprise_blind_id') || caller.effectiveEnterpriseBlindId || ''
     ).trim();
-    if (!requestedEnt || !canCallerAccessTenant(caller, requestedEnt, false)) {
+    const hasAccess = canCallerAccessTenant(caller, requestedEnt, false);
+    // Founder sells the licenses: for customer enterprises only plan and subscription fields are returned.
+    const isLicenseView = !hasAccess && caller.isActiveAdmin && caller.role === 'founder';
+    if (!requestedEnt || (!hasAccess && !isLicenseView)) {
       return jsonRes({ success: false, error: 'Forbidden: tenant access denied' }, 403, corsHeaders);
     }
 
     const row = await db
       .prepare(
-        `SELECT e.enterprise_blind_id, e.name, e.org_pub, e.custom_fields, e.catalog,
+        `SELECT e.enterprise_blind_id, e.name, COALESCE(e.description, '') AS description,
+                e.org_pub, e.custom_fields, e.catalog,
                 e.advanced_features_config, e.logo_uri, e.logo_align,
                 COALESCE(e.plan_id, 'trial') AS resolved_plan_id,
                 COALESCE(e.billing_cycle, 'monthly') AS resolved_billing_cycle,
@@ -713,14 +776,21 @@ export async function handleAuthorityAndStationRoutes(params: {
     if (!row) {
       return jsonRes({ success: false, error: 'Enterprise not found' }, 404, corsHeaders);
     }
+    if (isLicenseView) {
+      for (const key of ['custom_fields', 'catalog', 'advanced_features_config', 'org_pub']) delete row[key];
+    }
 
+    // Counting reads one index row per member, so screens that do not show the numbers send `stats=0`
+    if (url.searchParams.get('stats') === '0') {
+      return jsonRes({ success: true, enterprise: row }, 200, corsHeaders);
+    }
     const [admCnt, usrCnt] = await Promise.all([
       db
         .prepare('SELECT COUNT(*) AS cnt FROM whitedesk_admins WHERE enterprise_blind_id = ? AND is_active = 1')
         .bind(requestedEnt)
         .first<{ cnt: number }>(),
       db
-        .prepare('SELECT COUNT(*) AS cnt FROM whitedesk_user_bindings WHERE tenant_blind_id = ?')
+        .prepare("SELECT COUNT(*) AS cnt FROM whitedesk_user_bindings WHERE enterprise_blind_id = ? AND status IN ('approved', 'active')")
         .bind(requestedEnt)
         .first<{ cnt: number }>(),
     ]);
@@ -752,6 +822,10 @@ export async function handleAuthorityAndStationRoutes(params: {
     if (body.name !== undefined && String(body.name).trim()) {
       sets.push('name = ?');
       vals.push(String(body.name).trim().slice(0, 120));
+    }
+    if (body.description !== undefined) {
+      sets.push('description = ?');
+      vals.push(String(body.description ?? '').trim().slice(0, 200));
     }
     if (body.custom_fields !== undefined) {
       sets.push('custom_fields = ?');
@@ -819,28 +893,7 @@ export async function handleAuthorityAndStationRoutes(params: {
   // 4.1 Admins List & Mutations
   if (path === '/api/station/admins') {
     if (method === 'GET') {
-      const requestedEnt = String(
-        url.searchParams.get('enterprise_blind_id') || caller.effectiveEnterpriseBlindId || ''
-      ).trim();
-
-      if (requestedEnt === 'all') {
-        if (!(caller.isActiveAdmin && caller.role === 'founder')) {
-          return jsonRes({ success: false, error: 'Forbidden' }, 403, corsHeaders);
-        }
-        const { results } = await db
-          .prepare(
-            `SELECT COALESCE(a.blind_id, a.white_id) AS white_id, a.blind_id, a.enterprise_blind_id,
-                    a.org_id, a.app_id, a.categories, a.alias, a.role, a.pub_key,
-                    a.authority_sig, a.signed_by_blind_id, a.signed_by_pub_key, a.signed_at,
-                    a.is_active, a.granted_by, a.assigned_tickets_count, a.last_assigned_at, a.created_at,
-                    e.name AS enterprise_name, e.org_pub AS enterprise_org_pub
-             FROM whitedesk_admins a
-             LEFT JOIN whitedesk_enterprises e ON a.enterprise_blind_id = e.enterprise_blind_id
-             ORDER BY a.created_at ASC`
-          )
-          .all<any>();
-        return jsonRes({ success: true, admins: results || [] }, 200, corsHeaders);
-      }
+      const requestedEnt = resolveListEnterprise(caller, url.searchParams.get('enterprise_blind_id'));
 
       if (!canCallerAccessTenant(caller, requestedEnt, false)) {
         return jsonRes({ success: false, error: 'Cross-tenant admin listing denied' }, 403, corsHeaders);
@@ -849,7 +902,7 @@ export async function handleAuthorityAndStationRoutes(params: {
       const { results } = await db
         .prepare(
           `SELECT COALESCE(a.blind_id, a.white_id) AS white_id, a.blind_id, a.enterprise_blind_id,
-                  a.org_id, a.app_id, a.categories, a.alias, a.role, a.pub_key,
+                  a.unit_id, a.app_id, a.categories, a.alias, a.role, a.pub_key,
                   a.authority_sig, a.signed_by_blind_id, a.signed_by_pub_key, a.signed_at,
                   a.is_active, a.granted_by, a.assigned_tickets_count, a.last_assigned_at, a.created_at,
                   e.name AS enterprise_name, e.org_pub AS enterprise_org_pub
@@ -879,8 +932,19 @@ export async function handleAuthorityAndStationRoutes(params: {
         body.enterprise_blind_id || existingTarget?.enterprise_blind_id || caller.adminEnterpriseBlindId || ''
       ).trim();
 
-      if (!canCallerManageTenant(caller, targetEnt)) {
+      // Founder may only appoint the Global Admin of a customer enterprise (same authority as a Global Admin code).
+      const isGlobalAdminAppointment =
+        caller.isActiveAdmin &&
+        caller.role === 'founder' &&
+        Boolean(targetEnt) &&
+        String(body.role || '').toLowerCase() === 'global_admin' &&
+        ['upsert', 'promote', 'replace_global_admin'].includes(action);
+      if (!canCallerManageTenant(caller, targetEnt) && !isGlobalAdminAppointment) {
         return jsonRes({ success: false, error: 'Forbidden: Global Admin or Founder required' }, 403, corsHeaders);
+      }
+      // An admin row belongs to one enterprise; another enterprise cannot change, remove or take it over.
+      if (existingTarget && String(existingTarget.enterprise_blind_id || '') !== targetEnt) {
+        return jsonRes({ success: false, error: 'Admin belongs to another enterprise' }, 403, corsHeaders);
       }
       if (existingTarget?.role === 'founder' && caller.role !== 'founder') {
         return jsonRes({ success: false, error: 'Cannot modify Founder' }, 403, corsHeaders);
@@ -895,6 +959,7 @@ export async function handleAuthorityAndStationRoutes(params: {
           .prepare('UPDATE whitedesk_admins SET is_active = ? WHERE white_id = ? OR blind_id = ?')
           .bind(nextActive, targetBlind, targetBlind)
           .run();
+        onAuthorityChanged?.({ enterpriseId: targetEnt, people: [targetBlind] });
         return jsonRes({ success: true, is_active: Boolean(nextActive) }, 200, corsHeaders);
       }
 
@@ -903,15 +968,19 @@ export async function handleAuthorityAndStationRoutes(params: {
           await db.batch([
             db
               .prepare(
-                `INSERT INTO whitedesk_user_bindings (user_blind_id, pub_key, tenant_blind_id, org_id, app_id, alias, status, created_at)
+                `INSERT INTO whitedesk_user_bindings (user_blind_id, pub_key, enterprise_blind_id, unit_id, app_id, alias, status, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, 'approved', ?)
-                 ON CONFLICT(user_blind_id) DO UPDATE SET status = 'approved'`
+                 ON CONFLICT(user_blind_id) DO UPDATE SET
+                   status = 'approved', enterprise_blind_id = excluded.enterprise_blind_id,
+                   unit_id = excluded.unit_id, app_id = excluded.app_id
+                 WHERE whitedesk_user_bindings.enterprise_blind_id = excluded.enterprise_blind_id
+                    OR whitedesk_user_bindings.status = 'removed'`
               )
               .bind(
                 targetBlind,
                 existingTarget.pub_key || null,
                 targetEnt,
-                existingTarget.org_id || 'default',
+                existingTarget.unit_id || 'default',
                 existingTarget.app_id || 'whitedesk',
                 existingTarget.alias || 'User',
                 now
@@ -924,22 +993,24 @@ export async function handleAuthorityAndStationRoutes(params: {
               .prepare('DELETE FROM whitedesk_recovery_hashes WHERE target_blind_id = ?')
               .bind(targetBlind),
           ]);
+          onAuthorityChanged?.({ enterpriseId: targetEnt, people: [targetBlind] });
         }
         return jsonRes({ success: true }, 200, corsHeaders);
       }
 
       if (action === 'update_alloc') {
-        const cleanOrg = String(body.org_id || 'all').trim();
+        const cleanOrg = String(body.unit_id || body.org_id || 'all').trim();
         const cleanApp = String(body.app_id || 'all').trim();
         const cleanCats = JSON.stringify(
           Array.isArray(body.categories) && body.categories.length > 0 ? body.categories : ['all']
         );
         await db
           .prepare(
-            'UPDATE whitedesk_admins SET org_id = ?, app_id = ?, categories = ? WHERE white_id = ? OR blind_id = ?'
+            'UPDATE whitedesk_admins SET unit_id = ?, app_id = ?, categories = ? WHERE white_id = ? OR blind_id = ?'
           )
           .bind(cleanOrg, cleanApp, cleanCats, targetBlind, targetBlind)
           .run();
+        onAuthorityChanged?.({ enterpriseId: targetEnt, people: [targetBlind] });
         return jsonRes({ success: true }, 200, corsHeaders);
       }
 
@@ -982,6 +1053,7 @@ export async function handleAuthorityAndStationRoutes(params: {
       }
 
       const stmts: D1PreparedStatement[] = [];
+      const replaced = requestedRole === 'global_admin' ? await listGlobalAdminIds(db, targetEnt, targetBlind) : [];
       // Decision 56 & O7: If assigning a new Global Admin, DELETE the old Global Admin of that enterprise!
       if (requestedRole === 'global_admin') {
         stmts.push(
@@ -1006,8 +1078,8 @@ export async function handleAuthorityAndStationRoutes(params: {
         );
       }
 
-      const alias = String(body.alias || existingTarget?.alias || 'Planet-1').trim().slice(0, 64);
-      const orgId = String(body.org_id || existingTarget?.org_id || 'all').trim();
+      const alias = String(body.alias || existingTarget?.alias || '').trim().slice(0, 64);
+      const orgId = String(body.unit_id || body.org_id || existingTarget?.unit_id || 'all').trim();
       const appId = String(body.app_id || existingTarget?.app_id || 'all').trim();
       const catsJson = JSON.stringify(
         Array.isArray(body.categories) ? body.categories : ['all']
@@ -1017,14 +1089,14 @@ export async function handleAuthorityAndStationRoutes(params: {
         db
           .prepare(
             `INSERT INTO whitedesk_admins (
-              white_id, blind_id, enterprise_blind_id, org_id, app_id, categories,
+              white_id, blind_id, enterprise_blind_id, unit_id, app_id, categories,
               alias, role, pub_key, authority_sig, signed_by_blind_id, signed_by_pub_key, signed_at,
               is_active, granted_by, date_time, created_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
             ON CONFLICT(white_id) DO UPDATE SET
               blind_id = excluded.blind_id,
               enterprise_blind_id = excluded.enterprise_blind_id,
-              org_id = excluded.org_id,
+              unit_id = excluded.unit_id,
               app_id = excluded.app_id,
               categories = excluded.categories,
               alias = excluded.alias,
@@ -1058,6 +1130,11 @@ export async function handleAuthorityAndStationRoutes(params: {
       );
 
       await db.batch(stmts);
+      onAuthorityChanged?.({
+        enterpriseId: targetEnt,
+        people: [targetBlind, ...replaced],
+        reencryptSenders: await listReencryptSenders(db, replaced, targetBlind),
+      });
       return jsonRes({ success: true, blind_id: targetBlind, pub_key: targetPubKey }, 200, corsHeaders);
     }
   }
@@ -1065,24 +1142,13 @@ export async function handleAuthorityAndStationRoutes(params: {
   // 4.2 Organizations (`/api/station/orgs`)
   if (path === '/api/station/orgs') {
     if (method === 'GET') {
-      const requestedEnt = String(
-        url.searchParams.get('enterprise_blind_id') || caller.effectiveEnterpriseBlindId || ''
-      ).trim();
-      if (requestedEnt === 'all') {
-        if (!(caller.isActiveAdmin && caller.role === 'founder')) {
-          return jsonRes({ success: false, error: 'Forbidden' }, 403, corsHeaders);
-        }
-        const { results } = await db
-          .prepare('SELECT org_id, enterprise_blind_id, name, created_at FROM whitedesk_orgs ORDER BY created_at ASC')
-          .all<any>();
-        return jsonRes({ success: true, orgs: results || [] }, 200, corsHeaders);
-      }
+      const requestedEnt = resolveListEnterprise(caller, url.searchParams.get('enterprise_blind_id'));
       if (!canCallerAccessTenant(caller, requestedEnt, false)) {
         return jsonRes({ success: false, error: 'Cross-tenant org listing denied' }, 403, corsHeaders);
       }
       const { results } = await db
         .prepare(
-          'SELECT org_id, enterprise_blind_id, name, created_at FROM whitedesk_orgs WHERE enterprise_blind_id = ? ORDER BY created_at ASC'
+          'SELECT unit_id, enterprise_blind_id, name, created_at FROM whitedesk_units WHERE enterprise_blind_id = ? ORDER BY created_at ASC'
         )
         .bind(requestedEnt)
         .all<any>();
@@ -1097,57 +1163,48 @@ export async function handleAuthorityAndStationRoutes(params: {
       }
 
       if (action === 'remove') {
-        const cleanSource = String(body.org_id || '').trim().toLowerCase();
-        const cleanTarget = String(body.reassign_org_id || 'default').trim().toLowerCase();
-        if (!cleanSource) return jsonRes({ success: false, error: 'org_id required' }, 400, corsHeaders);
+        const cleanSource = String(body.unit_id || body.org_id || '').trim().toLowerCase();
+        const cleanTarget = String(body.reassign_unit_id || body.reassign_org_id || 'default').trim().toLowerCase();
+        if (!cleanSource) return jsonRes({ success: false, error: 'unit_id required' }, 400, corsHeaders);
         await db.batch([
           db
-            .prepare('UPDATE whitedesk_admins SET org_id = ? WHERE enterprise_blind_id = ? AND org_id = ?')
+            .prepare('UPDATE whitedesk_admins SET unit_id = ? WHERE enterprise_blind_id = ? AND unit_id = ?')
             .bind(cleanTarget, targetEnt, cleanSource),
           db
-            .prepare('UPDATE whitedesk_apps SET org_id = ? WHERE enterprise_blind_id = ? AND org_id = ?')
+            .prepare('UPDATE whitedesk_apps SET unit_id = ? WHERE enterprise_blind_id = ? AND unit_id = ?')
             .bind(cleanTarget, targetEnt, cleanSource),
           db
-            .prepare('UPDATE whitedesk_categories SET org_id = ? WHERE enterprise_blind_id = ? AND org_id = ?')
+            .prepare('UPDATE whitedesk_categories SET unit_id = ? WHERE enterprise_blind_id = ? AND unit_id = ?')
             .bind(cleanTarget, targetEnt, cleanSource),
           db
-            .prepare('DELETE FROM whitedesk_orgs WHERE enterprise_blind_id = ? AND org_id = ?')
+            .prepare('DELETE FROM whitedesk_units WHERE enterprise_blind_id = ? AND unit_id = ?')
             .bind(targetEnt, cleanSource),
         ]);
         return jsonRes({ success: true }, 200, corsHeaders);
       }
 
-      const cleanId = String(body.org_id || '').trim().toLowerCase();
+      const cleanId = String(body.unit_id || body.org_id || '').trim().toLowerCase();
       const cleanName = String(body.name || cleanId).trim().slice(0, 80);
       if (!cleanId || !cleanName) {
-        return jsonRes({ success: false, error: 'org_id and name required' }, 400, corsHeaders);
+        return jsonRes({ success: false, error: 'unit_id and name required' }, 400, corsHeaders);
       }
       const now = Date.now();
       await db
         .prepare(
-          `INSERT INTO whitedesk_orgs (org_id, org_blind_id, enterprise_blind_id, name, created_by, created_at)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(org_id) DO UPDATE SET name = excluded.name`
+          `INSERT INTO whitedesk_units (unit_id, enterprise_blind_id, name, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(enterprise_blind_id, unit_id) DO UPDATE SET name = excluded.name`
         )
-        .bind(cleanId, cleanId, targetEnt, cleanName, caller.blindId, now)
+        .bind(cleanId, targetEnt, cleanName, caller.blindId, now)
         .run();
-      return jsonRes({ success: true, org_id: cleanId }, 200, corsHeaders);
+      return jsonRes({ success: true, unit_id: cleanId }, 200, corsHeaders);
     }
   }
 
   // 4.3 Applications & Categories (`/api/station/apps` & `/api/station/categories`)
   if (path === '/api/station/apps') {
     if (method === 'GET') {
-      const requestedEnt = String(
-        url.searchParams.get('enterprise_blind_id') || caller.effectiveEnterpriseBlindId || ''
-      ).trim();
-      if (requestedEnt === 'all') {
-        if (!(caller.isActiveAdmin && caller.role === 'founder')) {
-          return jsonRes({ success: false, error: 'Forbidden' }, 403, corsHeaders);
-        }
-        const { results } = await db.prepare('SELECT * FROM whitedesk_apps ORDER BY app_id ASC').all<any>();
-        return jsonRes({ success: true, apps: results || [] }, 200, corsHeaders);
-      }
+      const requestedEnt = resolveListEnterprise(caller, url.searchParams.get('enterprise_blind_id'));
       if (!canCallerAccessTenant(caller, requestedEnt, false)) {
         return jsonRes({ success: false, error: 'Cross-tenant apps listing denied' }, 403, corsHeaders);
       }
@@ -1186,21 +1243,21 @@ export async function handleAuthorityAndStationRoutes(params: {
       }
 
       if (action === 'move') {
-        const cleanOrg = String(body.org_id || 'default').trim();
+        const cleanOrg = String(body.unit_id || body.org_id || 'default').trim();
         await db
-          .prepare('UPDATE whitedesk_apps SET org_id = ? WHERE app_id = ? AND enterprise_blind_id = ?')
+          .prepare('UPDATE whitedesk_apps SET unit_id = ? WHERE app_id = ? AND enterprise_blind_id = ?')
           .bind(cleanOrg, cleanAppId, targetEnt)
           .run();
         return jsonRes({ success: true }, 200, corsHeaders);
       }
 
       const cleanName = String(body.name || cleanAppId).trim().slice(0, 80);
-      const cleanOrg = String(body.org_id || 'default').trim();
+      const cleanOrg = String(body.unit_id || body.org_id || 'default').trim();
       await db
         .prepare(
-          `INSERT INTO whitedesk_apps (app_id, enterprise_blind_id, org_id, name, icon, is_active, created_at)
+          `INSERT INTO whitedesk_apps (app_id, enterprise_blind_id, unit_id, name, icon, is_active, created_at)
            VALUES (?, ?, ?, ?, 'AppWindow', 1, ?)
-           ON CONFLICT(app_id) DO UPDATE SET is_active = 1, name = excluded.name, org_id = excluded.org_id`
+           ON CONFLICT(enterprise_blind_id, app_id) DO UPDATE SET is_active = 1, name = excluded.name, unit_id = excluded.unit_id`
         )
         .bind(cleanAppId, targetEnt, cleanOrg, cleanName, Date.now())
         .run();
@@ -1210,18 +1267,7 @@ export async function handleAuthorityAndStationRoutes(params: {
 
   if (path === '/api/station/categories') {
     if (method === 'GET') {
-      const requestedEnt = String(
-        url.searchParams.get('enterprise_blind_id') || caller.effectiveEnterpriseBlindId || ''
-      ).trim();
-      if (requestedEnt === 'all') {
-        if (!(caller.isActiveAdmin && caller.role === 'founder')) {
-          return jsonRes({ success: false, error: 'Forbidden' }, 403, corsHeaders);
-        }
-        const { results } = await db
-          .prepare('SELECT * FROM whitedesk_categories WHERE is_active = 1 ORDER BY created_at ASC')
-          .all<any>();
-        return jsonRes({ success: true, categories: results || [] }, 200, corsHeaders);
-      }
+      const requestedEnt = resolveListEnterprise(caller, url.searchParams.get('enterprise_blind_id'));
       if (!canCallerAccessTenant(caller, requestedEnt, false)) {
         return jsonRes({ success: false, error: 'Cross-tenant categories denied' }, 403, corsHeaders);
       }
@@ -1279,28 +1325,28 @@ export async function handleAuthorityAndStationRoutes(params: {
       }
 
       if (action === 'assign_target') {
-        const cleanOrg = String(body.org_id || 'all').trim().toLowerCase();
+        const cleanOrg = String(body.unit_id || body.org_id || 'all').trim().toLowerCase();
         const cleanApp = String(body.app_id || 'all').trim().toLowerCase();
         await db
           .prepare(
-            "UPDATE whitedesk_categories SET org_id = ?, app_id = ?, updated_at = datetime('now') WHERE category_id = ? AND enterprise_blind_id = ?"
+            "UPDATE whitedesk_categories SET unit_id = ?, app_id = ?, updated_at = datetime('now') WHERE category_id = ? AND enterprise_blind_id = ?"
           )
           .bind(cleanOrg, cleanApp, catId, targetEnt)
           .run();
         return jsonRes({ success: true }, 200, corsHeaders);
       }
 
-      const cleanOrg = String(body.org_id || 'all').trim().toLowerCase();
+      const cleanOrg = String(body.unit_id || body.org_id || 'all').trim().toLowerCase();
       const cleanApp = String(body.app_id || 'all').trim().toLowerCase();
       const catPayload = Array.isArray(body.categories) ? body.categories : [];
       await db
         .prepare(
           `INSERT INTO whitedesk_categories (
-            category_id, enterprise_blind_id, org_id, app_id, scope_type, categories, is_active, created_at, updated_at
+            category_id, enterprise_blind_id, unit_id, app_id, scope_type, categories, is_active, created_at, updated_at
           ) VALUES (?, ?, ?, ?, 'app', ?, 1, datetime('now'), datetime('now'))
-          ON CONFLICT(category_id) DO UPDATE SET
+          ON CONFLICT(enterprise_blind_id, category_id) DO UPDATE SET
             categories = excluded.categories,
-            org_id = excluded.org_id,
+            unit_id = excluded.unit_id,
             app_id = excluded.app_id,
             updated_at = datetime('now'),
             is_active = 1`
@@ -1319,14 +1365,17 @@ export async function handleAuthorityAndStationRoutes(params: {
       }
       if (caller.role === 'founder') {
         const { results } = await db
-          .prepare("SELECT * FROM whitedesk_approvals WHERE status = 'pending' ORDER BY requested_at DESC")
+          .prepare(
+            "SELECT * FROM whitedesk_approvals WHERE status = 'pending' AND (enterprise_blind_id = ? OR type = 'global_admin') ORDER BY requested_at DESC"
+          )
+          .bind(caller.adminEnterpriseBlindId)
           .all<any>();
         return jsonRes({ success: true, approvals: results || [] }, 200, corsHeaders);
       }
       if (caller.role === 'global_admin') {
         const { results } = await db
           .prepare(
-            "SELECT * FROM whitedesk_approvals WHERE tenant_blind_id = ? AND type IN ('admin', 'user', 'delete_app', 'delete_org') AND status = 'pending' ORDER BY requested_at DESC"
+            "SELECT * FROM whitedesk_approvals WHERE enterprise_blind_id = ? AND type IN ('admin', 'user', 'delete_app', 'delete_org') AND status = 'pending' ORDER BY requested_at DESC"
           )
           .bind(caller.adminEnterpriseBlindId)
           .all<any>();
@@ -1334,7 +1383,7 @@ export async function handleAuthorityAndStationRoutes(params: {
       }
       const { results } = await db
         .prepare(
-          "SELECT * FROM whitedesk_approvals WHERE tenant_blind_id = ? AND type = 'user' AND status = 'pending' ORDER BY requested_at DESC"
+          "SELECT * FROM whitedesk_approvals WHERE enterprise_blind_id = ? AND type = 'user' AND status = 'pending' ORDER BY requested_at DESC"
         )
         .bind(caller.adminEnterpriseBlindId)
         .all<any>();
@@ -1355,8 +1404,8 @@ export async function handleAuthorityAndStationRoutes(params: {
         await db
           .prepare(
             `INSERT INTO whitedesk_approvals (
-              type, tenant_blind_id, candidate_white_id, candidate_blind_id, candidate_alias,
-              target_app_id, target_org_id, status, requested_at
+              type, enterprise_blind_id, candidate_white_id, candidate_blind_id, candidate_alias,
+              target_app_id, target_unit_id, status, requested_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
           )
           .bind(
@@ -1388,11 +1437,11 @@ export async function handleAuthorityAndStationRoutes(params: {
         }
         if (
           ['admin', 'delete_app', 'delete_org'].includes(appRow.type) &&
-          !canCallerManageTenant(caller, appRow.tenant_blind_id)
+          !canCallerManageTenant(caller, appRow.enterprise_blind_id)
         ) {
           return jsonRes({ success: false, error: 'Global Admin or Founder required' }, 403, corsHeaders);
         }
-        if (appRow.type === 'user' && !canCallerAccessTenant(caller, appRow.tenant_blind_id, true)) {
+        if (appRow.type === 'user' && !canCallerAccessTenant(caller, appRow.enterprise_blind_id, true)) {
           return jsonRes({ success: false, error: 'Enterprise Admin required' }, 403, corsHeaders);
         }
 
@@ -1403,11 +1452,15 @@ export async function handleAuthorityAndStationRoutes(params: {
             .bind(newStatus, now, caller.blindId, approvalId),
         ];
 
+        const candBlind = normalizeOrDeriveBlindId(
+          String(appRow.candidate_blind_id || appRow.candidate_white_id || '')
+        );
+        const tenantBlind = String(appRow.enterprise_blind_id);
+        const changesAuthority = approve && Boolean(candBlind) && ['global_admin', 'admin', 'user'].includes(appRow.type);
+        const replaced =
+          changesAuthority && appRow.type === 'global_admin' ? await listGlobalAdminIds(db, tenantBlind, candBlind) : [];
+
         if (approve) {
-          const candBlind = normalizeOrDeriveBlindId(
-            String(appRow.candidate_blind_id || appRow.candidate_white_id || '')
-          );
-          const tenantBlind = String(appRow.tenant_blind_id);
 
           if (appRow.type === 'global_admin' && candBlind) {
             // O7: Delete old Global Admin of this enterprise when a new Global Admin is approved!
@@ -1435,8 +1488,8 @@ export async function handleAuthorityAndStationRoutes(params: {
               db
                 .prepare(
                   `INSERT INTO whitedesk_admins (
-                    white_id, blind_id, enterprise_blind_id, alias, role, pub_key, org_id, app_id, is_active, created_at
-                  ) VALUES (?, ?, ?, 'WhiteCosmos', 'global_admin', ?, 'all', 'all', 1, ?)
+                    white_id, blind_id, enterprise_blind_id, alias, role, pub_key, unit_id, app_id, is_active, created_at
+                  ) VALUES (?, ?, ?, '', 'global_admin', ?, 'all', 'all', 1, ?)
                   ON CONFLICT(white_id) DO UPDATE SET
                     blind_id = excluded.blind_id,
                     enterprise_blind_id = excluded.enterprise_blind_id,
@@ -1450,7 +1503,7 @@ export async function handleAuthorityAndStationRoutes(params: {
               db
                 .prepare(
                   `INSERT INTO whitedesk_admins (
-                    white_id, blind_id, enterprise_blind_id, alias, role, pub_key, org_id, app_id, is_active, created_at
+                    white_id, blind_id, enterprise_blind_id, alias, role, pub_key, unit_id, app_id, is_active, created_at
                   ) VALUES (?, ?, ?, ?, 'admin', ?, ?, ?, 1, ?)
                   ON CONFLICT(white_id) DO UPDATE SET
                     blind_id = excluded.blind_id,
@@ -1462,9 +1515,9 @@ export async function handleAuthorityAndStationRoutes(params: {
                   candBlind,
                   candBlind,
                   tenantBlind,
-                  appRow.candidate_alias || 'Planet-1',
+                  appRow.candidate_alias || '',
                   appRow.candidate_pub_key || null,
-                  appRow.target_org_id || 'default',
+                  appRow.target_unit_id || 'default',
                   appRow.target_app_id || 'all',
                   now
                 )
@@ -1474,15 +1527,20 @@ export async function handleAuthorityAndStationRoutes(params: {
               db
                 .prepare(
                   `INSERT INTO whitedesk_user_bindings (
-                    user_blind_id, pub_key, tenant_blind_id, org_id, app_id, alias, status, created_at
+                    user_blind_id, pub_key, enterprise_blind_id, unit_id, app_id, alias, status, created_at
                   ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?)
-                  ON CONFLICT(user_blind_id) DO UPDATE SET status = 'approved'`
+                  ON CONFLICT(user_blind_id) DO UPDATE SET
+                    status = 'approved',
+                    pub_key = COALESCE(excluded.pub_key, whitedesk_user_bindings.pub_key),
+                    enterprise_blind_id = excluded.enterprise_blind_id,
+                    unit_id = excluded.unit_id,
+                    app_id = excluded.app_id`
                 )
                 .bind(
                   candBlind,
                   appRow.candidate_pub_key || null,
                   tenantBlind,
-                  appRow.target_org_id || 'default',
+                  appRow.target_unit_id || 'default',
                   appRow.target_app_id || 'whitedesk',
                   appRow.candidate_alias || 'User',
                   now
@@ -1494,16 +1552,23 @@ export async function handleAuthorityAndStationRoutes(params: {
                 .prepare('DELETE FROM whitedesk_apps WHERE app_id = ? AND enterprise_blind_id = ?')
                 .bind(String(appRow.target_app_id), tenantBlind)
             );
-          } else if (appRow.type === 'delete_org' && appRow.target_org_id) {
+          } else if (appRow.type === 'delete_org' && appRow.target_unit_id) {
             stmts.push(
               db
-                .prepare('DELETE FROM whitedesk_orgs WHERE org_id = ? AND enterprise_blind_id = ?')
-                .bind(String(appRow.target_org_id), tenantBlind)
+                .prepare('DELETE FROM whitedesk_units WHERE unit_id = ? AND enterprise_blind_id = ?')
+                .bind(String(appRow.target_unit_id), tenantBlind)
             );
           }
         }
 
         await db.batch(stmts);
+        if (changesAuthority) {
+          onAuthorityChanged?.({
+            enterpriseId: tenantBlind,
+            people: [candBlind, ...replaced],
+            reencryptSenders: await listReencryptSenders(db, replaced, candBlind),
+          });
+        }
         return jsonRes({ success: true, status: newStatus }, 200, corsHeaders);
       }
     }
@@ -1515,7 +1580,7 @@ export async function handleAuthorityAndStationRoutes(params: {
       const requestedEnt = String(
         url.searchParams.get('enterprise_blind_id') || caller.effectiveEnterpriseBlindId || ''
       ).trim();
-      const orgFilter = String(url.searchParams.get('org_id') || '').trim();
+      const orgFilter = String(url.searchParams.get('unit_id') || url.searchParams.get('org_id') || '').trim();
       if (!canCallerAccessTenant(caller, requestedEnt, false)) {
         return jsonRes({ success: false, error: 'Cross-tenant members denied' }, 403, corsHeaders);
       }
@@ -1523,8 +1588,8 @@ export async function handleAuthorityAndStationRoutes(params: {
       const memberSet = new Set<string>();
 
       const uQuery = isSpecificOrg
-        ? `SELECT user_blind_id FROM whitedesk_user_bindings WHERE tenant_blind_id = ? AND status IN ('approved', 'active') AND org_id = ?`
-        : `SELECT user_blind_id FROM whitedesk_user_bindings WHERE tenant_blind_id = ? AND status IN ('approved', 'active')`;
+        ? `SELECT user_blind_id FROM whitedesk_user_bindings WHERE enterprise_blind_id = ? AND status IN ('approved', 'active') AND unit_id = ?`
+        : `SELECT user_blind_id FROM whitedesk_user_bindings WHERE enterprise_blind_id = ? AND status IN ('approved', 'active')`;
       const uBinds = isSpecificOrg ? [requestedEnt, orgFilter] : [requestedEnt];
       const { results: uRows } = await db.prepare(uQuery).bind(...uBinds).all<any>();
       for (const r of uRows || []) {
@@ -1532,7 +1597,7 @@ export async function handleAuthorityAndStationRoutes(params: {
       }
 
       const aQuery = isSpecificOrg
-        ? `SELECT COALESCE(blind_id, white_id) AS bid FROM whitedesk_admins WHERE enterprise_blind_id = ? AND is_active = 1 AND (org_id = ? OR org_id = 'all' OR org_id = 'default')`
+        ? `SELECT COALESCE(blind_id, white_id) AS bid FROM whitedesk_admins WHERE enterprise_blind_id = ? AND is_active = 1 AND (unit_id = ? OR unit_id = 'all' OR unit_id = 'default')`
         : `SELECT COALESCE(blind_id, white_id) AS bid FROM whitedesk_admins WHERE enterprise_blind_id = ? AND is_active = 1`;
       const { results: aRows } = await db.prepare(aQuery).bind(...uBinds).all<any>();
       for (const r of aRows || []) {
@@ -1551,34 +1616,54 @@ export async function handleAuthorityAndStationRoutes(params: {
       }
 
       if (action === 'delete') {
-        await db
-          .prepare('DELETE FROM whitedesk_user_bindings WHERE user_blind_id = ? AND tenant_blind_id = ?')
-          .bind(targetUser, targetEnt)
-          .run();
+        // Same rule as the ticket menu: deleting a user belongs to the Global Admin (or the founder in TheWhite)
+        if (!canCallerManageTenant(caller, targetEnt)) {
+          return jsonRes({ success: false, error: 'Forbidden: Global Admin or Founder required' }, 403, corsHeaders);
+        }
+        const result = await removeUserFromEnterprise(db, targetUser, targetEnt);
+        if (result === 'is_admin') {
+          return jsonRes({ success: false, error: 'Revoke the admin authority first' }, 409, corsHeaders);
+        }
+        if (result === 'other_enterprise') {
+          return jsonRes({ success: false, error: 'User belongs to another enterprise' }, 403, corsHeaders);
+        }
+        if (result.attachmentKeys.length > 0) await burnAttachments?.(result.attachmentKeys);
+        onAuthorityChanged?.({ enterpriseId: targetEnt, people: [targetUser] });
         return jsonRes({ success: true }, 200, corsHeaders);
       }
       if (action === 'block') {
-        await db
+        const blocked = await db
           .prepare(
-            `INSERT INTO whitedesk_user_bindings (user_blind_id, tenant_blind_id, status, created_at)
+            `INSERT INTO whitedesk_user_bindings (user_blind_id, enterprise_blind_id, status, created_at)
              VALUES (?, ?, 'blocked', ?)
-             ON CONFLICT(user_blind_id) DO UPDATE SET status = 'blocked'`
+             ON CONFLICT(user_blind_id) DO UPDATE SET status = 'blocked'
+             WHERE whitedesk_user_bindings.enterprise_blind_id = excluded.enterprise_blind_id`
           )
           .bind(targetUser, targetEnt, Date.now())
           .run();
+        if (!Number(blocked.meta?.changes || 0)) {
+          return jsonRes({ success: false, error: 'User belongs to another enterprise' }, 403, corsHeaders);
+        }
         return jsonRes({ success: true }, 200, corsHeaders);
       }
       if (action === 'reassign') {
-        const cleanOrg = String(body.org_id || 'default').trim();
+        const cleanOrg = String(body.unit_id || body.org_id || 'default').trim();
         const cleanApp = String(body.app_id || 'whitedesk').trim();
-        await db
+        // Moving to another unit never brings a deleted user back and never takes one from another enterprise
+        const moved = await db
           .prepare(
-            `INSERT INTO whitedesk_user_bindings (user_blind_id, tenant_blind_id, org_id, app_id, status, created_at)
+            `INSERT INTO whitedesk_user_bindings (user_blind_id, enterprise_blind_id, unit_id, app_id, status, created_at)
              VALUES (?, ?, ?, ?, 'approved', ?)
-             ON CONFLICT(user_blind_id) DO UPDATE SET org_id = excluded.org_id, app_id = excluded.app_id, status = 'approved'`
+             ON CONFLICT(user_blind_id) DO UPDATE SET unit_id = excluded.unit_id, app_id = excluded.app_id, status = 'approved'
+             WHERE whitedesk_user_bindings.enterprise_blind_id = excluded.enterprise_blind_id
+               AND whitedesk_user_bindings.status <> 'removed'`
           )
           .bind(targetUser, targetEnt, cleanOrg, cleanApp, Date.now())
           .run();
+        if (!Number(moved.meta?.changes || 0)) {
+          return jsonRes({ success: false, error: 'User is not a member of this enterprise' }, 409, corsHeaders);
+        }
+        onAuthorityChanged?.({ enterpriseId: targetEnt, people: [targetUser] });
         return jsonRes({ success: true }, 200, corsHeaders);
       }
     }
@@ -1586,18 +1671,20 @@ export async function handleAuthorityAndStationRoutes(params: {
 
   // 4.6 App Requests & SDK Bridges (`/api/station/app-requests`, `/api/station/bridges`)
   if (path === '/api/station/app-requests') {
+    const ownEnt = String(caller.effectiveEnterpriseBlindId || '').trim();
+    if (!ownEnt) return jsonRes({ success: false, error: 'Caller belongs to no enterprise' }, 403, corsHeaders);
     if (method === 'GET') {
       const checkApp = url.searchParams.get('app_id');
       if (checkApp) {
         const cleanApp = checkApp.trim().toLowerCase();
         const appExists = await db
-          .prepare('SELECT app_id FROM whitedesk_apps WHERE app_id = ? LIMIT 1')
-          .bind(cleanApp)
+          .prepare('SELECT app_id FROM whitedesk_apps WHERE enterprise_blind_id = ? AND app_id = ?')
+          .bind(ownEnt, cleanApp)
           .first<any>();
         if (appExists) return jsonRes({ success: true, status: 'registered' }, 200, corsHeaders);
         const reqRow = await db
-          .prepare('SELECT status FROM whitedesk_app_requests WHERE app_id = ? LIMIT 1')
-          .bind(cleanApp)
+          .prepare('SELECT status FROM whitedesk_app_requests WHERE enterprise_blind_id = ? AND app_id = ?')
+          .bind(ownEnt, cleanApp)
           .first<any>();
         return jsonRes(
           { success: true, status: reqRow?.status ? String(reqRow.status) : 'unregistered' },
@@ -1605,11 +1692,12 @@ export async function handleAuthorityAndStationRoutes(params: {
           corsHeaders
         );
       }
-      if (!(caller.isActiveAdmin && caller.role === 'founder')) {
-        return jsonRes({ success: false, error: 'Founder required' }, 403, corsHeaders);
+      if (!canCallerManageTenant(caller, ownEnt)) {
+        return jsonRes({ success: false, error: 'Global Admin required' }, 403, corsHeaders);
       }
       const { results } = await db
-        .prepare("SELECT * FROM whitedesk_app_requests WHERE status = 'pending' ORDER BY created_at ASC")
+        .prepare("SELECT * FROM whitedesk_app_requests WHERE enterprise_blind_id = ? AND status = 'pending' ORDER BY created_at ASC")
+        .bind(ownEnt)
         .all<any>();
       return jsonRes({ success: true, requests: results || [] }, 200, corsHeaders);
     }
@@ -1623,31 +1711,34 @@ export async function handleAuthorityAndStationRoutes(params: {
       if (action === 'submit') {
         await db
           .prepare(
-            `INSERT INTO whitedesk_app_requests (app_id, app_name, description, requestor_id, status, created_at)
-             VALUES (?, ?, ?, ?, 'pending', ?)
-             ON CONFLICT(app_id) DO UPDATE SET app_name = excluded.app_name, description = excluded.description, status = 'pending'`
+            `INSERT INTO whitedesk_app_requests (enterprise_blind_id, app_id, app_name, description, requestor_id, status, created_at)
+             VALUES (?, ?, ?, ?, ?, 'pending', ?)
+             ON CONFLICT(enterprise_blind_id, app_id) DO UPDATE SET app_name = excluded.app_name, description = excluded.description, status = 'pending'`
           )
-          .bind(cleanApp, String(body.app_name || cleanApp), String(body.description || ''), caller.blindId, now)
+          .bind(ownEnt, cleanApp, String(body.app_name || cleanApp), String(body.description || ''), caller.blindId, now)
           .run();
         return jsonRes({ success: true }, 200, corsHeaders);
       }
 
-      if (!(caller.isActiveAdmin && caller.role === 'founder')) {
-        return jsonRes({ success: false, error: 'Founder required' }, 403, corsHeaders);
+      if (!canCallerManageTenant(caller, ownEnt)) {
+        return jsonRes({ success: false, error: 'Global Admin required' }, 403, corsHeaders);
       }
       const status = action === 'approve' ? 'approved' : 'rejected';
-      await db
-        .prepare('UPDATE whitedesk_app_requests SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE app_id = ?')
-        .bind(status, now, caller.blindId, cleanApp)
+      const reviewed = await db
+        .prepare('UPDATE whitedesk_app_requests SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE enterprise_blind_id = ? AND app_id = ?')
+        .bind(status, now, caller.blindId, ownEnt, cleanApp)
         .run();
+      if (!Number(reviewed.meta?.changes || 0)) {
+        return jsonRes({ success: false, error: 'Request not found' }, 404, corsHeaders);
+      }
       if (action === 'approve') {
         await db
           .prepare(
-            `INSERT INTO whitedesk_apps (app_id, name, is_active, created_at)
-             VALUES (?, ?, 1, ?)
-             ON CONFLICT(app_id) DO UPDATE SET is_active = 1`
+            `INSERT INTO whitedesk_apps (app_id, enterprise_blind_id, name, is_active, created_at)
+             VALUES (?, ?, ?, 1, ?)
+             ON CONFLICT(enterprise_blind_id, app_id) DO UPDATE SET is_active = 1`
           )
-          .bind(cleanApp, cleanApp, now)
+          .bind(cleanApp, ownEnt, cleanApp, now)
           .run();
       }
       return jsonRes({ success: true, status }, 200, corsHeaders);
@@ -1666,7 +1757,7 @@ export async function handleAuthorityAndStationRoutes(params: {
     if (method === 'GET') {
       const { results } = await db
         .prepare(
-          'SELECT id, bridge_key, org_id, app_name, created_at FROM whitedesk_sdk_bridges WHERE enterprise_blind_id = ? AND is_active = 1 ORDER BY created_at DESC'
+          'SELECT id, bridge_key, unit_id, app_name, created_at FROM whitedesk_sdk_bridges WHERE enterprise_blind_id = ? AND is_active = 1 ORDER BY created_at DESC'
         )
         .bind(targetEnt)
         .all<any>();
@@ -1692,15 +1783,15 @@ export async function handleAuthorityAndStationRoutes(params: {
       await db.batch([
         db
           .prepare(
-            `INSERT INTO whitedesk_sdk_bridges (bridge_key, enterprise_blind_id, org_id, app_name, created_at, is_active)
+            `INSERT INTO whitedesk_sdk_bridges (bridge_key, enterprise_blind_id, unit_id, app_name, created_at, is_active)
              VALUES (?, ?, ?, ?, ?, 1)`
           )
-          .bind(bridgeKey, targetEnt, body.org_id || null, appName, now),
+          .bind(bridgeKey, targetEnt, body.unit_id || body.org_id || null, appName, now),
         db
           .prepare(
             `INSERT INTO whitedesk_apps (app_id, enterprise_blind_id, name, is_active, created_at)
              VALUES (?, ?, ?, 1, ?)
-             ON CONFLICT(app_id) DO NOTHING`
+             ON CONFLICT(enterprise_blind_id, app_id) DO NOTHING`
           )
           .bind(appId, targetEnt, appName, now),
       ]);
@@ -1719,41 +1810,38 @@ export async function handleAuthorityAndStationRoutes(params: {
       if (!ticketId || !entId) {
         return jsonRes({ success: false, error: 'ticket_id and enterprise_blind_id required' }, 400, corsHeaders);
       }
+      // Only a member rates, only an admin of the same enterprise is rated, and nobody rates himself
+      const rated = canCallerAccessTenant(caller, entId, false) && adminId !== caller.blindId
+        ? await db
+            .prepare('SELECT 1 AS ok FROM whitedesk_admins WHERE (blind_id = ? OR white_id = ?) AND enterprise_blind_id = ?')
+            .bind(adminId, adminId, entId)
+            .first()
+        : null;
+      if (!rated) return jsonRes({ success: false, error: 'Forbidden' }, 403, corsHeaders);
       await db
         .prepare(
-          `INSERT INTO whitedesk_ticket_ratings (ticket_id, enterprise_blind_id, admin_blind_id, score, feedback_note, org_id, created_at)
+          `INSERT INTO whitedesk_ticket_ratings (ticket_id, enterprise_blind_id, admin_blind_id, score, feedback_note, unit_id, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(ticket_id) DO UPDATE SET score = excluded.score, feedback_note = excluded.feedback_note`
+           ON CONFLICT(enterprise_blind_id, ticket_id) DO UPDATE SET score = excluded.score, feedback_note = excluded.feedback_note`
         )
-        .bind(ticketId, entId, adminId, score, note, body.org_id || null, Date.now())
+        .bind(ticketId, entId, adminId, score, note, body.unit_id || body.org_id || null, Date.now())
         .run();
       return jsonRes({ success: true }, 200, corsHeaders);
     }
 
     if (method === 'GET') {
-      const requestedEnt = String(
-        url.searchParams.get('enterprise_blind_id') || caller.adminEnterpriseBlindId || ''
-      ).trim();
-      const isAll = requestedEnt === 'all' && caller.isActiveAdmin && caller.role === 'founder';
-      if (!isAll && !canCallerAccessTenant(caller, requestedEnt, true)) {
+      const requestedEnt = resolveListEnterprise(caller, url.searchParams.get('enterprise_blind_id'));
+      if (!canCallerAccessTenant(caller, requestedEnt, true)) {
         return jsonRes({ success: false, error: 'Forbidden' }, 403, corsHeaders);
       }
       const [ratingsRes, adminsRes] = await Promise.all([
-        isAll
-          ? db
+        db
               .prepare(
-                'SELECT admin_blind_id, score, feedback_note, org_id, created_at FROM whitedesk_ticket_ratings ORDER BY created_at DESC'
-              )
-              .all<any>()
-          : db
-              .prepare(
-                'SELECT admin_blind_id, score, feedback_note, org_id, created_at FROM whitedesk_ticket_ratings WHERE enterprise_blind_id = ? ORDER BY created_at DESC'
+                'SELECT admin_blind_id, score, feedback_note, unit_id, created_at FROM whitedesk_ticket_ratings WHERE enterprise_blind_id = ? ORDER BY created_at DESC'
               )
               .bind(requestedEnt)
               .all<any>(),
-        isAll
-          ? db.prepare('SELECT white_id, blind_id, alias, role, is_active FROM whitedesk_admins').all<any>()
-          : db
+        db
               .prepare(
                 'SELECT white_id, blind_id, alias, role, is_active FROM whitedesk_admins WHERE enterprise_blind_id = ?'
               )

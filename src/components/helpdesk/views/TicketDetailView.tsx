@@ -17,6 +17,8 @@ import {
 } from 'react-native';
 import {
   ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Edit3,
   X,
   Camera,
@@ -52,6 +54,7 @@ import {
   File as FileIcon,
 } from 'lucide-react-native';
 import { HelpDeskTicket, HelpDeskMessage, TicketStatus, OrgEntry, helpDeskService } from '../../../services/helpDeskService';
+import { ticketOutbox } from '../../../services/helpdesk/ticketOutbox';
 import { piiSanitizer } from '../../../services/piiSanitizer';
 import { WhiteDeskCrypto } from '../../../whitedesk-sdk';
 import { AdminBadge, tierFromRole, tierFromCategory } from '../AdminBadge';
@@ -60,7 +63,7 @@ import { isImageFile, getFileMimeType, getFileCategory, FileCategory } from '../
 import { formatDisplayBlindId } from '../utils/helpdeskFormatters';
 import { remoteDesktopService, RemoteDesktopSession } from '../../../services/remoteDesktopService';
 import { i18nService } from '../../../services/i18nService';
-import { TenantLogo } from '../../TenantLogo';
+import { buttonThemeService, ButtonTheme } from '../../../services/helpdesk/buttonThemeService';
 
 // M3 MIME Tinted Ek Kutusu Standardı · Köşe 10px · Dolgu %3.0 · Kenarlık %9.5 · Metin #1E293B
 type MimeTint = { color: string; rgb: string; Icon: React.ComponentType<any> };
@@ -127,8 +130,6 @@ interface TicketDetailViewProps {
   formatTicketDate: (ts: number, showTime?: boolean) => string;
   getCategoryLabel: (cat?: string) => string;
   showResolutionCheck?: boolean;
-  isAutoClosed?: boolean;
-  isSecondReminder?: boolean;
   onResolutionClose?: () => void;
   onResolutionAsk?: () => void;
   onBack: () => void;
@@ -188,6 +189,7 @@ interface TicketDetailViewProps {
   onTakeOverTicket?: (ticket: HelpDeskTicket) => void;
   tenantLogoUri?: string | null;
   orgsList?: OrgEntry[];
+  buttonTheme?: ButtonTheme;
 }
 
 export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
@@ -260,10 +262,21 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
   setRejectReason,
   onConfirmReject,
   onTriggerWhisperAt,
-  tenantLogoUri = null,
   orgsList,
+  buttonTheme,
 }) => {
   const t = getLabel;
+  const theme = buttonTheme || buttonThemeService.getDefaultTheme();
+  const primaryHex = theme.primaryHex || '#1F6CE7';
+  const primaryTintHex = theme.primaryTintHex || '#DBEAFE';
+  const sendBtnHex = theme.ticket?.bg || primaryHex;
+  const adminBubble = theme.adminBubble || { bg: primaryHex, text: '#FFFFFF', border: 'transparent' };
+  const userBubble = theme.userBubble || { bg: '#F1F5F9', text: '#0F172A', border: '#E2E8F0' };
+  const [headerInfoExpanded, setHeaderInfoExpanded] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    setHeaderInfoExpanded(false);
+  }, [selectedTicket?.id]);
   const [rdSession, setRdSession] = React.useState<RemoteDesktopSession | null>(
     remoteDesktopService.getSession()
   );
@@ -505,46 +518,33 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
   );
 
   const renderStatusPill = (status: TicketStatus) => {
-    if (status === 'revoked') {
-      return (
-        <View style={styles.pillRevoked}>
-          <Text style={styles.pillRevokedText}>{getLabel('helpdesk.in_pool')}</Text>
-        </View>
-      );
-    }
-    if (status === 'answered') {
-      return (
-        <View style={styles.pillAnswered}>
-          <Text style={styles.pillAnsweredText}>{getLabel('helpdesk.filterAnswered')}</Text>
-        </View>
-      );
-    }
-    if (status === 'closed') {
-      return (
-        <View style={styles.pillClosed}>
-          <Text style={styles.pillClosedText}>{getLabel('helpdesk.filterClosed')}</Text>
-        </View>
-      );
-    }
+    const labelText =
+      status === 'revoked'
+        ? getLabel('helpdesk.in_pool')
+        : status === 'answered'
+          ? getLabel('helpdesk.filterAnswered')
+          : status === 'closed'
+            ? getLabel('helpdesk.filterClosed')
+            : getLabel('helpdesk.filterOpen');
     return (
-      <View style={styles.pillOpen}>
-        <Text style={styles.pillOpenText}>{getLabel('helpdesk.filterOpen')}</Text>
+      <View style={styles.headerStatusPill}>
+        <Text style={styles.headerStatusPillText}>{labelText}</Text>
       </View>
     );
   };
 
-  // Resolve top bar unit/category & metadata strip creator/representative
+  // Resolve top bar unit/category
   const effectiveCategory = selectedTicket.is_discussion ? 'discussion' : selectedTicket.category;
   const headerBadgeTier = tierFromCategory(effectiveCategory);
 
   const orgOrCategorySub = React.useMemo(() => {
-    const rawOrg = (selectedTicket.org_id || '').trim();
+    const rawOrg = (selectedTicket.unit_id || '').trim();
     if (rawOrg && rawOrg.toLowerCase() !== 'default' && rawOrg !== 'all') {
-      const matchedOrg = orgsList?.find((o) => o.org_id.toLowerCase() === rawOrg.toLowerCase());
+      const matchedOrg = orgsList?.find((o) => o.unit_id.toLowerCase() === rawOrg.toLowerCase());
       return matchedOrg?.name || rawOrg;
     }
     return getCategoryLabel(selectedTicket.category) || '';
-  }, [selectedTicket.org_id, selectedTicket.category, orgsList, getCategoryLabel]);
+  }, [selectedTicket.unit_id, selectedTicket.category, orgsList, getCategoryLabel]);
 
   const { creatorText, representativeText } = React.useMemo(() => {
     const rawCreatorName = (selectedTicket.user_alias || (selectedTicket as any).user_name || '').trim();
@@ -568,7 +568,7 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
       Boolean(selectedTicket.transfer_target_blind_id) ||
       ((selectedTicket as any).escalation_stage && (selectedTicket as any).escalation_stage > 0);
 
-    let rText = getLabel('helpdesk.in_pool');
+    let rText = getLabel('helpdesk.support_specialist');
     if (hasChanged) {
       const targetBlind =
         newBlind && newBlind !== 'unassigned'
@@ -578,67 +578,124 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
             : '';
       if (targetBlind) {
         rText = formatDisplayBlindId(targetBlind);
+      } else if (cleanAdminName) {
+        rText = cleanAdminName;
       }
-    } else {
-      const isPool = !assignedBlind || assignedBlind === 'unassigned';
-      if (!isPool) {
-        if (cleanAdminName) {
-          rText = cleanAdminName;
-        } else if (assignedBlind && assignedBlind !== 'unassigned') {
-          rText = formatDisplayBlindId(assignedBlind);
-        }
-      }
+    } else if (cleanAdminName) {
+      rText = cleanAdminName;
+    } else if (assignedBlind && assignedBlind !== 'unassigned') {
+      rText = formatDisplayBlindId(assignedBlind);
     }
     return { creatorText: cText, representativeText: rText };
   }, [selectedTicket, getLabel]);
 
   return (
-    <View style={[styles.screenContainer, { paddingTop: safeTop + 6 }]}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent={true} />
+    <View style={[styles.screenContainer, { backgroundColor: primaryHex }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
 
-      {/* 1. PRESERVED TOP WHITEDESK / CORPORATE LOGO ON #F4F7FA GROUND */}
-      <View style={styles.groundLogoRow}>
-        {tenantLogoUri ? (
-          <TenantLogo uri={tenantLogoUri} autoSize={true} maxHeight={68} align="left" />
-        ) : (
-          <Text style={styles.logoText} numberOfLines={1} adjustsFontSizeToFit>
-            WhiteDesk
-          </Text>
-        )}
-      </View>
-
-      {/* 2. GROUND ACTION BAR ABOVE MODAL: LEFT BACK (< Destek) + RIGHT CALL/PTT/REMOTE DESKTOP/3-DOT */}
-      <View style={styles.groundActionBar}>
+      {/* 1. COLORED CORPORATE TOP DETAIL HEADER */}
+      <View style={[styles.coloredDetailHeader, { paddingTop: safeTop + 6 }]}>
         <TouchableOpacity
-          style={styles.backNavBtn}
+          style={styles.headerBackCircleBtn}
           onPress={onBack}
-          activeOpacity={0.65}
-          hitSlop={{ top: 14, bottom: 14, left: 14, right: 20 }}
+          activeOpacity={0.75}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityLabel={getLabel('common.back')}
         >
-          <ChevronLeft size={20} color="#475569" strokeWidth={2.3} style={{ marginRight: 3 }} />
-          <Text style={styles.backNavText}>{getLabel('menu.helpDesk')}</Text>
+          <ChevronLeft size={19} color="#FFFFFF" strokeWidth={2.4} />
         </TouchableOpacity>
 
-        <View style={styles.groundRightActions}>
+        <View style={styles.headerTitleCol}>
+          <Text style={styles.headerSubjectTitle} numberOfLines={2}>
+            {piiSanitizer.display(selectedTicket.subject)}
+          </Text>
+
+          <View style={styles.headerSubRow}>
+            <TouchableOpacity
+              style={styles.headerIdLeftRow}
+              onPress={() => setHeaderInfoExpanded((prev) => !prev)}
+              activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 10 }}
+            >
+              <Text style={styles.headerIdSubText} numberOfLines={1}>
+                {selectedTicket.id}
+                {orgOrCategorySub ? ` · ${orgOrCategorySub}` : ''}
+              </Text>
+              <View style={styles.headerExpandChevronWrap}>
+                {headerInfoExpanded ? (
+                  <ChevronUp size={14} color="#FFFFFF" strokeWidth={2.4} />
+                ) : (
+                  <ChevronDown size={14} color="#FFFFFF" strokeWidth={2.4} />
+                )}
+              </View>
+              {headerBadgeTier !== null && (
+                <View style={{ marginLeft: 5 }}>
+                  <AdminBadge tier={headerBadgeTier} size={11} />
+                </View>
+              )}
+              {Boolean(selfDestructInfo.inDestruction || selectedTicket.auto_delete_at || selectedTicket.user_deletion_at) && (
+                <Leaf size={11} color="#A7F3D0" strokeWidth={2.4} style={{ marginLeft: 5, flexShrink: 0 }} />
+              )}
+            </TouchableOpacity>
+
+            {renderStatusPill(selectedTicket.status)}
+          </View>
+
+          {headerInfoExpanded && (
+            <View style={styles.headerExpandedMetaBox}>
+              <View style={styles.headerExpandedMetaRow}>
+                <User size={12} color="rgba(255, 255, 255, 0.85)" strokeWidth={2.2} style={{ marginRight: 5 }} />
+                <Text style={styles.headerExpandedMetaName} numberOfLines={1}>
+                  {creatorText}
+                </Text>
+                <Text style={styles.headerExpandedMetaDate} numberOfLines={1}>
+                  {` · ${formatTicketDate(Number(selectedTicket.created_at), true)}`}
+                </Text>
+              </View>
+              <View style={styles.headerExpandedMetaRow}>
+                <ShieldCheck size={12} color="rgba(255, 255, 255, 0.85)" strokeWidth={2.2} style={{ marginRight: 5 }} />
+                <Text style={styles.headerExpandedMetaName} numberOfLines={1}>
+                  {representativeText}
+                </Text>
+                <Text style={styles.headerExpandedMetaDate} numberOfLines={1}>
+                  {` · ${formatTicketDate(
+                    Number(selectedTicket.assigned_at || selectedTicket.updated_at || selectedTicket.created_at),
+                    true
+                  )}`}
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+      </View>
+
+      {/* 2. ROUNDED 26PX WHITE DETAIL SHEET */}
+      <View
+        style={[
+          styles.detailWhiteSheet,
+          {
+            paddingBottom: keyboardHeight > 0 ? keyboardHeight : Math.max(insetsBottom, 6),
+          },
+        ]}
+      >
+        {/* Top Ceiling Right-Aligned Action Icons with Inset Bottom Divider (Does NOT reach panel edges) */}
+        <View style={styles.sheetTopActionsCeiling}>
           {showVoiceCall && (
             <TouchableOpacity
-              style={[styles.groundActionCircleBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
+              style={styles.ceilingActionCircleBtn}
               onPress={onCallPress}
               activeOpacity={0.72}
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             >
-              <Phone size={15} color="#15803D" strokeWidth={2.2} />
+              <Phone size={15} color={primaryHex} strokeWidth={2.2} />
             </TouchableOpacity>
           )}
 
           {showPushToTalk && (
             <TouchableOpacity
               style={[
-                styles.groundActionCircleBtn,
-                {
-                  backgroundColor: isPttActive ? '#CCFBF1' : '#F0FDFA',
-                  borderColor: isPttActive ? '#0F766E' : '#99F6E4',
-                },
+                styles.ceilingActionCircleBtn,
+                isPttActive && { backgroundColor: '#CCFBF1' },
               ]}
               onPress={onPttPress}
               onPressIn={onPttPressIn}
@@ -646,18 +703,15 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
               activeOpacity={0.72}
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             >
-              <Mic size={15} color="#0F766E" strokeWidth={2.2} />
+              <Mic size={15} color={isPttActive ? '#0F766E' : primaryHex} strokeWidth={2.2} />
             </TouchableOpacity>
           )}
 
           {isAdmin && showRemoteDesktop && !isClosed && (
             <TouchableOpacity
               style={[
-                styles.groundActionCircleBtn,
-                {
-                  backgroundColor: rdSession?.status === 'active' ? '#DBEAFE' : '#EFF6FF',
-                  borderColor: rdSession?.status === 'active' ? '#2563EB' : '#BFDBFE',
-                },
+                styles.ceilingActionCircleBtn,
+                rdSession?.status === 'active' && { backgroundColor: primaryTintHex },
               ]}
               onPress={() => {
                 if (onRemoteDesktopPress) {
@@ -677,19 +731,13 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
               activeOpacity={0.72}
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             >
-              <Monitor size={15} color="#2563EB" strokeWidth={2.2} />
+              <Monitor size={15} color={primaryHex} strokeWidth={2.2} />
             </TouchableOpacity>
           )}
 
           {(onTicketMenuPress || onMainMenuPress) && (
             <TouchableOpacity
-              style={[
-                styles.groundActionCircleBtn,
-                {
-                  backgroundColor: '#F8FAFC',
-                  borderColor: '#E2E8F0',
-                },
-              ]}
+              style={styles.ceilingActionCircleBtn}
               onPress={(e) => {
                 if (onTicketMenuPress && selectedTicket) {
                   onTicketMenuPress(selectedTicket, e.nativeEvent?.pageY);
@@ -705,77 +753,6 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                 color={selfDestructInfo.inDestruction ? '#10B981' : '#475569'}
                 strokeWidth={2.2}
               />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
-      {/* 3. WHITEPDF M3 DETAIL MODAL CARD */}
-      <View
-        style={[
-          styles.detailModalCard,
-          {
-            marginBottom: keyboardHeight > 0 ? keyboardHeight + 6 : Math.max(insetsBottom, 10),
-          },
-        ]}
-      >
-        {/* A. Compact M3 Top Bar Inside White Modal */}
-        <View style={styles.mobDetailTopBar}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.mobDetailSubjectTitle} numberOfLines={1}>
-              {piiSanitizer.sanitize(selectedTicket.subject).sanitizedText}
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-              <Text style={styles.mobDetailIdSub} numberOfLines={1}>
-                {selectedTicket.id}
-                {orgOrCategorySub ? ` · ${orgOrCategorySub}` : ''}
-              </Text>
-              {headerBadgeTier !== null && (
-                <View style={{ marginLeft: 5 }}>
-                  <AdminBadge tier={headerBadgeTier} size={11} />
-                </View>
-              )}
-            </View>
-          </View>
-
-          {renderStatusPill(selectedTicket.status)}
-        </View>
-
-        {/* B. Slim Metadata Banner (#EAEFF5) */}
-        <View style={styles.mobDetailMetaStrip}>
-          <View style={styles.mobDetailMetaLeft}>
-            <User size={11} color="#64748B" strokeWidth={2.2} style={{ marginRight: 3, flexShrink: 0 }} />
-            <Text style={styles.mobDetailMetaCreator} numberOfLines={1}>
-              {creatorText}
-            </Text>
-            <Text style={styles.mobDetailMetaDot}> · </Text>
-            <Text style={styles.mobDetailMetaDate} numberOfLines={1}>
-              {formatTicketDate(Number(selectedTicket.created_at), true)}
-            </Text>
-            <Text style={styles.mobDetailMetaDot}> · </Text>
-            <ShieldCheck size={11} color="#2563EB" strokeWidth={2.2} style={{ marginRight: 3, flexShrink: 0 }} />
-            <Text style={styles.mobDetailMetaRep} numberOfLines={1}>
-              {representativeText}
-            </Text>
-            {Boolean(selfDestructInfo.inDestruction || selectedTicket.auto_delete_at) && (
-              <Leaf size={11} color="#10B981" strokeWidth={2.3} style={{ marginLeft: 4, flexShrink: 0 }} />
-            )}
-          </View>
-
-          {selectedTicket.status !== 'revoked' && (
-            <TouchableOpacity
-              onPress={onToggleStatus}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              activeOpacity={0.7}
-            >
-              <Text
-                style={[
-                  styles.mobDetailStatusToggleText,
-                  isClosed && { color: '#2563EB' },
-                ]}
-              >
-                {isClosed ? getLabel('helpdesk.filterOpen') : getLabel('common.close')}
-              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -893,10 +870,8 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
               const isEditingThis = editingMessage?.id === msg.id;
 
               let senderLabel = '';
-              if (isMine) {
-                senderLabel = getLabel('helpdesk.me_sender');
-              } else if (!msg.is_admin) {
-                const rawAlias = msg.sender_alias?.trim();
+              if (!msg.is_admin) {
+                const rawAlias = (msg.sender_alias || (isMine ? customAlias : '') || '').trim();
                 const lowerAlias = rawAlias ? rawAlias.toLowerCase() : '';
                 const isGeneric =
                   !rawAlias ||
@@ -908,7 +883,7 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                   rawAlias.length >= 30;
                 senderLabel = isGeneric ? getLabel('helpdesk.user') : rawAlias;
               } else {
-                const rawAlias = msg.sender_alias?.trim();
+                const rawAlias = (msg.sender_alias || (isMine ? customAlias : '') || '').trim();
                 const lowerAlias = rawAlias ? rawAlias.toLowerCase() : '';
                 const isGeneric =
                   !rawAlias ||
@@ -917,7 +892,6 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                   lowerAlias === getLabel('helpdesk.admin_role_short').toLowerCase() ||
                   lowerAlias === getLabel('helpdesk.support_fallback').toLowerCase() ||
                   lowerAlias.includes('thewhite') ||
-                  lowerAlias.includes('whitecosmos') ||
                   lowerAlias.includes('global admin') ||
                   lowerAlias.includes('küresel yönetici') ||
                   lowerAlias.includes('genel yönetici') ||
@@ -926,6 +900,24 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                   rawAlias.length >= 30;
                 senderLabel = isGeneric ? getLabel('helpdesk.admin_role_short') : rawAlias;
               }
+
+              const roleBubbleTheme = msg.is_admin ? adminBubble : userBubble;
+              const isDarkBubble = !msg.is_whisper && !isEditingThis && roleBubbleTheme.text === '#FFFFFF';
+              const bubbleBgColor = isEditingThis
+                ? primaryTintHex
+                : msg.is_whisper
+                  ? '#F5F3FF'
+                  : roleBubbleTheme.bg;
+              const bubbleBorderColor = isEditingThis
+                ? primaryHex
+                : msg.is_whisper
+                  ? '#DDD6FE'
+                  : roleBubbleTheme.border;
+              const bubbleTextColor = isEditingThis
+                ? '#0F172A'
+                : msg.is_whisper
+                  ? '#1E293B'
+                  : roleBubbleTheme.text;
 
               const msgAttachments: AttachedFile[] = parsedAttachmentsByMsgId.get(msg.id) || [];
               const mMetrics = msgAttScrollMetrics[msg.id];
@@ -941,39 +933,51 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                   key={msg.id}
                   style={isMine ? styles.m3MsgOuterMine : styles.m3MsgOuterOther}
                 >
-                  {/* Outer Sender + Time Row */}
-                  <View style={styles.m3MsgMetaRow}>
-                    <Text
-                      style={[
-                        styles.m3MsgSenderText,
-                        isMine && { color: '#2563EB' },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {senderLabel}
-                    </Text>
-                    {msg.is_admin && !isMine && (() => {
-                      const tier = tierFromRole(msg.is_admin, msg.sender_role);
-                      return tier !== null ? (
-                        <View style={{ marginLeft: 3 }}>
-                          <AdminBadge tier={tier} size={11} />
-                        </View>
-                      ) : null;
-                    })()}
-                    <Text style={styles.m3MsgTimeText}>
-                      {` · ${formatTicketDate(msg.created_at, true)}`}
-                    </Text>
-                  </View>
-
-                  {/* M3 Chat Bubble */}
+                  {/* Chat Bubble: Sharp Top-Right (Mine) or Sharp Top-Left (Other) + Inner Top Sender & Time Row */}
                   <View
                     style={[
                       styles.m3BubbleBase,
                       isMine ? styles.m3BubbleMine : styles.m3BubbleOther,
+                      {
+                        backgroundColor: bubbleBgColor,
+                        borderWidth: bubbleBorderColor !== 'transparent' ? 1 : 0,
+                        borderColor: bubbleBorderColor !== 'transparent' ? bubbleBorderColor : 'transparent',
+                      },
                       msgAttachments.length > 0 && { width: '86%' },
-                      isEditingThis && styles.m3BubbleEditing,
+                      isEditingThis && { borderWidth: 1.5, borderColor: primaryHex },
                     ]}
                   >
+                    {/* Inner Top Row: Role/Name Left + Time Right */}
+                    <View style={styles.bubbleInnerHeaderRow}>
+                      <View style={styles.bubbleInnerSenderWrap}>
+                        <Text
+                          style={[
+                            styles.bubbleInnerSenderText,
+                            { color: bubbleTextColor, opacity: isDarkBubble ? 0.92 : 0.78 },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {senderLabel}
+                        </Text>
+                        {msg.is_admin && (() => {
+                          const tier = tierFromRole(msg.is_admin, msg.sender_role);
+                          return tier !== null ? (
+                            <View style={{ marginLeft: 4 }}>
+                              <AdminBadge tier={tier} size={11} />
+                            </View>
+                          ) : null;
+                        })()}
+                      </View>
+                      <Text
+                        style={[
+                          styles.bubbleInnerTimeText,
+                          { color: bubbleTextColor, opacity: isDarkBubble ? 0.78 : 0.58 },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {formatTicketDate(msg.created_at, true)}
+                      </Text>
+                    </View>
                     {/* Whisper Badge */}
                     {msg.is_whisper && (
                       <View style={styles.whisperBadgeRow}>
@@ -1047,8 +1051,14 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                                   }
                                 }}
                               >
-                                <Text style={styles.m3BubbleBodyText} selectable={!canEdit}>
-                                  {piiSanitizer.sanitize(mainText.trim()).sanitizedText}
+                                <Text
+                                  style={[
+                                    styles.m3BubbleBodyText,
+                                    { color: bubbleTextColor },
+                                  ]}
+                                  selectable={!canEdit}
+                                >
+                                  {piiSanitizer.display(mainText.trim())}
                                 </Text>
                               </TouchableOpacity>
                             )}
@@ -1068,7 +1078,7 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                               </View>
                               {detailLines.map((line, lIdx) => (
                                 <Text key={`det_${lIdx}`} style={styles.customFieldsBubbleLine}>
-                                  {piiSanitizer.sanitize(line.replace(/^•\s*/, '• ')).sanitizedText}
+                                  {piiSanitizer.display(line.replace(/^•\s*/, '• '))}
                                 </Text>
                               ))}
                             </View>
@@ -1091,12 +1101,24 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                             }
                           }}
                         >
-                          <Text style={styles.m3BubbleBodyText} selectable={!canEdit}>
-                            {piiSanitizer.sanitize(msg.message).sanitizedText}
+                          <Text
+                            style={[
+                              styles.m3BubbleBodyText,
+                              { color: bubbleTextColor },
+                            ]}
+                            selectable={!canEdit}
+                          >
+                            {piiSanitizer.display(msg.message)}
                           </Text>
                         </TouchableOpacity>
                       );
                     })()}
+
+                    {isMine && ticketOutbox.stateOf(msg.id) && (
+                      <Text style={{ fontSize: 11, fontStyle: 'italic', color: bubbleTextColor, opacity: 0.8, marginTop: 4 }}>
+                        {getLabel(`helpdesk.message_state.${ticketOutbox.stateOf(msg.id)}`)}
+                      </Text>
+                    )}
 
                     {/* M3 MIME Tinted Ek Kutuları (Okuma Modu · 4 kutu görünür + kaydırma) */}
                     {msgAttachments.length > 0 && (
@@ -1149,8 +1171,12 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                                   styles.mimeChip,
                                   {
                                     width: msgChipW,
-                                    backgroundColor: `rgba(${tint.rgb}, 0.030)`,
-                                    borderColor: `rgba(${tint.rgb}, 0.095)`,
+                                    backgroundColor: isDarkBubble
+                                      ? 'rgba(255, 255, 255, 0.94)'
+                                      : `rgba(${tint.rgb}, 0.030)`,
+                                    borderColor: isDarkBubble
+                                      ? 'rgba(255, 255, 255, 0.96)'
+                                      : `rgba(${tint.rgb}, 0.095)`,
                                   },
                                 ]}
                                 onPress={() => {
@@ -1281,7 +1307,7 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                   >
                     <Cpu size={18} color="#0D9488" strokeWidth={2} />
                     <Text style={[styles.mobAttachGridTileText, { color: '#0F766E' }]} numberOfLines={1}>
-                      {getLabel('diagnostics.title')}
+                      {getLabel('helpdesk.diagnostics.title')}
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -1415,7 +1441,7 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                         >
                           <TintIcon size={14} color={tint.color} strokeWidth={2} />
                           <Text style={styles.mimeChipName} numberOfLines={1} ellipsizeMode="tail">
-                            {getLabel('diagnostics.title')}
+                            {getLabel('helpdesk.diagnostics.title')}
                           </Text>
                           <TouchableOpacity
                             onPress={() => setAttachDiagnostics(false)}
@@ -1449,7 +1475,7 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                 <TouchableOpacity
                   style={[
                     styles.mobPlusCircleBtn,
-                    attachPopoverOpen && { backgroundColor: '#DBEAFE' },
+                    { backgroundColor: primaryTintHex },
                   ]}
                   onPress={() => {
                     if (!attachPopoverOpen) Keyboard.dismiss();
@@ -1457,13 +1483,13 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                   }}
                   activeOpacity={0.78}
                 >
-                  <Plus size={20} color="#2563EB" strokeWidth={2.3} />
+                  <Plus size={20} color={primaryHex} strokeWidth={2.3} />
                 </TouchableOpacity>
 
                 <View
                   style={[
                     styles.mobReplyInputPill,
-                    replyFocused && styles.mobReplyInputPillFocused,
+                    replyFocused && [styles.mobReplyInputPillFocused, { borderColor: primaryHex }],
                     isTransferMode && { borderColor: '#10B981', backgroundColor: '#FFFFFF' },
                   ]}
                 >
@@ -1506,7 +1532,7 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
                 <TouchableOpacity
                   style={[
                     styles.mobSendCircleBtn,
-                    replyReady && styles.mobSendCircleBtnActive,
+                    replyReady && { backgroundColor: sendBtnHex },
                     isTransferMode && replyReady && { backgroundColor: '#10B981' },
                   ]}
                   onPress={isTransferMode ? onSendTransfer : onReplyTicket}
@@ -1750,198 +1776,130 @@ export const TicketDetailView: React.FC<TicketDetailViewProps> = ({
 const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
-    backgroundColor: '#F4F7FA',
+    backgroundColor: '#1F6CE7',
   },
-  groundLogoRow: {
-    paddingHorizontal: 10,
-    paddingTop: 2,
-    paddingBottom: 4,
-    width: '100%',
+  coloredDetailHeader: {
+    flexDirection: 'row',
     alignItems: 'flex-start',
-  },
-  logoText: {
-    fontSize: 52,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -1.8,
-    fontFamily: 'Arial Black',
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.18)',
-    textShadowOffset: { width: 0, height: 2.5 },
-    textShadowRadius: 4.5,
-  },
-  groundActionBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingBottom: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
     width: '100%',
   },
-  backNavBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  backNavText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    letterSpacing: -0.2,
-  },
-  groundRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  groundActionCircleBtn: {
+  headerBackCircleBtn: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
+    marginRight: 11,
+    marginTop: 1,
+    flexShrink: 0,
   },
-  detailModalCard: {
+  headerTitleCol: {
     flex: 1,
-    marginHorizontal: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    overflow: 'hidden',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.06,
-    shadowRadius: 18,
-    elevation: 4,
+    minWidth: 0,
   },
-  mobDetailTopBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEF2F6',
+  headerSubjectTitle: {
+    fontSize: 15.5,
+    fontFamily: 'Inter-SemiBold',
+    color: '#FFFFFF',
+    lineHeight: 21,
+    letterSpacing: -0.2,
   },
-  mobDetailSubjectTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  mobDetailIdSub: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-  },
-  mobDetailMetaStrip: {
+  headerSubRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: '#EAEFF5',
-    borderBottomWidth: 1,
-    borderBottomColor: '#DCE4EE',
+    marginTop: 5,
+    gap: 8,
   },
-  mobDetailMetaLeft: {
+  headerIdLeftRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 8,
-    overflow: 'hidden',
+    minWidth: 0,
   },
-  mobDetailMetaCreator: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#475569',
+  headerIdSubText: {
+    fontSize: 12,
+    fontFamily: 'Inter-Medium',
+    color: 'rgba(255, 255, 255, 0.88)',
     flexShrink: 1,
   },
-  mobDetailMetaDot: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '700',
-  },
-  mobDetailMetaDate: {
-    fontSize: 11,
-    color: '#64748B',
+  headerExpandChevronWrap: {
+    marginLeft: 5,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
     flexShrink: 0,
   },
-  mobDetailMetaRep: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#2563EB',
+  headerExpandedMetaBox: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.18)',
+    gap: 4,
+  },
+  headerExpandedMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerExpandedMetaName: {
+    fontSize: 12,
+    fontFamily: 'Inter-SemiBold',
+    color: '#FFFFFF',
     flexShrink: 1,
   },
-  mobDetailStatusToggleText: {
+  headerExpandedMetaDate: {
     fontSize: 11.5,
-    fontWeight: '700',
-    color: '#DC2626',
+    fontFamily: 'Inter-Regular',
+    color: 'rgba(255, 255, 255, 0.82)',
+    flexShrink: 0,
   },
-  pillOpen: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
+  headerStatusPill: {
     paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 12,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.20)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    flexShrink: 0,
   },
-  pillOpenText: {
+  headerStatusPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#1D4ED8',
-    letterSpacing: -0.1,
+    color: '#FFFFFF',
   },
-  pillAnswered: {
+  detailWhiteSheet: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    overflow: 'hidden',
+  },
+  sheetTopActionsCeiling: {
+    marginHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 12,
+    justifyContent: 'flex-end',
+    gap: 8,
   },
-  pillAnsweredText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#15803D',
-    letterSpacing: -0.1,
-  },
-  pillClosed: {
-    flexDirection: 'row',
+  ceilingActionCircleBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 12,
-  },
-  pillClosedText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
-    letterSpacing: -0.1,
-  },
-  pillRevoked: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 12,
-  },
-  pillRevokedText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#D97706',
-    letterSpacing: -0.1,
+    justifyContent: 'center',
   },
   rootConfidentialBanner: {
     flexDirection: 'row',
@@ -2081,24 +2039,48 @@ const styles = StyleSheet.create({
   },
   m3BubbleBase: {
     maxWidth: '86%',
+    minWidth: '46%',
     paddingVertical: 10,
     paddingHorizontal: 13,
   },
   m3BubbleMine: {
-    backgroundColor: '#EAF2FA',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 6,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
+    backgroundColor: '#1F6CE7',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 4,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
   },
   m3BubbleOther: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.95)',
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 20,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
+    borderColor: '#E2E8F0',
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 16,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+  },
+  bubbleInnerHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 4,
+  },
+  bubbleInnerSenderWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  bubbleInnerSenderText: {
+    fontSize: 11,
+    fontFamily: 'Inter-SemiBold',
+    flexShrink: 1,
+  },
+  bubbleInnerTimeText: {
+    fontSize: 10.5,
+    fontFamily: 'Inter-Regular',
+    flexShrink: 0,
   },
   m3BubbleEditing: {
     borderWidth: 1.5,
@@ -2107,7 +2089,8 @@ const styles = StyleSheet.create({
   },
   m3BubbleBodyText: {
     fontSize: 13.5,
-    lineHeight: 19,
+    fontFamily: 'Inter-Regular',
+    lineHeight: 19.5,
     color: '#0F172A',
   },
   whisperBadgeRow: {

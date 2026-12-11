@@ -1,8 +1,10 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
 import { HelpDeskModalsContainerProps } from '../modals/HelpDeskModalsContainer';
+import { CryptoService } from '../../../services/cryptoService';
 import { SafeSecureStore } from '../../../services/storageService';
 import { helpDeskService, TenantLicenseData } from '../../../services/helpDeskService';
+import { mergeAdvancedFeaturesConfig } from '../../../services/helpdesk/featurePolicyResolver';
 import { i18nService } from '../../../services/i18nService';
 import { AdvancedFeaturesConfig, UserAdvancedPreferences } from '../types';
 
@@ -74,10 +76,6 @@ export interface UseHelpDeskModalsPropsOptions {
   pendingApprovals: any[];
   setPendingApprovals: (a: any[]) => void;
   tenantsList: any[];
-  identityModalVisible: boolean;
-  setIdentityModalVisible: (val: boolean) => void;
-  identityInput: string;
-  setIdentityInput: (val: string) => void;
   filterModalVisible: boolean;
   setFilterModalVisible: (val: boolean) => void;
   sdkIntegrationVisible: boolean;
@@ -165,10 +163,6 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
     pendingApprovals,
     setPendingApprovals,
     tenantsList,
-    identityModalVisible,
-    setIdentityModalVisible,
-    identityInput,
-    setIdentityInput,
     filterModalVisible,
     setFilterModalVisible,
     sdkIntegrationVisible,
@@ -185,19 +179,20 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
     tenantStats,
   } = options;
 
-  const handleSignOut = useCallback(() => {
+  const handleSignOut = useCallback(async () => {
+    const recoverySaved = await CryptoService.isRecoverySaved().catch(() => false);
     setConfirmSheet({
       visible: true,
       title: getLabel('helpdesk.sign_out_title'),
-      description: getLabel('helpdesk.sign_out_desc'),
+      description: recoverySaved ? getLabel('helpdesk.sign_out_desc') : getLabel('profile.recovery.sign_out_warning'),
       actionText: getLabel('helpdesk.sign_out_btn'),
       actionColor: '#EF4444',
       onAction: async () => {
-        await SafeSecureStore.deleteItemAsync('inwhite_is_registered');
-        await SafeSecureStore.deleteItemAsync('inwhite_id');
-        await SafeSecureStore.deleteItemAsync('inwhite_mnemonic');
-        await SafeSecureStore.deleteItemAsync('inwhite_private_key');
-        await SafeSecureStore.deleteItemAsync('inwhite_public_key');
+        await helpDeskService.clearAdminBreakStatus();
+        // Also forgets the identity held in memory: otherwise the next login would sign with the old one
+        await CryptoService.clearAllData();
+        await SafeSecureStore.deleteItemAsync('whitedesk_own_unit_name');
+        await SafeSecureStore.deleteItemAsync('whitedesk_alias_unsent');
         await SafeSecureStore.deleteItemAsync('inwhite_helpdesk_admin_role');
         await SafeSecureStore.deleteItemAsync('inwhite_helpdesk_admin_enterprise_name');
         await SafeSecureStore.deleteItemAsync('inwhite_helpdesk_admin_enterprise_blind_id');
@@ -210,13 +205,6 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
       onCancel: () => setConfirmSheet((prev: any) => ({ ...prev, visible: false })),
     });
   }, [getLabel, navigation, setConfirmSheet]);
-
-  const handleIdentitySave = useCallback(async () => {
-    const trimmed = identityInput.trim();
-    await helpDeskService.setCustomAlias(ownWhiteId, trimmed, isAdmin);
-    setCustomAlias(trimmed || null);
-    setIdentityModalVisible(false);
-  }, [identityInput, ownWhiteId, isAdmin, setCustomAlias, setIdentityModalVisible]);
 
   const handleSaveCustomAlias = useCallback(async (alias: string) => {
     const trimmed = alias.trim();
@@ -247,7 +235,7 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
   const handleApproveWithConfirm = useCallback((appr: any) => {
     const isDeleteReq = appr.type === 'delete_app' || appr.type === 'delete_org';
     if (isDeleteReq) {
-      const targetName = appr.type === 'delete_app' ? formatAppId(appr.target_app_id || '') : (appr.target_org_id || '');
+      const targetName = appr.type === 'delete_app' ? formatAppId(appr.target_app_id || '') : (appr.target_unit_id || '');
       setConfirmSheet({
         visible: true,
         title: getLabel('helpdesk.confirmDeleteApprovalTitle'),
@@ -270,10 +258,11 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
     setSavingAdvancedConfig(true);
     try {
       const targetId = activeEnterpriseBlindId || 'default';
-      const ok = await helpDeskService.updateAdvancedFeaturesConfig(targetId, newConfig);
-      if (ok) {
-        setAdvancedFeaturesConfig(newConfig);
+      const result = await helpDeskService.saveAdvancedFeaturesConfig(targetId, newConfig);
+      if (result === 'saved') {
+        setAdvancedFeaturesConfig(mergeAdvancedFeaturesConfig(newConfig));
       }
+      return result;
     } finally {
       setSavingAdvancedConfig(false);
     }
@@ -295,7 +284,6 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
   }, []);
 
   const [profileModalVisible, setProfileModalVisible] = useState(false);
-  const [workStatusModalVisible, setWorkStatusModalVisible] = useState(false);
   const [licenseModalVisible, setLicenseModalVisible] = useState(false);
 
   const handleRequireLiveLicense = useCallback(() => {
@@ -454,8 +442,6 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
     setProfileModalVisible,
     onSaveCustomAlias: handleSaveCustomAlias,
 
-    workStatusModalVisible,
-    setWorkStatusModalVisible,
 
     licenseModalVisible,
     setLicenseModalVisible,
@@ -504,8 +490,10 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
 
     editTenantNameInput: station.editTenantNameInput,
     setEditTenantNameInput: station.setEditTenantNameInput,
+    editTenantDescInput: station.editTenantDescInput,
+    setEditTenantDescInput: station.setEditTenantDescInput,
     onSaveEnterpriseName: station.handleSaveEnterpriseName,
-    allowNameEntry: station.allowNameEntry,
+    allowNameEntry: options.advancedFeaturesConfig?.allowNameEntry === true,
     onToggleAllowNameEntry: station.handleToggleAllowNameEntry,
     loginIssueEnabled: station.loginIssueEnabled,
     onToggleLoginIssue: station.handleToggleLoginIssue,
@@ -592,12 +580,6 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
     setNewCatEnInput: station.setNewCatEnInput,
     onAddCustomCategorySubmit: station.handleAddCustomCategorySubmit,
 
-    identityModalVisible,
-    setIdentityModalVisible,
-    identityInput,
-    setIdentityInput,
-    onIdentitySave: handleIdentitySave,
-
     filterModalVisible,
     setFilterModalVisible,
     filterTenantBlindId: ticketState.filterTenantBlindId,
@@ -652,6 +634,8 @@ export function useHelpDeskModalsProps(options: UseHelpDeskModalsPropsOptions): 
     onStartTransfer: ticketState.handleStartTransfer,
     onCancelTransfer: ticketState.handleCancelTransfer,
     onTakeOverTicket: ticketState.handleTakeOverTicket,
+    onMarkResolved: ticketState.handleMarkResolved,
+    onViewReceipt: ticketState.handleViewReceipt,
 
     ticketOrgAssignModalVisible: governance.ticketOrgAssignModalVisible,
     setTicketOrgAssignModalVisible: governance.setTicketOrgAssignModalVisible,

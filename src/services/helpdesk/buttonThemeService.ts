@@ -6,377 +6,430 @@ export interface ButtonThemeItem {
   border: string;
 }
 
+export type ThemeEditTargetKey = 'theme' | 'disc' | 'radio' | 'ticket' | 'adminBubble' | 'userBubble';
+
+export interface ThemeTargetSlotConfig {
+  familyIdx: number; // 0: Mavi, 1: Yeşil (Garanti BBVA), 2: Turuncu
+  swatchIdx: number; // 0..5
+  customBaseHex?: string | null;
+  mixSwatch?: { familyIdx: number; swatchIdx: number } | null;
+  mixRatio?: number; // 0.35 (65/35), 0.5 (50/50), 0.65 (35/65)
+  step: number; // -3 .. +3
+}
+
+export interface CorporateThemeConfig {
+  version: 2;
+  targets: Record<ThemeEditTargetKey, ThemeTargetSlotConfig>;
+}
+
 export interface ButtonTheme {
   id: number;
   group?: number;
   name: string;
+  primaryHex: string;
+  primaryTintHex: string;
   ticket: ButtonThemeItem;
   disc: ButtonThemeItem;
   radio: ButtonThemeItem;
+  adminBubble: ButtonThemeItem;
+  userBubble: ButtonThemeItem;
+  corporateConfig?: CorporateThemeConfig;
+}
+
+export interface ThemeColorSwatch {
+  id: string;
+  hex: string;
+  tint: string;
+}
+
+export interface ThemeColorFamily {
+  key: 'blue' | 'green' | 'orange';
+  i18nKey: string;
+  swatches: ThemeColorSwatch[];
 }
 
 /**
- * 1. Grup (20 Palet - Dinamik & Zengin Spektrum)
+ * 3 Ana Renk Ailesi × 6 Kurumsal Ana Ton (18 Baz Renk)
+ * Yeşil ailesi doğrudan Garanti BBVA resmi CSS yeşil ve zümrüt-turkuaz türevlerinden oluşur.
  */
-export const BUTTON_THEME_PALETTES_G1: ButtonTheme[] = [
+export const CORPORATE_COLOR_FAMILIES: ThemeColorFamily[] = [
   {
+    key: 'blue',
+    i18nKey: 'settings.station.color_family_blue',
+    swatches: [
+      { id: 'blue_0', hex: '#1F6CE7', tint: '#DBEAFE' },
+      { id: 'blue_1', hex: '#1E5FD0', tint: '#DCE8FD' },
+      { id: 'blue_2', hex: '#1D51B7', tint: '#DDE7FC' },
+      { id: 'blue_3', hex: '#1B439E', tint: '#E0E7FF' },
+      { id: 'blue_4', hex: '#0F172A', tint: '#F1F5F9' },
+      { id: 'blue_5', hex: '#0F4C81', tint: '#E0F2FE' },
+    ],
+  },
+  {
+    key: 'green',
+    i18nKey: 'settings.station.color_family_green',
+    swatches: [
+      { id: 'green_0', hex: '#009242', tint: '#D9EFE0' },
+      { id: 'green_1', hex: '#1E9B58', tint: '#D9EFE0' },
+      { id: 'green_2', hex: '#33A868', tint: '#E2F4EA' },
+      { id: 'green_3', hex: '#007635', tint: '#D5ECE0' },
+      { id: 'green_4', hex: '#16A085', tint: '#DDF5F0' },
+      { id: 'green_5', hex: '#028484', tint: '#D9F2F2' },
+    ],
+  },
+  {
+    key: 'orange',
+    i18nKey: 'settings.station.color_family_orange',
+    swatches: [
+      { id: 'orange_0', hex: '#D95B16', tint: '#FFEDD5' },
+      { id: 'orange_1', hex: '#C75112', tint: '#FFEDD5' },
+      { id: 'orange_2', hex: '#B5470E', tint: '#FED7AA' },
+      { id: 'orange_3', hex: '#A33D0B', tint: '#FED7AA' },
+      { id: 'orange_4', hex: '#291206', tint: '#FFF7ED' },
+      { id: 'orange_5', hex: '#9A3B12', tint: '#FFEDD5' },
+    ],
+  },
+];
+
+export const DEFAULT_CORPORATE_THEME_CONFIG: CorporateThemeConfig = {
+  version: 2,
+  targets: {
+    theme: { familyIdx: 0, swatchIdx: 0, customBaseHex: null, mixSwatch: null, mixRatio: 0.35, step: 0 }, // #1F6CE7
+    disc: { familyIdx: 0, swatchIdx: 0, customBaseHex: null, mixSwatch: null, mixRatio: 0.35, step: 0 }, // #1F6CE7
+    radio: { familyIdx: 1, swatchIdx: 0, customBaseHex: null, mixSwatch: null, mixRatio: 0.35, step: 0 }, // #009242
+    ticket: { familyIdx: 0, swatchIdx: 0, customBaseHex: null, mixSwatch: null, mixRatio: 0.35, step: 0 }, // #1F6CE7
+    adminBubble: { familyIdx: 0, swatchIdx: 0, customBaseHex: null, mixSwatch: null, mixRatio: 0.35, step: 0 }, // #1F6CE7
+    userBubble: { familyIdx: 0, swatchIdx: 0, customBaseHex: '#F1F5F9', mixSwatch: null, mixRatio: 0.35, step: 0 }, // #F1F5F9
+  },
+};
+
+export function normalizeHexColor(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = String(raw).trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    return `#${cleaned.toUpperCase()}`;
+  }
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    return `#${cleaned
+      .split('')
+      .map((c) => c + c)
+      .join('')
+      .toUpperCase()}`;
+  }
+  return null;
+}
+
+export function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const valid = normalizeHexColor(hex) || '#1F6CE7';
+  const r = parseInt(valid.slice(1, 3), 16) / 255;
+  const g = parseInt(valid.slice(3, 5), 16) / 255;
+  const b = parseInt(valid.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = (g - b) / d + (g < b ? 6 : 0);
+        break;
+      case g:
+        h = (b - r) / d + 2;
+        break;
+      case b:
+        h = (r - g) / d + 4;
+        break;
+    }
+    h /= 6;
+  }
+  return { h: h * 360, s: s * 100, l: l * 100 };
+}
+
+export function hslToHex(h: number, s: number, l: number): string {
+  const nh = ((h % 360) + 360) % 360;
+  const ns = Math.max(0, Math.min(100, s)) / 100;
+  const nl = Math.max(0, Math.min(100, l)) / 100;
+  const c = (1 - Math.abs(2 * nl - 1)) * ns;
+  const x = c * (1 - Math.abs(((nh / 60) % 2) - 1));
+  const m = nl - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (nh < 60) {
+    r = c;
+    g = x;
+  } else if (nh < 120) {
+    r = x;
+    g = c;
+  } else if (nh < 180) {
+    g = c;
+    b = x;
+  } else if (nh < 240) {
+    g = x;
+    b = c;
+  } else if (nh < 300) {
+    r = x;
+    b = c;
+  } else {
+    r = c;
+    b = x;
+  }
+  const toHex = (n: number) =>
+    Math.round((n + m) * 255)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
+
+export function shiftTrueTone(hex: string, step: number): string {
+  const valid = normalizeHexColor(hex) || '#1F6CE7';
+  const clampedStep = Math.max(-3, Math.min(3, Math.round(step || 0)));
+  if (clampedStep === 0) return valid;
+  const { h, s, l } = hexToHsl(valid);
+  const newS =
+    clampedStep > 0
+      ? Math.min(96, s + clampedStep * 3.5)
+      : Math.min(94, s + Math.abs(clampedStep) * 2.5);
+  const newL = Math.max(10, Math.min(62, l + clampedStep * 5.2));
+  const effectiveS = s < 35 && clampedStep > 0 ? Math.min(82, s + clampedStep * 18) : newS;
+  return hslToHex(h - clampedStep * 1.5, effectiveS, newL);
+}
+
+export function deriveSoftTint(hex: string): string {
+  const { h, s } = hexToHsl(hex);
+  return hslToHex(h, Math.min(65, Math.max(25, s * 0.65)), 93.5);
+}
+
+export function mixCorporateColors(hexA: string, hexB: string, ratio: number = 0.35): string {
+  const cleanA = normalizeHexColor(hexA) || '#1F6CE7';
+  const cleanB = normalizeHexColor(hexB) || '#009242';
+  const rWeight = Math.max(0.1, Math.min(0.9, ratio));
+  const a = parseInt(cleanA.slice(1), 16);
+  const b = parseInt(cleanB.slice(1), 16);
+  const ar = (a >> 16) & 255;
+  const ag = (a >> 8) & 255;
+  const ab = a & 255;
+  const br = (b >> 16) & 255;
+  const bg = (b >> 8) & 255;
+  const bb = b & 255;
+  const r = Math.round(ar * (1 - rWeight) + br * rWeight);
+  const g = Math.round(ag * (1 - rWeight) + bg * rWeight);
+  const bl = Math.round(ab * (1 - rWeight) + bb * rWeight);
+  const rawHex = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${bl
+    .toString(16)
+    .padStart(2, '0')}`.toUpperCase();
+
+  const hslA = hexToHsl(cleanA);
+  const hslB = hexToHsl(cleanB);
+  const hslMix = hexToHsl(rawHex);
+  const targetMinSat = Math.min(hslA.s, hslB.s) * 0.78;
+  if (hslMix.s < targetMinSat) {
+    return hslToHex(hslMix.h, targetMinSat, hslMix.l);
+  }
+  return rawHex;
+}
+
+export function hueToCorporateHex(hue: number): string {
+  const h = ((Number(hue) || 0) % 360 + 360) % 360;
+  const smartL = h >= 42 && h <= 170 ? 31 : 40;
+  return hslToHex(h, 80, smartL);
+}
+
+export function sanitizeSlotConfig(
+  raw: Partial<ThemeTargetSlotConfig> | undefined,
+  fallback: ThemeTargetSlotConfig
+): ThemeTargetSlotConfig {
+  if (!raw || typeof raw !== 'object') return { ...fallback };
+  const fIdx =
+    typeof raw.familyIdx === 'number' && raw.familyIdx >= 0 && raw.familyIdx < CORPORATE_COLOR_FAMILIES.length
+      ? Math.floor(raw.familyIdx)
+      : fallback.familyIdx;
+  const fam = CORPORATE_COLOR_FAMILIES[fIdx];
+  const sIdx =
+    typeof raw.swatchIdx === 'number' && raw.swatchIdx >= 0 && raw.swatchIdx < fam.swatches.length
+      ? Math.floor(raw.swatchIdx)
+      : fallback.swatchIdx;
+  const customBaseHex = normalizeHexColor(raw.customBaseHex) || null;
+  let mixSwatch: { familyIdx: number; swatchIdx: number } | null = null;
+  if (
+    raw.mixSwatch &&
+    typeof raw.mixSwatch.familyIdx === 'number' &&
+    typeof raw.mixSwatch.swatchIdx === 'number' &&
+    raw.mixSwatch.familyIdx >= 0 &&
+    raw.mixSwatch.familyIdx < CORPORATE_COLOR_FAMILIES.length &&
+    raw.mixSwatch.swatchIdx >= 0 &&
+    raw.mixSwatch.swatchIdx < CORPORATE_COLOR_FAMILIES[raw.mixSwatch.familyIdx].swatches.length
+  ) {
+    mixSwatch = {
+      familyIdx: Math.floor(raw.mixSwatch.familyIdx),
+      swatchIdx: Math.floor(raw.mixSwatch.swatchIdx),
+    };
+  }
+  const mixRatio =
+    typeof raw.mixRatio === 'number' && raw.mixRatio >= 0.15 && raw.mixRatio <= 0.85
+      ? raw.mixRatio
+      : 0.35;
+  const step =
+    typeof raw.step === 'number' ? Math.max(-3, Math.min(3, Math.round(raw.step))) : fallback.step;
+
+  return {
+    familyIdx: fIdx,
+    swatchIdx: sIdx,
+    customBaseHex,
+    mixSwatch,
+    mixRatio,
+    step,
+  };
+}
+
+export function isLightHex(hex: string): boolean {
+  const clean = normalizeHexColor(hex) || '#1F6CE7';
+  const r = parseInt(clean.slice(1, 3), 16);
+  const g = parseInt(clean.slice(3, 5), 16);
+  const b = parseInt(clean.slice(5, 7), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 175;
+}
+
+export function sanitizeCorporateThemeConfig(raw?: any): CorporateThemeConfig {
+  const srcTargets = raw?.targets && typeof raw.targets === 'object' ? raw.targets : {};
+  return {
+    version: 2,
+    targets: {
+      theme: sanitizeSlotConfig(srcTargets.theme, DEFAULT_CORPORATE_THEME_CONFIG.targets.theme),
+      disc: sanitizeSlotConfig(srcTargets.disc, DEFAULT_CORPORATE_THEME_CONFIG.targets.disc),
+      radio: sanitizeSlotConfig(srcTargets.radio, DEFAULT_CORPORATE_THEME_CONFIG.targets.radio),
+      ticket: sanitizeSlotConfig(srcTargets.ticket, DEFAULT_CORPORATE_THEME_CONFIG.targets.ticket),
+      adminBubble: sanitizeSlotConfig(
+        srcTargets.adminBubble,
+        DEFAULT_CORPORATE_THEME_CONFIG.targets.adminBubble
+      ),
+      userBubble: sanitizeSlotConfig(
+        srcTargets.userBubble,
+        DEFAULT_CORPORATE_THEME_CONFIG.targets.userBubble
+      ),
+    },
+  };
+}
+
+export function resolveSlotColors(slot: ThemeTargetSlotConfig): {
+  baseHex: string;
+  secHex: string | null;
+  baseMixedHex: string;
+  finalHex: string;
+  finalTint: string;
+  isMixed: boolean;
+  isCustom: boolean;
+  mixRatio: number;
+} {
+  const swatch = CORPORATE_COLOR_FAMILIES[slot.familyIdx]?.swatches[slot.swatchIdx] || CORPORATE_COLOR_FAMILIES[0].swatches[0];
+  const isCustom = Boolean(slot.customBaseHex);
+  const baseHex = slot.customBaseHex || swatch.hex;
+
+  if (!slot.mixSwatch) {
+    const finalHex = shiftTrueTone(baseHex, slot.step);
+    const finalTint = slot.step === 0 && !isCustom ? swatch.tint : deriveSoftTint(finalHex);
+    return {
+      baseHex,
+      secHex: null,
+      baseMixedHex: baseHex,
+      finalHex,
+      finalTint,
+      isMixed: false,
+      isCustom,
+      mixRatio: slot.mixRatio ?? 0.35,
+    };
+  }
+
+  const secSwatch =
+    CORPORATE_COLOR_FAMILIES[slot.mixSwatch.familyIdx]?.swatches[slot.mixSwatch.swatchIdx] || swatch;
+  const ratio = typeof slot.mixRatio === 'number' ? slot.mixRatio : 0.35;
+  const baseMixedHex = mixCorporateColors(baseHex, secSwatch.hex, ratio);
+  const finalHex = shiftTrueTone(baseMixedHex, slot.step);
+  const finalTint = deriveSoftTint(finalHex);
+
+  return {
+    baseHex,
+    secHex: secSwatch.hex,
+    baseMixedHex,
+    finalHex,
+    finalTint,
+    isMixed: true,
+    isCustom,
+    mixRatio: ratio,
+  };
+}
+
+export function buildButtonThemeFromConfig(rawConfig?: any): ButtonTheme {
+  const cfg = sanitizeCorporateThemeConfig(rawConfig);
+  const themeRes = resolveSlotColors(cfg.targets.theme);
+  const ticketRes = resolveSlotColors(cfg.targets.ticket);
+  const discRes = resolveSlotColors(cfg.targets.disc);
+  const radioRes = resolveSlotColors(cfg.targets.radio);
+  const adminBubbleRes = resolveSlotColors(cfg.targets.adminBubble);
+  const userBubbleRes = resolveSlotColors(cfg.targets.userBubble);
+
+  const adminLight = isLightHex(adminBubbleRes.finalHex);
+  const userLight = isLightHex(userBubbleRes.finalHex);
+
+  return {
     id: 1,
     group: 1,
-    name: 'Parlament / İndigo (Katı)',
-    ticket: { bg: '#2563EB', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#EA580C', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#16A34A', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 2,
-    group: 1,
-    name: 'Derin İndigo-Mavi',
-    ticket: { bg: '#2F6FED', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#EB8538', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#2BAE78', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 3,
-    group: 1,
-    name: 'Safir Pastel',
-    ticket: { bg: '#3B79C9', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#E07A5F', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#4E9B78', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 4,
-    group: 1,
-    name: 'Canlı Tech Mavi',
-    ticket: { bg: '#3B82F6', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#F97316', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#10B981', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 5,
-    group: 1,
-    name: 'Klasik Dengeli Mavi',
-    ticket: { bg: '#4A90E2', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#F38240', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#38A169', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 6,
-    group: 1,
-    name: 'Kobalt Pastel',
-    ticket: { bg: '#4C82E6', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#E88452', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#3FA87E', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 7,
-    group: 1,
-    name: 'Kurumsal Mavi & Bakır',
-    ticket: { bg: '#2E75D8', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#C85A32', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#269B69', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 8,
-    group: 1,
-    name: 'Gök / Azure Mavi',
-    ticket: { bg: '#3A8FC4', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#DC7B62', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#559E84', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 9,
-    group: 1,
-    name: 'Duru Gök Pasteli',
-    ticket: { bg: '#4293C3', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#DD8066', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#54A086', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 10,
-    group: 1,
-    name: 'Uçuk Buzul Mavisi',
-    ticket: { bg: '#4D96BD', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#DE866D', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#5AA389', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 11,
-    group: 1,
-    name: 'Sisli Göl Pasteli',
-    ticket: { bg: '#5394B1', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#DD8972', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#5C9E86', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 12,
-    group: 1,
-    name: 'Durgun Kıyı Pasteli',
-    ticket: { bg: '#4F8DA6', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#DE8369', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#53977F', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 13,
-    group: 1,
-    name: 'Buz Mavisi & Amber',
-    ticket: { bg: '#5188A6', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#E07A5F', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#4D9078', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 14,
-    group: 1,
-    name: 'Dumanlı Slate Mavisi',
-    ticket: { bg: '#5D7A88', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#DE8F6E', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#6BA292', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 15,
-    group: 1,
-    name: 'Vintage Mat Mavi',
-    ticket: { bg: '#557A95', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#D9834F', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#608871', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 16,
-    group: 1,
-    name: 'Pastel Şeker Mavisi',
-    ticket: { bg: '#639FAB', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#E28456', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#5BA88E', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 17,
-    group: 1,
-    name: 'Puslu Mineral Mavi',
-    ticket: { bg: '#6C8299', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#D38260', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#5B9279', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 18,
-    group: 1,
-    name: 'Çerçeveli Saf Mavi (Ghost)',
-    ticket: { bg: '#FFFFFF', text: '#2B6CB0', border: '#2B6CB0' },
-    disc:   { bg: '#FFFFFF', text: '#DD6B20', border: '#DD6B20' },
-    radio:  { bg: '#FFFFFF', text: '#2F855A', border: '#2F855A' }
-  },
-  {
-    id: 19,
-    group: 1,
-    name: 'Açık Göl Mavisi Dolgu',
-    ticket: { bg: '#DCEAF4', text: '#2C5282', border: 'transparent' },
-    disc:   { bg: '#FEE8D8', text: '#9C4221', border: 'transparent' },
-    radio:  { bg: '#DBEFE2', text: '#22543D', border: 'transparent' }
-  },
-  {
-    id: 20,
-    group: 1,
-    name: 'Buzul Tint (En Açık Zemin)',
-    ticket: { bg: '#EBF3FC', text: '#1D54B2', border: '#BDD8F8' },
-    disc:   { bg: '#FEF0E7', text: '#A84315', border: '#FCD2BC' },
-    radio:  { bg: '#EAF7EF', text: '#166A44', border: '#BBE8CD' }
-  }
-];
+    name: 'WhiteDesk Corporate',
+    primaryHex: themeRes.finalHex,
+    primaryTintHex: themeRes.finalTint,
+    ticket: { bg: ticketRes.finalHex, text: '#FFFFFF', border: 'transparent' },
+    disc: { bg: discRes.finalHex, text: '#FFFFFF', border: 'transparent' },
+    radio: { bg: radioRes.finalHex, text: '#FFFFFF', border: 'transparent' },
+    adminBubble: {
+      bg: adminBubbleRes.finalHex,
+      text: adminLight ? '#0F172A' : '#FFFFFF',
+      border: adminLight ? '#E2E8F0' : 'transparent',
+    },
+    userBubble: {
+      bg: userBubbleRes.finalHex,
+      text: userLight ? '#0F172A' : '#FFFFFF',
+      border: userLight ? '#E2E8F0' : 'transparent',
+    },
+    corporateConfig: cfg,
+  };
+}
 
-/**
- * 2. Grup (20 Palet - WhiteDesk Öz Mavi & Tondaş Armoni)
- * 1-10: Cesurdan yumuşak pastele geçiş (öz mavi bazlı, asla yabancılaşmayan)
- * 11-20: Gri karışımlı / slate & muted tondaş tonlar
- */
-export const BUTTON_THEME_PALETTES_G2: ButtonTheme[] = [
-  // 1-10: Cesurdan Yumuşak Pastele (Öz Mavi Ailesi)
-  {
-    id: 21,
-    group: 2,
-    name: 'Derin Kurumsal Mavi',
-    ticket: { bg: '#1D4ED8', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#C2410C', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#15803D', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 22,
-    group: 2,
-    name: 'WhiteDesk Öz Mavi',
-    ticket: { bg: '#2563EB', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#D97706', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#059669', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 23,
-    group: 2,
-    name: 'Asil Safir Mavi',
-    ticket: { bg: '#215BD6', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#CA521B', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#1B8749', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 24,
-    group: 2,
-    name: 'Prestij Mavi',
-    ticket: { bg: '#2B66E2', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#CF5A24', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#228B52', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 25,
-    group: 2,
-    name: 'Modern Kurumsal Mavi',
-    ticket: { bg: '#326EE6', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#C8632E', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#25965C', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 26,
-    group: 2,
-    name: 'Parlak İş Mavisi',
-    ticket: { bg: '#3B7DF0', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#D26D34', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#2CA366', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 27,
-    group: 2,
-    name: 'Canlı Tondaş Mavi',
-    ticket: { bg: '#4185F5', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#D7743E', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#32AC70', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 28,
-    group: 2,
-    name: 'Duru Kurumsal Mavi',
-    ticket: { bg: '#4F8DF5', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#DB7D4A', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#39B57B', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 29,
-    group: 2,
-    name: 'İpeksi Tondaş Mavi',
-    ticket: { bg: '#5C96F7', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#E08757', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#43BD85', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 30,
-    group: 2,
-    name: 'Yumuşak Gökyüzü Mavisi',
-    ticket: { bg: '#6B9FF8', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#E49064', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#4DC590', text: '#FFFFFF', border: 'transparent' }
-  },
+const DEFAULT_BUILT_THEME: ButtonTheme = buildButtonThemeFromConfig(DEFAULT_CORPORATE_THEME_CONFIG);
 
-  // 11-20: Gri Karışımlı / Slate & Muted Tondaş Tonlar
-  {
-    id: 31,
-    group: 2,
-    name: 'Dumanlı Kurumsal Slate',
-    ticket: { bg: '#3B5B8C', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#B25732', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#3A7359', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 32,
-    group: 2,
-    name: 'Grafit Mavi Tondaş',
-    ticket: { bg: '#38547C', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#A8502D', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#346850', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 33,
-    group: 2,
-    name: 'Çelik Kurumsal Mavi',
-    ticket: { bg: '#42618F', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#B65F3A', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#3E795E', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 34,
-    group: 2,
-    name: 'Sisli Lacivert Slate',
-    ticket: { bg: '#3F587A', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#A45B3A', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#386551', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 35,
-    group: 2,
-    name: 'Mat Mineral Mavi',
-    ticket: { bg: '#4B678E', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#B36949', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#467862', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 36,
-    group: 2,
-    name: 'Puslu İş Mavisi',
-    ticket: { bg: '#557199', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#B87355', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#4D826C', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 37,
-    group: 2,
-    name: 'İnce Gri Kurumsal Tint',
-    ticket: { bg: '#607B9E', text: '#FFFFFF', border: 'transparent' },
-    disc:   { bg: '#BC7E62', text: '#FFFFFF', border: 'transparent' },
-    radio:  { bg: '#558B75', text: '#FFFFFF', border: 'transparent' }
-  },
-  {
-    id: 38,
-    group: 2,
-    name: 'Çerçeveli Kurumsal Slate (Ghost)',
-    ticket: { bg: '#FFFFFF', text: '#3B5B8C', border: '#3B5B8C' },
-    disc:   { bg: '#FFFFFF', text: '#B25732', border: '#B25732' },
-    radio:  { bg: '#FFFFFF', text: '#3A7359', border: '#3A7359' }
-  },
-  {
-    id: 39,
-    group: 2,
-    name: 'Açık Slate Mavi Dolgu',
-    ticket: { bg: '#E2E8F0', text: '#1E3A8A', border: 'transparent' },
-    disc:   { bg: '#FFEDD5', text: '#9A3412', border: 'transparent' },
-    radio:  { bg: '#DCFCE7', text: '#166534', border: 'transparent' }
-  },
-  {
-    id: 40,
-    group: 2,
-    name: 'İnce Kurumsal Haze',
-    ticket: { bg: '#EEF2F6', text: '#1E3A8A', border: '#CBD5E1' },
-    disc:   { bg: '#FFF7ED', text: '#9A3412', border: '#FED7AA' },
-    radio:  { bg: '#F0FDF4', text: '#166534', border: '#BBF7D0' }
-  }
-];
+// Backward-compatible legacy exports in case any utility references them
+export const BUTTON_THEME_PALETTES_G1: ButtonTheme[] = [DEFAULT_BUILT_THEME];
+export const BUTTON_THEME_PALETTES_G2: ButtonTheme[] = [DEFAULT_BUILT_THEME];
+export const BUTTON_THEME_PALETTES: ButtonTheme[] = [DEFAULT_BUILT_THEME];
 
-export const BUTTON_THEME_PALETTES: ButtonTheme[] = [
-  ...BUTTON_THEME_PALETTES_G1,
-  ...BUTTON_THEME_PALETTES_G2
-];
-
-const STORAGE_KEY = 'whitedesk_button_theme_id';
+const STORAGE_KEY_V2 = 'whitedesk_corporate_theme_v2';
 const listeners = new Set<(theme: ButtonTheme) => void>();
 
 export const buttonThemeService = {
   getDefaultTheme(): ButtonTheme {
-    return BUTTON_THEME_PALETTES[0];
+    return DEFAULT_BUILT_THEME;
   },
 
-  getThemeById(id: number): ButtonTheme {
-    return BUTTON_THEME_PALETTES.find(p => p.id === id) || BUTTON_THEME_PALETTES[0];
+  getDefaultConfig(): CorporateThemeConfig {
+    return sanitizeCorporateThemeConfig(DEFAULT_CORPORATE_THEME_CONFIG);
+  },
+
+  getThemeById(_id: number): ButtonTheme {
+    return DEFAULT_BUILT_THEME;
+  },
+
+  fromCorporateConfig(rawConfig?: any): ButtonTheme {
+    return buildButtonThemeFromConfig(rawConfig);
   },
 
   async getSavedTheme(): Promise<ButtonTheme> {
     try {
-      const saved = await SafeSecureStore.getItemAsync(STORAGE_KEY);
+      const saved = await SafeSecureStore.getItemAsync(STORAGE_KEY_V2);
       if (saved) {
-        const id = parseInt(saved, 10);
-        if (!isNaN(id)) {
-          return this.getThemeById(id);
-        }
+        const parsed = JSON.parse(saved);
+        return buildButtonThemeFromConfig(parsed);
       }
     } catch (e) {
       console.warn('[buttonThemeService] getSavedTheme error:', e);
@@ -384,15 +437,24 @@ export const buttonThemeService = {
     return this.getDefaultTheme();
   },
 
-  async saveTheme(id: number): Promise<ButtonTheme> {
-    const theme = this.getThemeById(id);
+  async saveCorporateConfig(rawConfig: CorporateThemeConfig): Promise<ButtonTheme> {
+    const cleanCfg = sanitizeCorporateThemeConfig(rawConfig);
+    const theme = buildButtonThemeFromConfig(cleanCfg);
     try {
-      await SafeSecureStore.setItemAsync(STORAGE_KEY, String(id));
-      listeners.forEach(fn => fn(theme));
+      await SafeSecureStore.setItemAsync(STORAGE_KEY_V2, JSON.stringify(cleanCfg));
+      listeners.forEach((fn) => fn(theme));
     } catch (e) {
-      console.warn('[buttonThemeService] saveTheme error:', e);
+      console.warn('[buttonThemeService] saveCorporateConfig error:', e);
     }
     return theme;
+  },
+
+  async saveTheme(_id: number): Promise<ButtonTheme> {
+    return this.getSavedTheme();
+  },
+
+  notifyTheme(theme: ButtonTheme): void {
+    listeners.forEach((fn) => fn(theme));
   },
 
   subscribe(callback: (theme: ButtonTheme) => void): () => void {
@@ -400,5 +462,5 @@ export const buttonThemeService = {
     return () => {
       listeners.delete(callback);
     };
-  }
+  },
 };

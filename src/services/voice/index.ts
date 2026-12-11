@@ -19,6 +19,7 @@ import {
   P2P_STUN_SERVERS,
 } from './types';
 import { signalingService, SignalingService, optimizeOpusSdp } from './signalingService';
+import { signalWaker } from './signalWaker';
 import { callService, CallService } from './callService';
 import { pttService, PttService } from './pttService';
 import { pttP2pService, PttP2pService } from './pttP2pService';
@@ -27,6 +28,7 @@ import {
   PttBroadcastService,
   normalizeOrgPttTenant,
   buildPttRoomName,
+  isSameEnterprise,
   formatPttBlindId,
   resolvePttPeerDisplayName,
 } from './pttBroadcastService';
@@ -41,6 +43,9 @@ export * from './pttBroadcastService';
 export class VoiceCallService {
   public activeEnterpriseBlindId: string = '';
   public activeOrgId: string = '';
+  /** Longest time one person talks in the push-to-talk of a ticket */
+  public pttBurstSeconds = 15;
+  private pttBurstTimer: ReturnType<typeof setTimeout> | null = null;
   public ownWhiteId: string = '';
   public ownCustomAlias: string = '';
   private lastOrgBroadcastContext: {
@@ -741,6 +746,15 @@ export class VoiceCallService {
     this.currentSession.isMuted = muted;
     signalingService.setMute(muted);
 
+    if (this.pttBurstTimer) clearTimeout(this.pttBurstTimer);
+    this.pttBurstTimer = null;
+    if (!muted && this.currentSession.callType === 'ptt' && this.currentSession.scope !== 'org_group') {
+      const session = this.currentSession;
+      this.pttBurstTimer = setTimeout(() => {
+        if (this.currentSession === session && !session.isMuted) this.setMute(true);
+      }, this.pttBurstSeconds * 1000);
+    }
+
     if (this.currentSession.scope === 'org_group' && this.currentSession.roomName) {
       const myId = this.getOwnSessionWhiteId();
       const myAlias = this.getOwnSessionDisplayName();
@@ -837,6 +851,7 @@ export class VoiceCallService {
         return;
       }
 
+      if (!signalWaker.shouldRead(roomName, this.getOwnSessionWhiteId())) return;
       const signal = await apiClient.fetchFastSignal(roomName, role) as any;
       if (signal?.signalType === 'hangup' || signal?.signalType === 'reject') {
         if (this.currentSession.scope !== 'org_group') {
@@ -847,6 +862,7 @@ export class VoiceCallService {
       }
 
       if (!signal || !signal.found) {
+        signalWaker.readAgain();
         connectedNotFoundCount++;
         if (connectedNotFoundCount >= 3) {
           if (this.currentSession.scope !== 'org_group') {
@@ -1088,16 +1104,7 @@ export class VoiceCallService {
         const incTenant = (incomingTenant || '').trim().toLowerCase();
 
         // 1. Firma Kontrolü: Her iki tarafın firması da dolu olmalı ve birbirine BİREBİR eşit olmalıdır!
-        const isTenantEquivalent = (t1: string, t2: string) => {
-          const c1 = (t1 || '').trim().toLowerCase();
-          const c2 = (t2 || '').trim().toLowerCase();
-          if (!c1 || !c2) return true;
-          if (c1 === c2) return true;
-          const isP1 = c1 === 'default' || c1.startsWith('ent_1fc4c76b722c');
-          const isP2 = c2 === 'default' || c2.startsWith('ent_1fc4c76b722c');
-          return isP1 && isP2;
-        };
-        if (!isTenantEquivalent(myTenant, incTenant)) {
+        if (!isSameEnterprise(myTenant, incTenant)) {
           console.warn('[VOICE ISOLATION] Incoming PTT call BLOCKED! Callee tenant:', myTenant, 'vs Incoming tenant:', incTenant);
           return;
         }
@@ -1277,14 +1284,7 @@ export class VoiceCallService {
             if (isOrgPttBroadcast) {
               const incomingTenant = (callData?.tenantId || '').trim().toLowerCase();
               const expectedTenant = await this.resolveEffectiveTenantId(tenantId);
-              const isEquivalent = (t1: string, t2: string) => {
-                const c1 = (t1 || '').trim().toLowerCase();
-                const c2 = (t2 || '').trim().toLowerCase();
-                if (!c1 || !c2) return true;
-                if (c1 === c2) return true;
-                return (c1 === 'default' || c1.startsWith('ent_1fc4c76b722c')) && (c2 === 'default' || c2.startsWith('ent_1fc4c76b722c'));
-              };
-              if (!isEquivalent(incomingTenant, expectedTenant)) {
+              if (!isSameEnterprise(incomingTenant, expectedTenant)) {
                 console.warn('[VOICE ISOLATION] Dropping signal offer: Callee tenant:', expectedTenant, 'vs Incoming tenant:', incomingTenant);
                 void apiClient.deleteFastSignal(roomName);
                 continue;

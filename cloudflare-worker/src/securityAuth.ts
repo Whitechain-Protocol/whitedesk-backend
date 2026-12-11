@@ -10,6 +10,7 @@
  * - Seals invite codes to `WDRUN_CODE_PUBKEY` (`WD1:` envelope) and stores ONLY `sha256:<hex>` in D1!
  */
 
+import { NO_LIMIT } from './ticketSla';
 import {
   WDRUN_ROOT_SIGN_PUBKEY,
   WDRUN_DEFAULT_CODE_WRAP_PUBKEY,
@@ -53,6 +54,8 @@ export interface AuthenticatedCaller {
   alias: string | null;
   isActiveAdmin: boolean;
   isBlockedUser: boolean;
+  /** Enterprise that deleted this user; only a new code lets them in again */
+  removedFromEnterpriseBlindId: string | null;
   rawBodyText: string;
   rawBodyBytes: Uint8Array;
 }
@@ -60,6 +63,85 @@ export interface AuthenticatedCaller {
 const AUTH_MAX_SKEW_MS = 5 * 60 * 1000; // 5 minutes
 const NONCE_RETENTION_MS = 10 * 60 * 1000; // 10 minutes
 let _lastNoncePurgeAt = 0;
+
+/**
+ * One-time, idempotent D1 naming migration: every table uses `enterprise_*` (never `tenant_*`).
+ * Renames legacy columns in place (SQLite keeps data and index definitions). Runs once per isolate.
+ */
+let _enterpriseNamingMigrated = false;
+const ENTERPRISE_COLUMN_RENAMES: Array<[string, string, string]> = [
+  ['whitedesk_user_bindings', 'tenant_blind_id', 'enterprise_blind_id'],
+  ['whitedesk_recovery_hashes', 'tenant_blind_id', 'enterprise_blind_id'],
+  ['whitedesk_approvals', 'tenant_blind_id', 'enterprise_blind_id'],
+  ['whitedesk_approvals', 'tenant_name', 'enterprise_name'],
+  ['whitedesk_enterprises', 'is_founder_tenant', 'is_founder_enterprise'],
+  // org → unit: a sub-division of an enterprise is a `unit`
+  ['whitedesk_units', 'org_id', 'unit_id'],
+  ['whitedesk_apps', 'org_id', 'unit_id'],
+  ['whitedesk_categories', 'org_id', 'unit_id'],
+  ['whitedesk_admins', 'org_id', 'unit_id'],
+  ['whitedesk_admin_preregistrations', 'org_id', 'unit_id'],
+  ['whitedesk_user_bindings', 'org_id', 'unit_id'],
+  ['whitedesk_recovery_hashes', 'org_id', 'unit_id'],
+  ['whitedesk_ticket_ratings', 'org_id', 'unit_id'],
+  ['whitedesk_sdk_bridges', 'org_id', 'unit_id'],
+  ['transient_messages', 'org_id', 'unit_id'],
+  ['whitedesk_approvals', 'target_org_id', 'target_unit_id'],
+];
+const TABLE_RENAMES: Array<[string, string]> = [['whitedesk_orgs', 'whitedesk_units']];
+/** `org_blind_id` always held a value derived from the unit id and is no longer read or written. */
+const DROPPED_COLUMNS: Array<[string, string]> = [
+  ['whitedesk_apps', 'org_blind_id'],
+  ['whitedesk_units', 'org_blind_id'],
+  ['whitedesk_recovery_hashes', 'org_blind_id'],
+];
+export async function ensureEnterpriseNaming(db: D1Database): Promise<void> {
+  if (_enterpriseNamingMigrated) return;
+  for (const [oldTable, newTable] of TABLE_RENAMES) {
+    try {
+      const { results } = await db
+        .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?)`)
+        .bind(oldTable, newTable)
+        .all<{ name: string }>();
+      const names = new Set((results || []).map((r) => String(r.name)));
+      if (names.has(oldTable) && !names.has(newTable)) {
+        await db.prepare(`ALTER TABLE ${oldTable} RENAME TO ${newTable}`).run();
+      }
+    } catch (e) {
+      console.warn(`[naming-migration] ${oldTable} -> ${newTable} failed:`, e);
+      return; // retry on next request in this isolate
+    }
+  }
+  for (const [table, oldCol, newCol] of ENTERPRISE_COLUMN_RENAMES) {
+    try {
+      const { results } = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
+      const cols = new Set((results || []).map((r) => String(r.name)));
+      if (cols.has(oldCol) && !cols.has(newCol)) {
+        await db.prepare(`ALTER TABLE ${table} RENAME COLUMN ${oldCol} TO ${newCol}`).run();
+      }
+    } catch (e) {
+      console.warn(`[naming-migration] ${table}.${oldCol} -> ${newCol} failed:`, e);
+      return; // retry on next request in this isolate
+    }
+  }
+  try {
+    await db.prepare('DROP INDEX IF EXISTS idx_whitedesk_hashes_tenant').run();
+    await db
+      .prepare('CREATE INDEX IF NOT EXISTS idx_whitedesk_hashes_enterprise ON whitedesk_recovery_hashes(enterprise_blind_id, type)')
+      .run();
+  } catch {}
+  for (const [table, col] of DROPPED_COLUMNS) {
+    try {
+      const { results } = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
+      if ((results || []).some((r) => String(r.name) === col)) {
+        await db.prepare(`ALTER TABLE ${table} DROP COLUMN ${col}`).run();
+      }
+    } catch (e) {
+      console.warn(`[naming-migration] drop ${table}.${col} failed:`, e);
+    }
+  }
+  _enterpriseNamingMigrated = true;
+}
 
 const _enterpriseCreateRate = new Map<string, { count: number; resetAt: number }>();
 const _endpointRateMap = new Map<string, { count: number; resetAt: number }>();
@@ -129,14 +211,14 @@ export function canCallerAccessTenant(
   targetTenantBlindId?: string | null,
   requireAdmin: boolean = false
 ): boolean {
-  if (caller.role === 'founder' && caller.isActiveAdmin) return true;
+  // Founder has no authority inside customer enterprises: same membership rule as every other admin.
   const target = String(targetTenantBlindId || '').trim();
   if (!target || target === 'all') {
     return false;
   }
   if (requireAdmin) {
     if (!caller.isActiveAdmin) return false;
-    if (caller.role !== 'global_admin' && caller.role !== 'admin') return false;
+    if (!['founder', 'global_admin', 'admin'].includes(caller.role)) return false;
     return caller.adminEnterpriseBlindId === target;
   }
   return (
@@ -149,10 +231,13 @@ export function canCallerManageTenant(
   caller: AuthenticatedCaller,
   targetTenantBlindId?: string | null
 ): boolean {
-  if (caller.role === 'founder' && caller.isActiveAdmin) return true;
   const target = String(targetTenantBlindId || '').trim();
   if (!target || target === 'all') return false;
-  return caller.isActiveAdmin && caller.role === 'global_admin' && caller.adminEnterpriseBlindId === target;
+  return (
+    caller.isActiveAdmin &&
+    (caller.role === 'global_admin' || caller.role === 'founder') &&
+    caller.adminEnterpriseBlindId === target
+  );
 }
 
 /**
@@ -254,13 +339,14 @@ export async function authenticateSignedRequest(
     return { ok: false, status: 401, error: 'Replay detected: nonce already used' };
   }
 
-  // 8. Persist caller's verified public key in directory
+  // 8. Persist caller's verified public key in directory (written once, then only when it differs)
   try {
     await db
       .prepare(
         `INSERT INTO whitedesk_public_keys (blind_id, pub_key, updated_at)
          VALUES (?, ?, ?)
-         ON CONFLICT(blind_id) DO UPDATE SET pub_key = excluded.pub_key, updated_at = excluded.updated_at`
+         ON CONFLICT(blind_id) DO UPDATE SET pub_key = excluded.pub_key, updated_at = excluded.updated_at
+         WHERE whitedesk_public_keys.pub_key <> excluded.pub_key`
       )
       .bind(expectedBlind, headerPub, now)
       .run();
@@ -270,7 +356,7 @@ export async function authenticateSignedRequest(
   const [adminRow, userRow] = await Promise.all([
     db
       .prepare(
-        `SELECT white_id, blind_id, enterprise_blind_id, alias, role, org_id, app_id, is_active, pub_key
+        `SELECT white_id, blind_id, enterprise_blind_id, alias, role, unit_id, app_id, is_active, pub_key
          FROM whitedesk_admins
          WHERE (white_id = ? OR blind_id = ?)
          LIMIT 1`
@@ -280,7 +366,7 @@ export async function authenticateSignedRequest(
       .catch(() => null),
     db
       .prepare(
-        `SELECT user_blind_id, tenant_blind_id, org_id, app_id, alias, status, pub_key
+        `SELECT user_blind_id, enterprise_blind_id, unit_id, app_id, alias, status, pub_key
          FROM whitedesk_user_bindings
          WHERE user_blind_id = ?
          LIMIT 1`
@@ -307,7 +393,7 @@ export async function authenticateSignedRequest(
         ? 'global_admin'
         : 'admin';
     adminEnt = adminRow.enterprise_blind_id ? String(adminRow.enterprise_blind_id) : null;
-    orgId = adminRow.org_id ? String(adminRow.org_id) : null;
+    orgId = adminRow.unit_id ? String(adminRow.unit_id) : null;
     appId = adminRow.app_id ? String(adminRow.app_id) : null;
     alias = adminRow.alias ? String(adminRow.alias) : null;
 
@@ -323,14 +409,16 @@ export async function authenticateSignedRequest(
 
   let userEnt: string | null = null;
   let isBlockedUser = false;
+  let removedFrom: string | null = null;
   if (userRow) {
     const st = String(userRow.status || '').toLowerCase();
     isBlockedUser = st === 'blocked';
+    if (st === 'removed') removedFrom = String(userRow.enterprise_blind_id || '') || null;
     if (!isBlockedUser && (st === 'approved' || st === 'active')) {
-      userEnt = userRow.tenant_blind_id ? String(userRow.tenant_blind_id) : null;
+      userEnt = userRow.enterprise_blind_id ? String(userRow.enterprise_blind_id) : null;
       if (!isActiveAdmin) {
         role = 'user';
-        orgId = userRow.org_id ? String(userRow.org_id) : null;
+        orgId = userRow.unit_id ? String(userRow.unit_id) : null;
         appId = userRow.app_id ? String(userRow.app_id) : null;
         alias = userRow.alias ? String(userRow.alias) : null;
       }
@@ -368,6 +456,7 @@ export async function authenticateSignedRequest(
       alias,
       isActiveAdmin,
       isBlockedUser,
+      removedFromEnterpriseBlindId: removedFrom,
       rawBodyText,
       rawBodyBytes,
     },
@@ -499,7 +588,7 @@ export async function createUnifiedServerCode(params: {
       db
         .prepare(
           `INSERT INTO whitedesk_admin_preregistrations (
-            pre_reg_id, enterprise_blind_id, alias, org_id, app_id, categories, expires_at, created_by, created_at
+            pre_reg_id, enterprise_blind_id, alias, unit_id, app_id, categories, expires_at, created_by, created_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
@@ -516,7 +605,7 @@ export async function createUnifiedServerCode(params: {
     );
   }
 
-  // For wd_prof_, store profileRole inside `type` as `profile:<role>` or keep `type='profile'` and role in `org_blind_id`
+  // For wd_prof_, store profileRole inside `type` as `profile:<role>` or keep `type='profile'`
   const storedType =
     params.type === 'profile' ? `profile:${params.profileRole || 'user'}` : params.type;
 
@@ -524,7 +613,7 @@ export async function createUnifiedServerCode(params: {
     db
       .prepare(
         `INSERT INTO whitedesk_recovery_hashes (
-          hash, code_prefix, type, tenant_blind_id, org_id, app_id, categories,
+          hash, code_prefix, type, enterprise_blind_id, unit_id, app_id, categories,
           invited_alias, pre_reg_id, wdrun_sealed_code, target_blind_id,
           used, max_uses, uses_count, expires_at, created_by_blind_id, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?)`
@@ -697,11 +786,11 @@ export async function claimUnifiedServerCode(params: {
   }
 
   // Resolve target enterprise
-  let targetTenantBlind = String(record.tenant_blind_id || '').trim();
+  let targetTenantBlind = String(record.enterprise_blind_id || '').trim();
   let enterpriseName = 'TheWhite Enterprises';
   if (resolvedRole === 'founder') {
     const founderEnt = await db
-      .prepare('SELECT enterprise_blind_id, name FROM whitedesk_enterprises WHERE is_founder_tenant = 1 LIMIT 1')
+      .prepare('SELECT enterprise_blind_id, name FROM whitedesk_enterprises WHERE is_founder_enterprise = 1 LIMIT 1')
       .first<any>();
     targetTenantBlind = founderEnt?.enterprise_blind_id
       ? String(founderEnt.enterprise_blind_id)
@@ -719,7 +808,7 @@ export async function claimUnifiedServerCode(params: {
   }
 
   // Determine alias & org/app/categories (checking pre-registration if present)
-  let orgId = String(record.org_id || 'default');
+  let orgId = String(record.unit_id || 'default');
   let appId = String(record.app_id || 'all');
   let categoriesJson =
     typeof record.categories === 'string'
@@ -734,26 +823,15 @@ export async function claimUnifiedServerCode(params: {
       .first<any>();
     if (pre) {
       if (!resolvedAlias && pre.alias) resolvedAlias = String(pre.alias);
-      if (pre.org_id) orgId = String(pre.org_id);
+      if (pre.unit_id) orgId = String(pre.unit_id);
       if (pre.app_id) appId = String(pre.app_id);
       if (pre.categories) categoriesJson = String(pre.categories);
     }
   }
 
-  if (!resolvedAlias) {
-    if (resolvedRole === 'founder') resolvedAlias = 'TheWhite';
-    else if (resolvedRole === 'global_admin') resolvedAlias = 'WhiteCosmos';
-    else if (resolvedRole === 'admin') {
-      const cntRow = await db
-        .prepare(
-          `SELECT COUNT(*) AS cnt FROM whitedesk_admins WHERE enterprise_blind_id = ? AND role = 'admin'`
-        )
-        .bind(targetTenantBlind)
-        .first<{ cnt: number }>();
-      resolvedAlias = `Planet-${Number(cntRow?.cnt || 0) + 1}`;
-    } else {
-      resolvedAlias = caller.alias || 'User';
-    }
+  // No auto-generated display names: alias stays empty unless the person (or inviter) typed one.
+  if (!resolvedAlias && resolvedRole === 'user') {
+    resolvedAlias = caller.alias || '';
   }
 
   // Find old admin(s) to be replaced on Founder or Global Admin claim
@@ -851,9 +929,9 @@ export async function claimUnifiedServerCode(params: {
         .prepare(
           `INSERT INTO whitedesk_admins (
             white_id, blind_id, enterprise_blind_id, alias, role, pub_key,
-            org_id, app_id, categories, is_active, date_time, created_at
+            unit_id, app_id, categories, is_active, date_time, created_at, snooze_until
           )
-          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?
           WHERE ${txGuardSubquery}
           ON CONFLICT(white_id) DO UPDATE SET
             blind_id = excluded.blind_id,
@@ -861,7 +939,7 @@ export async function claimUnifiedServerCode(params: {
             alias = COALESCE(NULLIF(whitedesk_admins.alias, ''), excluded.alias),
             role = excluded.role,
             pub_key = excluded.pub_key,
-            org_id = excluded.org_id,
+            unit_id = excluded.unit_id,
             app_id = excluded.app_id,
             categories = excluded.categories,
             is_active = 1,
@@ -879,6 +957,7 @@ export async function claimUnifiedServerCode(params: {
           categoriesJson,
           now,
           now,
+          resolvedRole === 'founder' ? NO_LIMIT : 0, // the Founder joins the ticket round only when he turns himself on
           codeHash,
           claimTxId
         )
@@ -900,14 +979,14 @@ export async function claimUnifiedServerCode(params: {
       db
         .prepare(
           `INSERT INTO whitedesk_user_bindings (
-            user_blind_id, pub_key, tenant_blind_id, org_id, app_id, alias, status, created_at
+            user_blind_id, pub_key, enterprise_blind_id, unit_id, app_id, alias, status, created_at
           )
           SELECT ?, ?, ?, ?, ?, ?, 'approved', ?
           WHERE ${txGuardSubquery}
           ON CONFLICT(user_blind_id) DO UPDATE SET
             pub_key = excluded.pub_key,
-            tenant_blind_id = excluded.tenant_blind_id,
-            org_id = excluded.org_id,
+            enterprise_blind_id = excluded.enterprise_blind_id,
+            unit_id = excluded.unit_id,
             app_id = excluded.app_id,
             status = 'approved'`
         )

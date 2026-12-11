@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
-import { Keyboard, Alert, BackHandler, AppState, DeviceEventEmitter } from 'react-native';
+import { Keyboard, BackHandler, AppState, DeviceEventEmitter } from 'react-native';
+import { AppAlert } from '../../../services/appAlert';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import * as Sharing from 'expo-sharing';
 import {
@@ -27,8 +28,10 @@ import { keystoreConfigVault } from '../../../services/keystoreConfigVault';
 import { relayClient } from '../../../services/relayClient';
 import { resolveAttachmentsRealTotalBytes } from './useHelpDeskAttachments';
 import { voiceCallService } from '../../../services/voiceCallService';
+import { markStartupStage } from '../../../services/startupTelemetry';
+import { onAuthorityChange } from '../../../services/helpdesk/authorityCheckPolicy';
+import { initCoreServices, isOfflineLocalModeForced } from '../../../services/coreInitService';
 import { i18nService } from '../../../services/i18nService';
-import { BRAND } from '../../../config/brand';
 import {
   AttachedFile,
   AdvancedFeaturesConfig,
@@ -40,9 +43,13 @@ import {
 } from '../types';
 import { useTicketFilter } from './useTicketFilter';
 import {
+  canRateTicket,
+  getClosureTimes,
+  resolveClosurePolicy,
   resolveEffectivePiiOptions,
   resolveUserPreferenceLocks,
 } from '../../../services/helpdesk/featurePolicyResolver';
+import { receiptFile } from '../../../services/helpdesk/ticketReceipt';
 
 export interface UseHelpDeskTicketStateProps {
   language: 'tr' | 'en';
@@ -88,7 +95,6 @@ export interface UseHelpDeskTicketStateProps {
   exportOrgPubCertificate?: (claimResult: any) => Promise<void>;
   loadConsoleData?: () => Promise<void>;
   setConfirmSheet: React.Dispatch<React.SetStateAction<any>>;
-  showDigitalCleanProposal?: (ticket: HelpDeskTicket) => void;
   scrollY: any;
   messagesScrollRef: React.RefObject<any>;
   listScrollRef: React.RefObject<any>;
@@ -139,7 +145,6 @@ export function useHelpDeskTicketState({
   exportOrgPubCertificate,
   loadConsoleData,
   setConfirmSheet,
-  showDigitalCleanProposal,
   scrollY,
   messagesScrollRef,
   listScrollRef,
@@ -233,6 +238,19 @@ export function useHelpDeskTicketState({
     }
   }, [currentView, isCreatingDiscussion]);
 
+  const authorityChanged = useRef(false);
+  useEffect(
+    () =>
+      onAuthorityChange((e) => {
+        authorityChanged.current = true;
+        if (e.removedFromEnterprise) {
+          setSelectedTicket(null);
+          setCurrentView('list');
+        }
+      }),
+    []
+  );
+
   // Load identity and tickets
   const loadData = useCallback(async (opts?: { overrideTenantId?: string; overrideTenantName?: string }) => {
     try {
@@ -261,8 +279,10 @@ export function useHelpDeskTicketState({
         SafeSecureStore.getItemAsync('inwhite_helpdesk_active_tenant_blind_id'),
       ]);
 
-      const paramRole = routeParams?.role;
-      const paramEntName = routeParams?.enterpriseName;
+      // After the server changed the role, the values this screen was opened with are old
+      const openedWith = authorityChanged.current ? undefined : routeParams;
+      const paramRole = openedWith?.role;
+      const paramEntName = openedWith?.enterpriseName;
 
       const isExplicitUser = (paramRole as string) === 'user';
       let effectiveRole: 'founder' | 'global_admin' | 'admin' | 'none' = 'none';
@@ -310,124 +330,194 @@ export function useHelpDeskTicketState({
       const tenantFilter = isFounderUser ? (selectedTenantBlindId !== 'all' ? selectedTenantBlindId : null) : targetTenantId;
 
       // ⚡ 0ms ANINDA YEREL KASA OKUMASI: Uzak SQL sorgularını beklemeden biletleri anında ekrana bas
+      await initCoreServices();
       const list = await helpDeskService.getTickets(myId, admin, CURRENT_APP_ID, tenantFilter, effectiveRole);
       setTickets(list);
       setLoading(false);
+      markStartupStage('storage_ready', { localTickets: list.length });
 
-      // Arka Plan Self-Healing: Eksik tenant/org bilgisi varsa biletler ekrana geldikten SONRA D1'den sessizce tamamla
-      if ((!resolvedLocalEntBlindId && !resolvedUserEntBlindId) || !resolvedOrgId) {
-        if (myId && myId !== 'anonymous') {
-          void (async () => {
-            try {
-              const healed = admin
-                ? await helpDeskService.getAdminEnterprise(myId)
-                : await helpDeskService.getUserEnterprise(myId);
-              if (healed.enterpriseBlindId && !targetTenantId) {
-                setActiveEnterpriseBlindId(healed.enterpriseBlindId);
-                setPttTenantId(healed.enterpriseBlindId);
-                NotificationService.setOwnTenantId(healed.enterpriseBlindId);
-                voiceCallService.setActiveEnterpriseBlindId(healed.enterpriseBlindId);
-                if (healed.enterpriseName) {
-                  setCurrentEnterpriseName(healed.enterpriseName);
-                  setPttTenantName(healed.enterpriseName);
-                }
-                const refreshed = await helpDeskService.getTickets(myId, admin, CURRENT_APP_ID, healed.enterpriseBlindId, effectiveRole);
-                setTickets(refreshed);
-              }
-              if (healed.orgId && healed.orgId !== 'all' && healed.orgId !== '*') {
-                voiceCallService.setActiveOrgId(healed.orgId);
-                NotificationService.setOwnOrgId(healed.orgId);
-              }
-            } catch {}
-          })();
+      // İlk yerel kare çizildikten hemen sonra arka plan paralel senkronizasyonunu başlat (Sıfır Beklemeli Açılış)
+      requestAnimationFrame(() => {
+        markStartupStage('first_paint', { localTickets: list.length });
+
+        if (isOfflineLocalModeForced()) {
+          markStartupStage('background_sync_done', { localModeOnly: true });
+          return;
         }
-      }
 
-      // ⚡ ANINDA D1 RELAY HAVUZU SENKRONİZASYONU: Yenileme / giriş anında 1.5sn beklemeden bekleyen biletleri çek
-      void (async () => {
-        try {
-          const hasChangesImmediate = await helpDeskService.syncRelayInbox(myId, tenantFilter, effectiveRole);
-          if (hasChangesImmediate) {
-            const updatedImmediate = await helpDeskService.getTickets(myId, admin, CURRENT_APP_ID, tenantFilter, effectiveRole);
-            setTickets(updatedImmediate);
-          }
-        } catch {}
-      })();
-
-      // Kurumsal logo, kategori ve yapılandırma verilerini arka planda paralel yükle
-      const [savedLogo, savedAlign, advConfig, userPrefs, cats, orgs, apps, tenantMeta] = await Promise.all([
-        helpDeskService.getTenantLogo(targetTenantId || 'default').catch(() => null),
-        helpDeskService.getTenantLogoAlign(targetTenantId || 'default').catch(() => 'left'),
-        helpDeskService.getAdvancedFeaturesConfig(targetTenantId).catch(() => DEFAULT_ADVANCED_FEATURES_CONFIG),
-        helpDeskService.getUserAdvancedPreferences(myId).catch(() => DEFAULT_USER_ADVANCED_PREFERENCES),
-        helpDeskService.getCategories({ enterpriseBlindId: targetTenantId || undefined }).catch(() => []),
-        helpDeskService.getOrgsList(targetTenantId).catch(() => []),
-        helpDeskService.getAppCatList(targetTenantId).catch(() => []),
-        helpDeskService.getTenantCustomFieldsAndCatalog(targetTenantId).catch(() => ({ customFields: [], catalog: [] })),
-      ]);
-
-      if (savedLogo) setTenantLogoUri?.(savedLogo);
-      if (savedAlign) setTenantLogoAlign?.(savedAlign as any);
-      if (advConfig) setAdvancedFeaturesConfig(advConfig);
-      if (userPrefs) setUserAdvancedPrefs(userPrefs);
-      if (tenantMeta) {
-        if (tenantMeta.customFields) setTenantCustomFields?.(tenantMeta.customFields);
-        if (tenantMeta.catalog) setTenantCatalog?.(tenantMeta.catalog);
-      }
-      if (cats && cats.length > 0) {
-        setAvailableCategories(cats);
-        setComposeCategory(prev => prev && cats.some(c => c.id === prev) ? prev : (cats[0].id || ''));
-      }
-      if (orgs && orgs.length > 0) setOrgsList(orgs);
-      if (apps && apps.length > 0) setAppsList(apps);
-
-      setTimeout(() => {
         void (async () => {
           try {
+            // 1. Yerel/uzak yapılandırma + D1 Relay Inbox paralel (tekil deduplicated çağrı)
+            const [
+              savedLogoRes,
+              savedAlignRes,
+              advConfigRes,
+              userPrefsRes,
+              catsRes,
+              orgsRes,
+              appsRes,
+              tenantMetaRes,
+              inboxSyncRes,
+            ] = await Promise.allSettled([
+              helpDeskService.getTenantLogo(targetTenantId || 'default'),
+              helpDeskService.getTenantLogoAlign(targetTenantId || 'default'),
+              helpDeskService.getAdvancedFeaturesConfig(targetTenantId),
+              helpDeskService.getUserAdvancedPreferences(myId),
+              helpDeskService.getCategories({ enterpriseBlindId: targetTenantId || undefined }),
+              helpDeskService.getOrgsList(targetTenantId),
+              helpDeskService.getAppCatList(targetTenantId),
+              helpDeskService.getTenantCustomFieldsAndCatalog(targetTenantId),
+              helpDeskService.syncRelayInbox(myId, tenantFilter, effectiveRole),
+            ]);
+
+            if (savedLogoRes.status === 'fulfilled' && savedLogoRes.value) {
+              setTenantLogoUri?.(savedLogoRes.value);
+            }
+            if (savedAlignRes.status === 'fulfilled' && savedAlignRes.value) {
+              setTenantLogoAlign?.(savedAlignRes.value as any);
+            }
+            if (advConfigRes.status === 'fulfilled' && advConfigRes.value) {
+              setAdvancedFeaturesConfig(advConfigRes.value);
+            }
+            if (userPrefsRes.status === 'fulfilled' && userPrefsRes.value) {
+              setUserAdvancedPrefs(userPrefsRes.value);
+            }
+            if (tenantMetaRes.status === 'fulfilled' && tenantMetaRes.value) {
+              if (tenantMetaRes.value.customFields) {
+                setTenantCustomFields?.(tenantMetaRes.value.customFields);
+              }
+              if (tenantMetaRes.value.catalog) {
+                setTenantCatalog?.(tenantMetaRes.value.catalog);
+              }
+            }
+            if (catsRes.status === 'fulfilled' && catsRes.value && catsRes.value.length > 0) {
+              const cats = catsRes.value;
+              setAvailableCategories(cats);
+              setComposeCategory((prev) =>
+                prev && cats.some((c) => c.id === prev) ? prev : cats[0].id || ''
+              );
+            }
+            if (orgsRes.status === 'fulfilled' && orgsRes.value && orgsRes.value.length > 0) {
+              setOrgsList(orgsRes.value);
+            }
+            if (appsRes.status === 'fulfilled' && appsRes.value && appsRes.value.length > 0) {
+              setAppsList(appsRes.value);
+            }
+            if (inboxSyncRes.status === 'fulfilled' && inboxSyncRes.value) {
+              const updatedImmediate = await helpDeskService.getTickets(
+                myId,
+                admin,
+                CURRENT_APP_ID,
+                tenantFilter,
+                effectiveRole
+              );
+              setTickets(updatedImmediate);
+            }
+
+            // 2. Arka Plan Self-Healing (eksik tenant/org varsa)
+            if (((!resolvedLocalEntBlindId && !resolvedUserEntBlindId) || !resolvedOrgId) && myId && myId !== 'anonymous') {
+              try {
+                const healed = admin
+                  ? await helpDeskService.getAdminEnterprise(myId)
+                  : await helpDeskService.getUserEnterprise(myId);
+                if (healed.enterpriseBlindId && !targetTenantId) {
+                  setActiveEnterpriseBlindId(healed.enterpriseBlindId);
+                  setPttTenantId(healed.enterpriseBlindId);
+                  NotificationService.setOwnTenantId(healed.enterpriseBlindId);
+                  voiceCallService.setActiveEnterpriseBlindId(healed.enterpriseBlindId);
+                  if (healed.enterpriseName) {
+                    setCurrentEnterpriseName(healed.enterpriseName);
+                    setPttTenantName(healed.enterpriseName);
+                  }
+                  const refreshed = await helpDeskService.getTickets(
+                    myId,
+                    admin,
+                    CURRENT_APP_ID,
+                    healed.enterpriseBlindId,
+                    effectiveRole
+                  );
+                  setTickets(refreshed);
+                }
+                if (healed.orgId && healed.orgId !== 'all' && healed.orgId !== '*') {
+                  voiceCallService.setActiveOrgId(healed.orgId);
+                  NotificationService.setOwnOrgId(healed.orgId);
+                }
+              } catch {}
+            }
+
+            // 3. Push kaydı, SLA kontrolü ve yönetici onay/kiracı senkronizasyonu (tamamı paralel)
             if (myId) {
               void NotificationService.init(myId);
+              // Asks the server only when 24 hours have passed or a silent push arrived while the app was closed
+              if (!admin) void helpDeskService.getAdminRole(myId);
             }
-            const hasChanges = await helpDeskService.syncRelayInbox(myId, tenantFilter, effectiveRole);
-            if (hasChanges) {
-              const updated = await helpDeskService.getTickets(myId, admin, CURRENT_APP_ID, tenantFilter, effectiveRole);
-              setTickets(updated);
-            }
-            // SLA Engine Check (Hem kullanıcı hem admin için)
-            const slaRes = await helpDeskService.checkAndEscalateTickets({ ownWhiteId: myId });
-            if (slaRes && slaRes.escalatedCount > 0) {
-              const updated = await helpDeskService.getTickets(myId, admin, CURRENT_APP_ID, tenantFilter, effectiveRole);
-              setTickets(updated);
-            }
-            if (admin) {
-              const [freshRole, approvals] = await Promise.all([
-                helpDeskService.getAdminRole(myId).catch(() => effectiveRole),
-                helpDeskService.getPendingApprovals(effectiveRole, selectedTenantBlindId !== 'all' ? selectedTenantBlindId : undefined).catch(() => []),
-              ]);
-              if (freshRole && freshRole !== effectiveRole) {
-                setAdminRole(freshRole);
-                setIsAdmin(freshRole !== 'none');
-              }
-              if (approvals) setPendingApprovals(approvals);
 
-              // 💓 Start admin heartbeat loop to Cloudflare D1 roster
-              const adminEnt = await helpDeskService.getAdminEnterprise(myId).catch(() => ({ enterpriseBlindId: 'default' }));
-              const entBlindId = adminEnt?.enterpriseBlindId || selectedTenantBlindId || 'default';
-              const adminAlias = await helpDeskService.getAdminAlias(myId).catch(() => null);
-              helpDeskService.startAdminHeartbeat({
-                whiteId: myId,
-                enterpriseBlindId: entBlindId,
-                alias: adminAlias || undefined,
-              });
+            const secondaryTasks: Promise<any>[] = [
+              helpDeskService.checkAndEscalateTickets({ ownWhiteId: myId }).then(async (slaRes) => {
+                const closedCount = await helpDeskService.closeExpiredTickets(myId);
+                if (closedCount > 0 || (slaRes && slaRes.escalatedCount > 0)) {
+                  const updated = await helpDeskService.getTickets(
+                    myId,
+                    admin,
+                    CURRENT_APP_ID,
+                    tenantFilter,
+                    effectiveRole
+                  );
+                  setTickets(updated);
+                }
+              }),
+            ];
+
+            if (admin) {
+              secondaryTasks.push(
+                Promise.all([
+                  helpDeskService.getAdminRole(myId).catch(() => effectiveRole),
+                  helpDeskService
+                    .getPendingApprovals(
+                      effectiveRole,
+                      selectedTenantBlindId !== 'all' ? selectedTenantBlindId : undefined
+                    )
+                    .catch(() => []),
+                  helpDeskService
+                    .getAdminEnterprise(myId)
+                    .catch(() => ({ enterpriseBlindId: 'default' })),
+                  helpDeskService.getAdminAlias(myId).catch(() => null),
+                ]).then(([freshRole, approvals, adminEnt, adminAlias]) => {
+                  if (freshRole && freshRole !== effectiveRole) {
+                    setAdminRole(freshRole);
+                    setIsAdmin(freshRole !== 'none');
+                  }
+                  if (approvals) setPendingApprovals(approvals);
+                  const entBlindId =
+                    adminEnt?.enterpriseBlindId || selectedTenantBlindId || 'default';
+                  helpDeskService.startAdminHeartbeat({
+                    whiteId: myId,
+                    enterpriseBlindId: entBlindId,
+                    alias: adminAlias || undefined,
+                  });
+                })
+              );
             }
+
             if (isFounderUser || admin) {
-              const tenants = await helpDeskService.getAllTenants().catch(() => []);
-              if (tenants && tenants.length > 0) setTenantsList(tenants);
+              secondaryTasks.push(
+                helpDeskService
+                  .getAllTenants()
+                  .then((tenants) => {
+                    if (tenants && tenants.length > 0) setTenantsList(tenants);
+                  })
+                  .catch(() => {})
+              );
             }
+
+            await Promise.allSettled(secondaryTasks);
           } catch (bgErr) {
             console.warn('[useHelpDeskTicketState] Background idle sync warning:', bgErr);
+          } finally {
+            markStartupStage('background_sync_done');
           }
         })();
-      }, 1500);
+      });
 
     } catch (err) {
       console.warn('[useHelpDeskTicketState] loadData error:', err);
@@ -470,7 +560,8 @@ export function useHelpDeskTicketState({
           : (selectedTenantBlindId !== 'all' ? selectedTenantBlindId : (activeEnterpriseBlindId || undefined));
         const hasChanges = await helpDeskService.syncRelayInbox(myId, tenantFilter, adminRole);
         const slaRes = await helpDeskService.checkAndEscalateTickets({ ownWhiteId: myId });
-        const hasSlaChanges = Boolean(slaRes && slaRes.escalatedCount > 0);
+        const closedCount = await helpDeskService.closeExpiredTickets(myId);
+        const hasSlaChanges = closedCount > 0 || Boolean(slaRes && slaRes.escalatedCount > 0);
 
         if (hasChanges || hasSlaChanges || incomingTicketId) {
           const updatedTickets = await helpDeskService.getTickets(myId, isAdmin, CURRENT_APP_ID, tenantFilter, adminRole);
@@ -506,6 +597,7 @@ export function useHelpDeskTicketState({
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void syncNow();
+        if (ownWhiteId) void helpDeskService.getAdminRole(ownWhiteId);
       }
     });
 
@@ -556,7 +648,6 @@ export function useHelpDeskTicketState({
       }
       setTimeout(() => {
         messagesScrollRef.current?.scrollToEnd({ animated: false });
-        checkTicketResolutionStatus(ticket, msgs);
       }, 300);
     } catch (err) {
       console.warn('[useHelpDeskTicketState] openTicketDetail error:', err);
@@ -573,124 +664,69 @@ export function useHelpDeskTicketState({
     setAttachedFiles,
   ]);
 
-  // Resolution status check
-  const checkTicketResolutionStatus = useCallback((ticket: HelpDeskTicket, msgs: HelpDeskMessage[]) => {
-    if (isAdmin || isFounder || isMasterAdmin || adminRole !== 'none') return;
-    if (ticket.status === 'closed') return;
-    if (dismissedResolutionChecks.current.has(ticket.id)) return;
-
-    const ownBlind = ownWhiteId ? WhiteDeskCrypto.generateBlindId(ownWhiteId).toLowerCase() : '';
-    const ticketOwnerBlind = WhiteDeskCrypto.generateBlindId(ticket.user_blind_id || ticket.user_white_id || '').toLowerCase();
-    const isOwner = Boolean(ownBlind) && Boolean(ticketOwnerBlind) && ticketOwnerBlind === ownBlind;
-    if (!isOwner) return;
-    if (!msgs || msgs.length === 0) return;
-
-    const lastMsg = msgs[msgs.length - 1];
-    if (!lastMsg || !lastMsg.is_admin) return;
-
-    const lastReplyTime = Number(lastMsg.created_at);
-    const TWENTY_FOUR_HOURS_MS = 24 * 3600 * 1000;
-    const isOver24Hours = (Date.now() - lastReplyTime) >= TWENTY_FOUR_HOURS_MS;
-
-    if (isOver24Hours) {
-      const anyTicket = ticket as any;
-      const ticketRef = anyTicket.ticket_code 
-        ? `#${anyTicket.ticket_code}` 
-        : (ticket.subject ? `«${ticket.subject}»` : `#${ticket.id.slice(0, 8)}`);
-
-      setConfirmSheet({
-        visible: true,
-        title: i18nService.t('helpdesk.resolution_sheet_title', { ref: ticketRef }),
-        description: i18nService.t('helpdesk.resolution_sheet_desc'),
-        actionText: i18nService.t('helpdesk.resolution_sheet_confirm'),
-        cancelText: i18nService.t('helpdesk.resolution_sheet_continue'),
-        actionColor: '#10B981',
-        onAction: async () => {
-          setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
-          await helpDeskService.setTicketStatus(ticket.id, 'closed');
-          setSelectedTicket(prev => prev ? { ...prev, status: 'closed' } : null);
-          if (!isAdmin) {
-            setTimeout(() => {
-              showDigitalCleanProposal?.(ticket);
-            }, 350);
-          }
-        },
-        onCancel: () => {
-          dismissedResolutionChecks.current.add(ticket.id);
-          setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
-          if (currentView !== 'detail' || selectedTicket?.id !== ticket.id) {
-            void openTicketDetail(ticket);
-          }
-        },
-      });
-    }
-  }, [
-    isAdmin,
-    isFounder,
-    isMasterAdmin,
-    adminRole,
-    ownWhiteId,
-    language,
-    currentView,
-    selectedTicket,
-    openTicketDetail,
-    setConfirmSheet,
-    showDigitalCleanProposal,
-  ]);
-
-  // Process ticket closure with cryptographic receipt and TTL self-destruction
-  const processTicketClosure = useCallback(async (ticketId: string, currentMsgs?: HelpDeskMessage[]) => {
+  // The receipt is created, signed and exchanged by the ticket service; here only the file for the user
+  const shareReceipt = useCallback(async (ticketId: string) => {
     try {
-      if (advancedFeaturesConfig.proofOfIntegrity?.enabled) {
-        const msgs = (currentMsgs && currentMsgs.length > 0)
-          ? currentMsgs
-          : await helpDeskService.getTicketMessages(ticketId);
-
-        const msgHashes = msgs.map(m => {
-          const content = `${m.id}:${m.sender_white_id}:${m.created_at}:${m.message || ''}`;
-          return CryptoService.calculateMerkleRoot([content]);
+      const ticket = (await keystoreTicketVault.getTickets()).find((x) => x.id === ticketId);
+      if (!ticket?.receipt) return;
+      const filePath = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/whitedesk_receipt_${ticketId.substring(0, 8)}.json`;
+      await ReactNativeBlobUtil.fs.writeFile(filePath, receiptFile(ticket.receipt, await keystoreTicketVault.getMessages(ticketId)), 'utf8');
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(filePath, {
+          mimeType: 'application/json',
+          dialogTitle: i18nService.t('helpdesk.integrity_receipt_dialog_title'),
+          UTI: 'public.json',
         });
-
-        const myBlindId = ownWhiteId ? WhiteDeskCrypto.generateBlindId(ownWhiteId) : 'client_node';
-        const { receiptJson } = await CryptoService.generateProofOfIntegrityReceipt({
-          ticketId,
-          tenantBlindId: activeEnterpriseBlindId || 'default',
-          clientBlindId: myBlindId,
-          messageHashes: msgHashes,
-        });
-
-        const locks = resolveUserPreferenceLocks(advancedFeaturesConfig, userAdvancedPrefs, true);
-        const autoDownload = isAdmin
-          ? Boolean(advancedFeaturesConfig.proofOfIntegrity.autoDownloadReceipt)
-          : locks.autoDownloadReceipt.value;
-
-        if (autoDownload) {
-          const filename = `whitedesk_receipt_${ticketId.substring(0, 8)}.json`;
-          const filePath = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${filename}`;
-          await ReactNativeBlobUtil.fs.writeFile(filePath, receiptJson, 'utf8');
-          if (await Sharing.isAvailableAsync()) {
-            await Sharing.shareAsync(filePath, {
-              mimeType: 'application/json',
-              dialogTitle: i18nService.t('helpdesk.integrity_receipt_dialog_title'),
-              UTI: 'public.json',
-            });
-          }
-        }
-      }
-
-      if (advancedFeaturesConfig.selfDestruct?.enabled) {
-        const retentionHours = advancedFeaturesConfig.selfDestruct.retentionAfterResolvedHours;
-        if (retentionHours === 0) {
-          await CryptoService.destroyTicketSessionKey(ticketId);
-        } else {
-          const expiryMs = Date.now() + retentionHours * 3600 * 1000;
-          await SafeSecureStore.setItemAsync(`ticket_ttl_expiry_${ticketId}`, expiryMs.toString());
-        }
       }
     } catch (e) {
-      console.warn('[useHelpDeskTicketState] processTicketClosure error:', e);
+      console.warn('[useHelpDeskTicketState] shareReceipt error:', e);
     }
-  }, [advancedFeaturesConfig, userAdvancedPrefs, ownWhiteId, activeEnterpriseBlindId, language]);
+  }, []);
+
+  const autoDownloadReceipt = isAdmin
+    ? Boolean(advancedFeaturesConfig.proofOfIntegrity?.enabled && advancedFeaturesConfig.proofOfIntegrity.autoDownloadReceipt)
+    : resolveUserPreferenceLocks(advancedFeaturesConfig, userAdvancedPrefs, true).autoDownloadReceipt.value;
+
+  const closeSheet = useCallback(() => setConfirmSheet((prev: any) => ({ ...prev, visible: false })), [setConfirmSheet]);
+
+  const handleViewReceipt = useCallback((ticket: HelpDeskTicket) => {
+    if (!ticket.receipt) return;
+    setConfirmSheet({
+      visible: true,
+      title: i18nService.t('helpdesk.integrity_receipt_dialog_title'),
+      description: i18nService.t(`helpdesk.receipt_state_${ticket.receipt.state}`),
+      actionText: i18nService.t('common.download'),
+      cancelText: i18nService.t('common.close'),
+      actionColor: ticket.receipt.state === 'mismatch' ? '#DC2626' : '#10B981',
+      onAction: () => {
+        closeSheet();
+        void shareReceipt(ticket.id);
+      },
+      onCancel: closeSheet,
+    });
+  }, [setConfirmSheet, closeSheet, shareReceipt]);
+
+  const handleMarkResolved = useCallback(async (ticket: HelpDeskTicket) => {
+    const result = await helpDeskService.markTicketResolved(ticket.id);
+    const fresh = (await keystoreTicketVault.getTickets()).find((x) => x.id === ticket.id);
+    if (fresh) setSelectedTicket((prev) => (prev?.id === fresh.id ? fresh : prev));
+    void loadData();
+    if (result === 'closed') {
+      if (autoDownloadReceipt) void shareReceipt(ticket.id);
+      return;
+    }
+    setConfirmSheet({
+      visible: true,
+      title: i18nService.t('helpdesk.ticket_action.mark_resolved'),
+      description:
+        result === 'asked'
+          ? i18nService.t('helpdesk.mark_resolved_sent', { hours: resolveClosurePolicy(advancedFeaturesConfig).autoCloseHours })
+          : i18nService.t('helpdesk.action_failed'),
+      actionText: i18nService.t('common.ok'),
+      actionColor: result === 'asked' ? '#10B981' : '#DC2626',
+      onAction: closeSheet,
+    });
+  }, [advancedFeaturesConfig, autoDownloadReceipt, loadData, setConfirmSheet, closeSheet, shareReceipt]);
 
   // Toggle ticket status (Close / Reopen)
   const handleToggleStatus = useCallback(async () => {
@@ -703,12 +739,10 @@ export function useHelpDeskTicketState({
       { biletNo: `#${selectedTicket.id}`, yeniDurum: nextStatus }
     );
     await helpDeskService.setTicketStatus(selectedTicket.id, nextStatus);
-    if (nextStatus === 'closed') {
-      void processTicketClosure(selectedTicket.id, ticketMessages);
-    }
+    if (nextStatus === 'closed' && autoDownloadReceipt) void shareReceipt(selectedTicket.id);
     setSelectedTicket(prev => prev ? { ...prev, status: nextStatus } : null);
     void loadData();
-  }, [selectedTicket, ticketMessages, processTicketClosure, loadData]);
+  }, [selectedTicket, autoDownloadReceipt, shareReceipt, loadData]);
 
   // Create new ticket
   const handleCreateTicket = useCallback(async () => {
@@ -842,7 +876,7 @@ export function useHelpDeskTicketState({
         const totalBytes = await resolveAttachmentsRealTotalBytes(filesToProcess);
         if (filesToProcess.length > limits.noAttachmentLimit || totalBytes > limits.maxBytes) {
           setSending(false);
-          Alert.alert(
+          AppAlert.alert(
             i18nService.t('helpdesk.attachmentLimitTitle'),
             i18nService.t('helpdesk.attachmentLimitDesc', {
               limitMb: limits.fileTransferLimitMb,
@@ -982,7 +1016,7 @@ export function useHelpDeskTicketState({
       const limits = keystoreConfigVault.getTenantAttachmentLimitsSync(targetTenantForLimit);
       const totalBytes = await resolveAttachmentsRealTotalBytes(filesToProcess);
       if (filesToProcess.length > limits.noAttachmentLimit || totalBytes > limits.maxBytes) {
-        Alert.alert(
+        AppAlert.alert(
           i18nService.t('helpdesk.attachmentLimitTitle'),
           i18nService.t('helpdesk.attachmentLimitDesc', {
             limitMb: limits.fileTransferLimitMb,
@@ -1059,7 +1093,8 @@ export function useHelpDeskTicketState({
         setEditingMessage(null);
       } else {
         await helpDeskService.replyToTicket(selectedTicket.id, textToSend, isAdmin, fileToSend);
-        setSelectedTicket(prev => prev ? { ...prev, status: isAdmin ? 'answered' : 'open' } : null);
+        const isOwnTicket = WhiteDeskCrypto.generateBlindId(ownWhiteId).toLowerCase() === String(selectedTicket.user_blind_id || '').toLowerCase();
+        setSelectedTicket(prev => prev ? { ...prev, status: isAdmin && !isOwnTicket ? 'answered' : 'open' } : null);
       }
 
       const msgs = await helpDeskService.getLocalTicketMessages(selectedTicket.id);
@@ -1114,47 +1149,45 @@ export function useHelpDeskTicketState({
     setFeedbackDialogVisible(true);
   }, [selectedTicket]);
 
-  const handleFeedbackSubmit = useCallback(async (score: number, comment: string) => {
-    if (!ratingTargetTicket) return;
-    try {
-      const adminId = ratingTargetTicket.assigned_admin_blind_id || 'admin_genel';
-      await helpDeskService.submitRatingWithDelay(
-        ratingTargetTicket.id,
-        activeEnterpriseBlindId || 'default',
-        adminId,
-        score,
-        comment,
-        ratingTargetTicket.org_id,
-        0
-      );
-      setFeedbackDialogVisible(false);
-      setRatingTargetTicket(null);
-      void loadData();
-    } catch (e) {
-      console.warn('[useHelpDeskTicketState] handleFeedbackSubmit error:', e);
-    }
-  }, [ratingTargetTicket, activeEnterpriseBlindId, loadData]);
-
+  /** The file opens only after the rating dialog is gone; two windows at once would hide each other */
+  const receiptAfterRating = useRef<string | null>(null);
   const handleFeedbackClose = useCallback(() => {
     setFeedbackDialogVisible(false);
     setRatingTargetTicket(null);
-  }, []);
+    const ticketId = receiptAfterRating.current;
+    receiptAfterRating.current = null;
+    if (ticketId) setTimeout(() => void shareReceipt(ticketId), 400);
+  }, [shareReceipt]);
+
+  const handleFeedbackSubmit = useCallback(async (score: number, comment: string): Promise<boolean> => {
+    if (!ratingTargetTicket) return true;
+    const piiOpts = resolveEffectivePiiOptions(advancedFeaturesConfig, userAdvancedPrefs, isAdmin);
+    const res = await helpDeskService.submitRatingWithDelay(
+      ratingTargetTicket.id,
+      ratingTargetTicket.enterprise_blind_id || activeEnterpriseBlindId || 'default',
+      ratingTargetTicket.assigned_admin_blind_id || '',
+      score,
+      piiOpts ? piiSanitizer.sanitize(comment, piiOpts).sanitizedText : comment,
+      ratingTargetTicket.unit_id
+    );
+    if (res.success) void loadData();
+    return res.success;
+  }, [ratingTargetTicket, activeEnterpriseBlindId, advancedFeaturesConfig, userAdvancedPrefs, isAdmin, loadData]);
 
   const handleUserCloseTicket = useCallback(async () => {
     if (!selectedTicket) return;
-    try {
-      const noteText = i18nService.t('helpdesk.user_resolution_approval_note');
-      await helpDeskService.resolveTicketByUser(
-        selectedTicket.id,
-        noteText
-      );
-      setSelectedTicket(prev => prev ? { ...prev, status: 'closed', resolution_note: noteText } : null);
-      setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, status: 'closed', resolution_note: noteText } : t));
-      handleOpenRating(selectedTicket);
-    } catch (e) {
-      console.warn('[useHelpDeskTicketState] handleUserCloseTicket error:', e);
+    const ticketId = selectedTicket.id;
+    if (!(await helpDeskService.resolveTicketByUser(ticketId, i18nService.t('helpdesk.user_resolution_approval_note')))) return;
+    const fresh = (await keystoreTicketVault.getTickets()).find((x) => x.id === ticketId);
+    if (!fresh) return;
+    if (autoDownloadReceipt) {
+      const willAsk = Boolean(fresh.assigned_admin_blind_id) && fresh.assigned_admin_blind_id !== 'unassigned' && !fresh.rating_asked_at;
+      if (willAsk && canRateTicket(advancedFeaturesConfig, 'closed_cooling')) receiptAfterRating.current = ticketId;
+      else void shareReceipt(ticketId);
     }
-  }, [selectedTicket, handleOpenRating]);
+    setTickets(prev => prev.map(x => x.id === ticketId ? fresh : x));
+    setSelectedTicket(prev => prev?.id === ticketId ? fresh : prev);
+  }, [selectedTicket, advancedFeaturesConfig, autoDownloadReceipt, shareReceipt]);
 
   // ─────────────────────────────────────────────────────────────────────────────
   // RESOLUTION CHECK & CSAT RATING LOGIC
@@ -1165,48 +1198,55 @@ export function useHelpDeskTicketState({
     return ticketMessages.some(m => m.is_admin);
   }, [selectedTicket, ticketMessages]);
 
-  const isTicketAutoClosed = useMemo(() => {
-    if (!selectedTicket) return false;
-    if (selectedTicket.resolution_note && (selectedTicket.resolution_note.includes(i18nService.t('helpdesk.auto_close_keyword')) || selectedTicket.resolution_note.includes(i18nService.t('helpdesk.auto_close_timeout_note')))) return true;
-    if (selectedTicket.status !== 'closed' && selectedTicket.last_admin_reply_at) {
-      const elapsed = Date.now() - selectedTicket.last_admin_reply_at;
-      return elapsed >= 48 * 3600 * 1000;
-    }
-    return false;
-  }, [selectedTicket]);
+  const isPlainUser = !isAdmin && !isFounder && !isMasterAdmin && adminRole === 'none';
+  const isOwnOpenedTicket = Boolean(
+    selectedTicket &&
+      ownWhiteId &&
+      WhiteDeskCrypto.generateBlindId(selectedTicket.user_blind_id || selectedTicket.user_white_id || '').toLowerCase() ===
+        WhiteDeskCrypto.generateBlindId(ownWhiteId).toLowerCase()
+  );
+  const shouldShowResolutionCheck = isPlainUser && Boolean(selectedTicket) && selectedTicket?.status !== 'closed' && hasAdminReplied;
 
-  const isTicketSecondReminder = useMemo(() => {
-    if (!selectedTicket || isTicketAutoClosed) return false;
-    if (selectedTicket.status !== 'closed' && selectedTicket.last_admin_reply_at) {
-      const elapsed = Date.now() - selectedTicket.last_admin_reply_at;
-      return elapsed >= 24 * 3600 * 1000;
-    }
-    return false;
-  }, [selectedTicket, isTicketAutoClosed]);
-
-  const shouldShowResolutionCheck = useMemo(() => {
-    if (isAdmin || isFounder || isMasterAdmin || adminRole !== 'none' || !selectedTicket) return false;
-    if (isTicketAutoClosed) return true;
-    return selectedTicket.status !== 'closed' && hasAdminReplied;
-  }, [isAdmin, isFounder, isMasterAdmin, adminRole, selectedTicket, isTicketAutoClosed, hasAdminReplied]);
-
-  // Auto-close effect if 48h elapsed without user answering
+  // "Is it solved?": at once when the admin says so, otherwise after half of the time until the ticket closes by itself
   useEffect(() => {
-    if (!isAdmin && selectedTicket && selectedTicket.status !== 'closed' && selectedTicket.last_admin_reply_at) {
-      const elapsed = Date.now() - selectedTicket.last_admin_reply_at;
-      if (elapsed >= 48 * 3600 * 1000) {
-        void (async () => {
-          const autoNote = i18nService.t('helpdesk.auto_close_timeout_note');
-          await helpDeskService.resolveTicketByUser(
-            selectedTicket.id,
-            autoNote
-          );
-          setSelectedTicket(prev => prev ? { ...prev, status: 'closed', resolution_note: autoNote } : null);
-          setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, status: 'closed', resolution_note: autoNote } : t));
-        })();
-      }
-    }
-  }, [isAdmin, selectedTicket, activeEnterpriseBlindId]);
+    if (currentView !== 'detail' || !selectedTicket || !isPlainUser || !isOwnOpenedTicket) return;
+    const policy = resolveClosurePolicy(advancedFeaturesConfig);
+    const { remindAt } = getClosureTimes(selectedTicket, policy);
+    if (!policy.requireUserConfirmation || !remindAt || Date.now() < remindAt) return;
+    const question = `${selectedTicket.id}:${selectedTicket.resolved_at || 0}`;
+    if (dismissedResolutionChecks.current.has(question)) return;
+    dismissedResolutionChecks.current.add(question);
+    setConfirmSheet({
+      visible: true,
+      title: i18nService.t('helpdesk.resolution_sheet_title', {
+        ref: selectedTicket.subject ? `«${piiSanitizer.display(selectedTicket.subject)}»` : `#${selectedTicket.id.slice(0, 8)}`,
+      }),
+      description: i18nService.t('helpdesk.resolution_sheet_desc'),
+      actionText: i18nService.t('helpdesk.resolution_sheet_confirm'),
+      cancelText: i18nService.t('helpdesk.resolution_sheet_continue'),
+      actionColor: '#10B981',
+      onAction: async () => {
+        closeSheet();
+        await handleUserCloseTicket();
+      },
+      onCancel: closeSheet,
+    });
+  }, [currentView, selectedTicket, isPlainUser, isOwnOpenedTicket, advancedFeaturesConfig, handleUserCloseTicket, setConfirmSheet, closeSheet]);
+
+  // The rating dialog opens by itself once, as soon as the setting allows it; later only from the ticket menu
+  useEffect(() => {
+    if (currentView !== 'detail' || !selectedTicket || !isPlainUser || !isOwnOpenedTicket) return;
+    if (selectedTicket.status !== 'closed' || selectedTicket.rating_asked_at || selectedTicket.auto_delete_at) return;
+    const admin = selectedTicket.assigned_admin_blind_id;
+    if (!admin || admin === 'unassigned') return;
+    const lifecycle = helpDeskService.getTicketLifecycleStatus(selectedTicket);
+    if (!canRateTicket(advancedFeaturesConfig, lifecycle.stage)) return;
+    if (Date.now() - Number(lifecycle.closedAt || 0) > 7 * 24 * 3600_000) return;
+    const asked = { ...selectedTicket, rating_asked_at: Date.now() };
+    setSelectedTicket(asked);
+    void keystoreTicketVault.upsertTicket(asked);
+    handleOpenRating(asked);
+  }, [currentView, selectedTicket, isPlainUser, isOwnOpenedTicket, advancedFeaturesConfig, handleOpenRating]);
 
   // (Sıfır-Polling Kuralı #7: Periyodik setInterval döngüsü kaldırıldı; senkronizasyon %100 FCM Push + AppState 'active' olaylarıyla tetiklenir)
 
@@ -1428,8 +1468,8 @@ export function useHelpDeskTicketState({
       try {
         const tenantId = selectedTicket?.enterprise_blind_id || activeEnterpriseBlindId;
         const loginSettings = await helpDeskService.getTenantLoginSettings(tenantId);
-        if (!loginSettings.allowNameEntry) {
-          Alert.alert(i18nService.t('helpdesk.err_transfer_disabled_title'), i18nService.t('helpdesk.err_transfer_disabled_desc'));
+        if (loginSettings.transferBlocked) {
+          AppAlert.alert(i18nService.t('helpdesk.err_transfer_disabled_title'), i18nService.t('helpdesk.err_transfer_disabled_desc'));
           setTransferBottomSheetVisible(false);
           return;
         }
@@ -1444,23 +1484,28 @@ export function useHelpDeskTicketState({
     try {
       const tenantId = selectedTicket.enterprise_blind_id || activeEnterpriseBlindId;
       const loginSettings = await helpDeskService.getTenantLoginSettings(tenantId);
-      if (!loginSettings.allowNameEntry) {
-        Alert.alert(i18nService.t('helpdesk.err_transfer_disabled_title'), i18nService.t('helpdesk.err_transfer_disabled_desc'));
+      if (loginSettings.transferBlocked) {
+        AppAlert.alert(i18nService.t('helpdesk.err_transfer_disabled_title'), i18nService.t('helpdesk.err_transfer_disabled_desc'));
         return;
       }
     } catch {}
     setSending(true);
     try {
-      const rawText = replyText.trim();
+      const piiOpts = resolveEffectivePiiOptions(advancedFeaturesConfig, userAdvancedPrefs, isAdmin);
+      const rawText = piiOpts ? piiSanitizer.sanitize(replyText.trim(), piiOpts).sanitizedText : replyText.trim();
       const filesToProcess = [...attachedFiles];
       const fileToSend = formatAttachmentForSend(filesToProcess);
-      await helpDeskService.requestTicketTransfer(
+      const transfer = await helpDeskService.requestTicketTransfer(
         selectedTicket.id,
         selectedTransferAdmin.blind_id,
         selectedTransferAdmin.alias,
         rawText || undefined,
         fileToSend
       );
+      if (!transfer.success) {
+        AppAlert.alert(i18nService.t('common.error'), transfer.error || i18nService.t('ticket_service.transfer_initiate_failed'));
+        return;
+      }
       setReplyText('');
       setAttachedFiles([]);
       setIsTransferMode(false);
@@ -1480,7 +1525,7 @@ export function useHelpDeskTicketState({
     } finally {
       setSending(false);
     }
-  }, [selectedTicket, selectedTransferAdmin, replyText, attachedFiles, formatAttachmentForSend, setAttachedFiles, loadData]);
+  }, [advancedFeaturesConfig, userAdvancedPrefs, isAdmin, selectedTicket, selectedTransferAdmin, replyText, attachedFiles, formatAttachmentForSend, setAttachedFiles, loadData]);
 
   const handleAcceptTransfer = useCallback(async () => {
     if (!selectedTicket) return;
@@ -1532,7 +1577,7 @@ export function useHelpDeskTicketState({
         await apiClient.confirmRelayAck(ticket.relay_item_id, ticket.relay_attachment_r2_key || undefined);
       }
       const myBlindId = ownWhiteId ? WhiteDeskCrypto.generateBlindId(ownWhiteId) : 'admin_node';
-      const myAlias = customAlias || (isFounder ? BRAND.thewhite : i18nService.t('helpdesk.tierAdmin'));
+      const myAlias = customAlias || (isFounder ? i18nService.t('provisioning.role_founder') : i18nService.t('helpdesk.tierAdmin'));
       ticket.is_relay_pending = false;
       ticket.assigned_admin_blind_id = myBlindId;
       ticket.assigned_admin_name = myAlias;
@@ -1540,9 +1585,11 @@ export function useHelpDeskTicketState({
       if (ticket.status === 'revoked') {
         ticket.status = 'open';
       }
+      ticket.assigned_at = Date.now();
       ticket.updated_at = Date.now();
-      await helpDeskService.setTicketStatus(ticket.id, ticket.status);
+      // Save first: the status notice tells the ticket owner who the new admin is
       await keystoreTicketVault.upsertTicket(ticket);
+      await helpDeskService.setTicketStatus(ticket.id, ticket.status);
       const takeOverMsg: HelpDeskMessage = {
         id: 'msg_' + Math.random().toString(36).substring(2, 10),
         ticket_id: ticket.id,
@@ -1561,13 +1608,13 @@ export function useHelpDeskTicketState({
       const msgs = await helpDeskService.getTicketMessages(ticket.id);
       setTicketMessages(msgs);
       await loadData();
-      Alert.alert(
+      AppAlert.alert(
         i18nService.t('helpdesk.ticket_taken_over_title'),
         i18nService.t('helpdesk.ticket_taken_over_desc')
       );
     } catch (err) {
       console.warn('[useHelpDeskTicketState] handleTakeOverTicket error:', err);
-      Alert.alert(
+      AppAlert.alert(
         i18nService.t('common.error'),
         i18nService.t('helpdesk.err_ticket_take_over')
       );
@@ -1636,12 +1683,11 @@ export function useHelpDeskTicketState({
     handleFeedbackSubmit,
     handleFeedbackClose,
     handleUserCloseTicket,
-    processTicketClosure,
+    handleMarkResolved,
+    handleViewReceipt,
     isSendActive,
     areRequiredFieldsFilled,
     shouldShowResolutionCheck,
-    isTicketAutoClosed,
-    isTicketSecondReminder,
     attachDiagnostics,
     setAttachDiagnostics,
     diagnosticModalVisible,

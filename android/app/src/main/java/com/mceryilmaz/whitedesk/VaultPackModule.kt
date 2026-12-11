@@ -1254,11 +1254,14 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
             }
 
             val pType = payloadData.optString("type", "")
-            // Leave foreground-only interactive / localized control signals in D1 for foreground sync
-            if (pType == "rd_invite_signal" || pType == "rd_cancel_signal" ||
-                pType == "ticket_transfer_accepted" || pType == "ticket_transfer_rejected" ||
-                pType == "ticket_transfer_canceled" || pType == "ticket_diagnostic_delete"
-            ) {
+            // Only a plain new ticket and a reply are stored here. Status, deletion, hand-over, receipt and every type
+            // this class does not know need the checks of the app (who may send it, what it changes): they stay on the server.
+            val headerTicket = if (pType == "ticket_header") payloadData.optJSONObject("ticket") else null
+            val headerAdmin = headerTicket?.optString("assigned_admin_blind_id", "").orEmpty()
+            val isPlainHeader = headerTicket != null &&
+                !payloadData.has("messages") &&
+                headerAdmin.isNotEmpty() && headerAdmin != "unassigned" && headerAdmin != "null"
+            if (pType.isNotEmpty() && pType != "ticket_reply" && !isPlainHeader) {
                 return NativeSealOutcome.DEFER_TO_FOREGROUND
             }
 
@@ -1420,63 +1423,6 @@ class VaultPackModule(private val reactContext: ReactApplicationContext) :
                                         }
                                         upsertTicketIntoDb(db, deskKey32, patch)
                                     }
-                                }
-                            }
-
-                            "ticket_status_update" -> {
-                                val tId = payloadData.optString("ticket_id", "").ifEmpty {
-                                    relayItem.optString("ticket_id", "")
-                                }
-                                if (tId.isNotEmpty()) {
-                                    db.rawQuery("SELECT id FROM tickets WHERE id = ? LIMIT 1", arrayOf(tId)).use { c ->
-                                        if (c.moveToFirst()) {
-                                            val patch = JSONObject().apply {
-                                                put("id", tId)
-                                                val newSt = payloadData.optString("status", "")
-                                                if (newSt.isNotEmpty()) put("status", newSt)
-                                                val resNote = payloadData.optString("resolution_note", "")
-                                                if (resNote.isNotEmpty()) put("resolution_note", resNote)
-                                                put("updated_at", System.currentTimeMillis())
-                                            }
-                                            upsertTicketIntoDb(db, deskKey32, patch)
-                                        }
-                                    }
-                                }
-                            }
-
-                            "ticket_delete" -> {
-                                val tId = payloadData.optString("ticket_id", "").ifEmpty {
-                                    relayItem.optString("ticket_id", "")
-                                }
-                                if (tId.isNotEmpty()) {
-                                    db.execSQL("DELETE FROM tickets WHERE id = ?", arrayOf<Any>(tId))
-                                    db.execSQL("DELETE FROM messages WHERE ticket_id = ?", arrayOf<Any>(tId))
-                                    db.execSQL("UPDATE attachments SET is_deleted = 1 WHERE ticket_id = ?", arrayOf<Any>(tId))
-                                }
-                            }
-
-                            "ticket_transfer_request" -> {
-                                val tId = payloadData.optString("ticket_id", "").ifEmpty {
-                                    relayItem.optString("ticket_id", "")
-                                }
-                                val tObj = payloadData.optJSONObject("ticket")
-                                if (tId.isNotEmpty() && tObj != null) {
-                                    tObj.put("transfer_status", "pending")
-                                    tObj.put("transfer_sender_blind_id", payloadData.optString("sender_blind_id", ""))
-                                    val sAlias = payloadData.optString("sender_alias", "")
-                                    if (sAlias.isNotEmpty()) tObj.put("transfer_sender_alias", sAlias)
-                                    tObj.put("transfer_target_blind_id", ownBlindNorm)
-                                    tObj.put("transfer_note", payloadData.optString("transfer_note", ""))
-                                    upsertTicketIntoDb(db, deskKey32, tObj)
-                                    val msgsArr = payloadData.optJSONArray("messages")
-                                    if (msgsArr != null) {
-                                        for (mi in 0 until msgsArr.length()) {
-                                            val mItem = msgsArr.optJSONObject(mi) ?: continue
-                                            insertMessageIntoDb(context, db, deskKey32, tId, mItem)
-                                        }
-                                    }
-                                } else {
-                                    return NativeSealOutcome.DEFER_TO_FOREGROUND
                                 }
                             }
 

@@ -9,12 +9,16 @@ export const STORAGE_KEYS = {
   ADMIN_ENTERPRISE_BLIND_ID: 'inwhite_helpdesk_admin_enterprise_blind_id',
   ADMIN_ORG_PUB: 'inwhite_helpdesk_admin_org_pub',
   ADMIN_ENTERPRISE_NAME: 'inwhite_helpdesk_admin_enterprise_name',
+  ENTERPRISE_DESCRIPTION: 'inwhite_helpdesk_enterprise_description',
   USER_ORG_BLIND_ID: 'inwhite_helpdesk_user_org_blind_id',
   USER_ORG_PUB: 'inwhite_helpdesk_user_org_pub',
   USER_ENTERPRISE_NAME: 'inwhite_helpdesk_user_enterprise_name',
   USER_ORG_ID: 'inwhite_helpdesk_user_org_id',
   ADMIN_ORG_ID: 'inwhite_helpdesk_admin_org_id',
   CUSTOM_ALIAS: 'inwhite_helpdesk_custom_alias',
+  UNIT_NAME: 'whitedesk_own_unit_name',
+  /** Set while a name saved without a connection has not reached the server. */
+  ALIAS_UNSENT: 'whitedesk_alias_unsent',
   ACTIVE_TENANT_BLIND_ID: 'inwhite_helpdesk_active_tenant_blind_id',
   LAST_GRACE_WARN_TS: 'inwhite_license_last_grace_warn_ts',
 };
@@ -48,7 +52,7 @@ export interface TenantLicenseData {
 }
 
 export const COSMIC_PREFIXES = [
-  'Planet', 'WhiteCosmos', 'Orbit', 'Nebula', 'Pulsar', 'Nova', 'Comet', 'Titan',
+  'Planet', 'Orbit', 'Nebula', 'Pulsar', 'Nova', 'Comet', 'Titan',
   'Atlas', 'Kronos', 'Aurora', 'Zenith', 'Vortex', 'Quasar', 'Solaris', 'Vega'
 ];
 
@@ -58,7 +62,7 @@ export interface HelpDeskCategory {
   id: string;
   key: string;
   enterprise_blind_id?: string | null;
-  org_id?: string | null;
+  unit_id?: string | null;
   app_id?: string | null;
   icon?: string;
   labelTr: string;
@@ -78,7 +82,7 @@ export interface AppCatEntry {
   app_id: string;
   name?: string;
   enterprise_blind_id?: string;
-  org_id?: string;
+  unit_id?: string;
   categories: HelpDeskCategory[];
   updated_at: number;
 }
@@ -100,7 +104,7 @@ export interface AppRequestEntry {
 export interface AdminEntry {
   white_id: string;
   enterprise_blind_id?: string;
-  org_id?: string;
+  unit_id?: string;
   app_id?: string;
   enterprise_name?: string;
   alias: string;
@@ -112,7 +116,7 @@ export interface AdminEntry {
 }
 
 export interface OrgEntry {
-  org_id: string;
+  unit_id: string;
   enterprise_blind_id?: string;
   name: string;
   created_at: number;
@@ -121,20 +125,21 @@ export interface OrgEntry {
 export interface TenantEntry {
   enterprise_blind_id: string;
   name: string;
+  description?: string;
   org_pub: string;
-  is_founder_tenant?: boolean;
+  is_founder_enterprise?: boolean;
   created_at: number;
 }
 
 export interface ApprovalEntry {
   id: number;
   type: 'global_admin' | 'admin' | 'user' | 'delete_app' | 'delete_org';
-  tenant_blind_id: string;
-  tenant_name?: string;
+  enterprise_blind_id: string;
+  enterprise_name?: string;
   candidate_white_id?: string;
   candidate_blind_id: string;
   candidate_alias?: string;
-  target_org_id?: string;
+  target_unit_id?: string;
   target_app_id?: string;
   target_categories?: string[];
   status: 'pending' | 'approved' | 'rejected';
@@ -147,7 +152,7 @@ export interface AdminAllocEntry {
   id?: number;
   admin_white_id: string;
   enterprise_blind_id?: string;
-  org_id?: string;
+  unit_id?: string;
   app_id: string;
   category_id?: string;
   categories: string[];
@@ -157,8 +162,10 @@ export interface AdminAllocEntry {
 export interface HelpDeskTicket {
   id: string;
   enterprise_blind_id?: string;
+  /** Support ticket to TheWhite: the enterprise that answers it */
+  support_enterprise_blind_id?: string;
   enterprise_name?: string;
-  org_id?: string;
+  unit_id?: string;
   app_id: string;
   user_white_id: string;
   user_blind_id?: string;
@@ -167,6 +174,7 @@ export interface HelpDeskTicket {
   user_pubkey?: string;
   ticket_pubkey?: string;
   subject: string;
+  last_message_preview?: string | null;
   category?: string;
   status: TicketStatus;
   is_discussion?: boolean;
@@ -175,7 +183,15 @@ export interface HelpDeskTicket {
   assigned_admin_name?: string | null;
   assigned_admin_alias?: string | null;
   resolution_note?: string;
+  /** The admin says it is solved; the user still has to confirm */
+  resolved_at?: number | null;
+  closed_at?: number | null;
+  /** The rating dialog opens by itself only once */
+  rating_asked_at?: number | null;
+  receipt?: TicketReceipt | null;
   auto_delete_at?: number | null;
+  /** When the ticket owner started the deletion on his side; admins may start theirs only after this */
+  user_deletion_at?: number | null;
   transfer_status?: 'pending' | 'accepted' | 'rejected' | null;
   transfer_target_blind_id?: string | null;
   transfer_target_alias?: string | null;
@@ -205,13 +221,29 @@ export interface HelpDeskTicket {
   updated_at: number;
 }
 
+export interface TicketReceiptSignature {
+  blind_id: string;
+  public_key: string;
+  signature: string;
+}
+
+/** `waiting`: only one side signed · `verified`: both signed the same conversation · `mismatch`: the conversations differ */
+export interface TicketReceipt {
+  ticket_id: string;
+  enterprise_blind_id: string;
+  closed_at: number;
+  message_count: number;
+  root: string;
+  signatures: TicketReceiptSignature[];
+  state: 'waiting' | 'verified' | 'mismatch';
+}
+
 export interface TicketLifecycleStatus {
   stage: 'open' | 'closed_cooling' | 'rating_pending' | 'rated_cooling' | 'self_destructing';
   closedAt?: number;
   ratingDueAt?: number;
   ratedAt?: number;
   score?: number;
-  ttlStartDueAt?: number;
   expiryMs?: number;
   remainingDays?: number;
   remainingText?: string;

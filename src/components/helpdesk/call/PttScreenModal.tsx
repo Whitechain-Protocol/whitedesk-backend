@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   StyleSheet,
   View,
   Text,
@@ -25,6 +26,7 @@ import {
 import { BlurView } from 'expo-blur';
 import { VoiceCallSession } from '../../../services/voiceCallService';
 import { apiClient } from '../../../services/apiClient';
+import { onBackendUnreachable } from '../../../services/helpdesk/db';
 import { useTranslation } from '../../../services/i18nService';
 import { BRAND } from '../../../config/brand';
 
@@ -117,19 +119,28 @@ export const PttScreenModal: React.FC<PttScreenModalProps> = ({
   useEffect(() => {
     if (!visible) return;
     let mounted = true;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    // Asked when the screen opens and when a signed request fails; repeated only until the connection is back
     const probe = async () => {
-      try {
-        const ok = await apiClient.checkBackendHealth();
-        if (mounted) setIsNetworkOnline(ok);
-      } catch {
-        if (mounted) setIsNetworkOnline(false);
-      }
+      if (retry) clearTimeout(retry);
+      retry = null;
+      const ok = await apiClient.checkBackendHealth().catch(() => false);
+      if (!mounted) return;
+      setIsNetworkOnline(ok);
+      if (!ok) retry = setTimeout(() => void probe(), 10000);
     };
     void probe();
-    const interval = setInterval(probe, 10000);
+    const stopListening = onBackendUnreachable(() => {
+      if (!retry) void probe();
+    });
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void probe();
+    });
     return () => {
       mounted = false;
-      clearInterval(interval);
+      if (retry) clearTimeout(retry);
+      stopListening();
+      appState.remove();
     };
   }, [visible]);
 
@@ -266,7 +277,7 @@ export const PttScreenModal: React.FC<PttScreenModalProps> = ({
     // 1. Organizasyonel Grup Telsizi Modu
     if (session.scope === 'org_group') {
       if (isAdmin) {
-        return session.callerAlias || (isFounder ? BRAND.thewhite : t('helpdesk.ptt.role_admin'));
+        return session.callerAlias || (isFounder ? t('provisioning.role_founder') : t('helpdesk.ptt.role_admin'));
       }
       return session.activeSpeakerAlias || session.callerAlias || t('helpdesk.ptt.role_user');
     }

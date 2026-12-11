@@ -7,6 +7,5 @@ export const BRAND = {
   whitechain: 'Whitechain',
   thewhite: 'TheWhite',
   enterprise: 'TheWhite Enterprises',
-  whitecosmos: 'WhiteCosmos',
   whitedesk: 'WhiteDesk',
 } as const;

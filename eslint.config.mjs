@@ -76,7 +76,6 @@ export default [
               '^White$',
               '^Desk$',
               '^v$',
-              '^WhiteCosmos$',
               '^TheWhite$',
               '^WhiteChain$',
               '^inWhite$',

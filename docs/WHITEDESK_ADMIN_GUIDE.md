@@ -1,6 +1,6 @@
 # WhiteDesk — Yönetici (Admin) Operasyon ve El Kitabı
 
-> **Erişim Sınıfı:** Sadece Yetkili Sistem Yöneticileri (`TheWhite **`, `WhiteCosmos *`, `Admin`)  
+> **Erişim Sınıfı:** Sadece Yetkili Sistem Yöneticileri (`TheWhite **`, `Küresel Yönetici *`, `Admin`)  
 > **Gizlilik:** Şirket İçi İdari Doküman — Normal Personel ve Son Kullanıcılara Kapalıdır  
 > **Tarih:** Ekim 2026 | Versiyon: 3.0 (Multi-Tenant Sovereign & Zero-Knowledge)
 
@@ -13,7 +13,7 @@ WhiteDesk, kurumsal SaaS ve egemen organizasyon yapılarında tam veri izolasyon
 ```
 [ SEVİYE 0: KİRACI (TENANT) ]  →  (Atlas Global Inc., TheWhite Enterprises)
               ↓
-[ SEVİYE 1: YÖNETİCİ KADROSU ]  →  (TheWhite **, WhiteCosmos *, Admin, Kullanıcı)
+[ SEVİYE 1: YÖNETİCİ KADROSU ]  →  (TheWhite **, Küresel Yönetici *, Admin, Kullanıcı)
               ↓
 [ SEVİYE 2: KURUM / ŞUBE / UYGULAMA (ORG / APP) ]  →  (Merkez, Bölge, WhiteFin, WhitePay)
               ↓
@@ -39,22 +39,22 @@ WhiteDesk, kurumsal SaaS ve egemen organizasyon yapılarında tam veri izolasyon
 * **Doğrulama & Sahiplenme:** Bilet mesaj kutusuna `admin <thewhite_whiteid>` veya `admin <tw_founder_hash>` yazıldığında **hiçbir onay gerekmeksizin** anında kurucu unvanını alır.
 * **Sınırsız İdari Müdahale:** 
   - Cosmos ve Adminlere uzun basıldığında silme, yetki kapsamını değiştirme veya tenant değiştirme yetkisine sahiptir.
-  - Bilet üzerindeki bir kullanıcıya uzun basıldığında onu doğrudan o tenant'ın baş ve tek **WhiteCosmos Global Admini (*)** yapabilir.
+  - Bilet üzerindeki bir kullanıcıya uzun basıldığında onu doğrudan o tenant'ın baş ve tek **Küresel Yöneticisi (*)** yapabilir.
   - Cihaz kaybında yeni cihazına kurup tek kullanımlık Founder Hash (`tw_founder_...`) ile anında tekrar TheWhite olur.
 
-#### B) WhiteCosmos — Global Admin (`WhiteCosmos, Global Admin, *`)
+#### B) Küresel Yönetici (`global_admin`, *)
 * **Yetki:** Her kiracıda (tenant) yalnızca **1 adet** bulunur. Firmanın tepe idari yöneticisidir.
 * **Sahiplenme & Onay:**
   - `wdrun` üzerinden Step 2 veya Step 4 ile üretilen anahtar/hash ile bilet kutusuna `admin <tenant_whiteid>` veya `admin <ga_cosmos_hash>` yazar.
   - **Talep kurucu TheWhite'ın bilet onay kuyruğuna düşer.**
-  - TheWhite onayladığı anda aday `WhiteCosmos *` olarak mühürlenir.
+  - TheWhite onayladığı anda aday `Küresel Yönetici *` olarak mühürlenir.
 * **Yetki Alanı:** Kendi kiracısı altındaki adminlere uzun basarak uygulama, şube ve kategori yetkilerini düzenleyebilir veya yöneticileri silebilir.
 
 #### C) Admin — Destek Yöneticileri
 * **Yetki:** Gelen biletleri atanmış kategori ve uygulama kapsamına göre cevaplayan departman yöneticileridir.
 * **Sahiplenme & Onay:**
   - Global Admin tarafından verilen anahtar/hash ile bilet kutusuna `admin <hash>` yazar.
-  - **Talep firmanın Global Admini (WhiteCosmos *)'nin onay kuyruğuna düşer.**
+  - **Talep firmanın Küresel Yöneticisi (*)'nin onay kuyruğuna düşer.**
   - Onaylandığında `whitedesk_admins` tablosuna kaydı işlenir.
 * **Kullanıcı Yönetimi:** Bilet üzerindeki bir kullanıcıya uzun basarak kullanıcıyı yönetici yapabilir, engelleyebilir veya silebilir.
 
@@ -115,15 +115,15 @@ npm run wdrun
 ### C) Onay Bildirim Rozeti & Onay Penceresi (`ApprovalsModal`)
 * Üst kontrol çubuğunda bekleyen onay sayısı kadar sarı kalkan rozeti görüntülenir.
 * Dokunulduğunda açılan pencerede:
-  - WhiteCosmos talepleri (TheWhite onayına)
-  - Admin talepleri (WhiteCosmos onayına)
+  - Küresel Yönetici talepleri (TheWhite onayına)
+  - Admin talepleri (Küresel Yönetici onayına)
   - Kullanıcı bağlama talepleri (Admin onayına)
   tek dokunuşla **[Onayla]** veya **[Reddet]** edilebilir.
 
 ### D) Bilet Üzerinde Uzun Basma (Kullanıcı Yönetim Menüsü)
 Bilet listesindeki herhangi bir bilet üzerine uzun basıldığında (`delayLongPress: 200ms`):
 * **Yönetici Yetkisi Ver (Admin Yap):** Kullanıcıyı admin adayı yapar ve kategori/app seçim paneline yönlendirir.
-* **Kiracı Global Admini (WhiteCosmos *) Ata:** *(Yalnızca TheWhite ekranında)* Kullanıcıyı doğrudan firmanın tek Global Admini yapar.
+* **Kiracı Küresel Yöneticisi (*) Ata:** *(Yalnızca TheWhite ekranında)* Kullanıcıyı doğrudan firmanın tek Global Admini yapar.
 * **Kullanıcıyı Engelle:** Kullanıcının destek masasına erişimini bloke eder.
 * **Bileti ve Kullanıcıyı Sil:** Kullanıcı bağlamasını ve destek biletini kalıcı olarak temizler.
 

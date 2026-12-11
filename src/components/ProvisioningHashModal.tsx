@@ -28,6 +28,7 @@ import {
 import { helpDeskService } from '../services/helpDeskService';
 import { useTranslation } from '../services/i18nService';
 import QRCode from 'react-native-qrcode-svg';
+import { ALL_APPS_SENTINEL as ALL_APPS, generateProvisionCode } from '../services/helpdesk/provisioningRequest';
 
 export type ProvisionRoleType = 'global_admin' | 'admin' | 'user';
 
@@ -41,9 +42,9 @@ export interface ProvisioningHashModalProps {
   currentAdminAlias?: string;
   initialRole?: ProvisionRoleType;
   tenants?: Array<{ enterprise_blind_id: string; name: string }>;
-  orgs?: Array<{ org_id: string; name: string }>;
-  apps?: Array<{ app_id: string; name: string; org_id?: string }>;
-  availableCategories?: Array<{ id: string; labelTr?: string; labelEn?: string; org_id?: string }>;
+  orgs?: Array<{ unit_id: string; name: string }>;
+  apps?: Array<{ app_id: string; name: string; unit_id?: string }>;
+  availableCategories?: Array<{ id: string; labelTr?: string; labelEn?: string; unit_id?: string }>;
   onHashCreated?: (role: ProvisionRoleType, hash: string) => void;
 }
 
@@ -66,17 +67,18 @@ export function ProvisioningHashModal({
   const [selectedRole, setSelectedRole] = useState<ProvisionRoleType>(initialRole);
   const [selectedTenantBlindId, setSelectedTenantBlindId] = useState<string>(enterpriseBlindId);
   const [selectedOrgId, setSelectedOrgId] = useState<string>('default');
-  const [selectedAppId, setSelectedAppId] = useState<string>('inwhite');
+  const [selectedAppId, setSelectedAppId] = useState<string>(ALL_APPS);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
 
   const [availableTenants, setAvailableTenants] = useState<Array<{ enterprise_blind_id: string; name: string }>>(tenants);
-  const [availableOrgs, setAvailableOrgs] = useState<Array<{ org_id: string; name: string }>>(orgs);
+  const [availableOrgs, setAvailableOrgs] = useState<Array<{ unit_id: string; name: string }>>(orgs);
   const [availableApps, setAvailableApps] = useState<Array<{ app_id: string; name: string }>>(apps);
-  const [catList, setCatList] = useState<Array<{ id: string; labelTr?: string; labelEn?: string; org_id?: string }>>(availableCategories);
+  const [catList, setCatList] = useState<Array<{ id: string; labelTr?: string; labelEn?: string; unit_id?: string }>>(availableCategories);
 
   const [generatedHash, setGeneratedHash] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [genError, setGenError] = useState<string>('');
 
   // Sync inputs on open
   useEffect(() => {
@@ -84,9 +86,10 @@ export function ProvisioningHashModal({
       setSelectedRole(initialRole);
       setSelectedTenantBlindId(enterpriseBlindId);
       setSelectedOrgId('default');
-      setSelectedAppId('inwhite');
+      setSelectedAppId(ALL_APPS);
       setSelectedCategoryIds([]);
       setGeneratedHash('');
+      setGenError('');
       setCopied(false);
 
       void loadContextData();
@@ -112,7 +115,7 @@ export function ProvisioningHashModal({
       } else if (enterpriseBlindId) {
         const fetchedOrgs = await helpDeskService.getOrgsList(enterpriseBlindId);
         if (fetchedOrgs) {
-          setAvailableOrgs(fetchedOrgs.map((o: any) => ({ org_id: o.org_id, name: o.name })));
+          setAvailableOrgs(fetchedOrgs.map((o: any) => ({ unit_id: o.unit_id, name: o.name })));
         }
       }
 
@@ -130,7 +133,7 @@ export function ProvisioningHashModal({
       } else if (enterpriseBlindId) {
         const fetchedCats = await helpDeskService.getCategories({ enterpriseBlindId });
         if (fetchedCats) {
-          setCatList(fetchedCats.map((c: any) => ({ id: c.id, labelTr: c.labelTr, labelEn: c.labelEn, org_id: c.org_id })));
+          setCatList(fetchedCats.map((c: any) => ({ id: c.id, labelTr: c.labelTr, labelEn: c.labelEn, unit_id: c.unit_id })));
         }
       }
     } catch (e) {
@@ -138,11 +141,13 @@ export function ProvisioningHashModal({
     }
   };
 
-  // Rol veya seçim değiştiğinde hash üret
+  // Seçim değişince eski kod gizlenir: ekranda yalnızca mevcut seçimle sunucuda üretilmiş kod görünür.
+  // Kod yalnızca "Kod Oluştur" ile üretilir (seçim değişikliğinde gereksiz geçerli kod oluşmaz).
   useEffect(() => {
-    if (!visible) return;
-    void handleGenerateHashForRole(selectedRole);
-  }, [selectedRole, selectedTenantBlindId, selectedOrgId, selectedAppId, visible]);
+    setGeneratedHash('');
+    setGenError('');
+    setCopied(false);
+  }, [selectedRole, selectedTenantBlindId, selectedOrgId, selectedAppId, selectedCategoryIds]);
 
   const handleToggleCategory = (catId: string) => {
     setSelectedCategoryIds(prev => 
@@ -151,42 +156,37 @@ export function ProvisioningHashModal({
   };
 
   const handleGenerateHashForRole = async (role: ProvisionRoleType) => {
+    const targetTenant = (selectedTenantBlindId || enterpriseBlindId || '').trim();
+    if (!targetTenant || targetTenant === 'default') {
+      setGenError(t('license_service.hash_generation_failed'));
+      return;
+    }
     setLoading(true);
     setCopied(false);
+    setGenError('');
+    setGeneratedHash('');
     try {
-      const targetTenant = selectedTenantBlindId || enterpriseBlindId || 'default';
+      // Same code path is exercised by the build gate (tests/codes-parity.test.ts).
+      const res = await generateProvisionCode(helpDeskService, role, targetTenant, {
+        unitId: selectedOrgId,
+        appId: selectedAppId,
+        categoryIds: selectedCategoryIds,
+      });
 
-      if (role === 'global_admin') {
-        const res = await helpDeskService.generateNewGlobalAdminHash(targetTenant);
-        if (res.success && res.hash) {
-          setGeneratedHash(res.hash);
-          if (onHashCreated) onHashCreated('global_admin', res.hash);
-        }
-      } else if (role === 'admin') {
-        const res = await helpDeskService.generateNewAdminHash(
-          targetTenant,
-          1,
-          selectedOrgId === 'default' ? 'default' : selectedOrgId,
-          selectedAppId === 'inwhite' ? 'inwhite' : selectedAppId
+      // The service only returns a code the Worker issued with the expected role prefix.
+      if (res.success && res.hash) {
+        setGeneratedHash(res.hash);
+        if (onHashCreated) onHashCreated(role, res.hash);
+      } else {
+        setGenError(
+          role === 'global_admin'
+            ? t('license_service.global_admin_hash_failed')
+            : t('license_service.hash_generation_failed')
         );
-        if (res.success && res.hash) {
-          setGeneratedHash(res.hash);
-          if (onHashCreated) onHashCreated('admin', res.hash);
-        }
-      } else if (role === 'user') {
-        const res = await helpDeskService.generateNewUserHash(
-          targetTenant,
-          25,
-          selectedOrgId === 'default' ? 'default' : selectedOrgId,
-          selectedAppId === 'inwhite' ? 'inwhite' : selectedAppId
-        );
-        if (res.success && res.hash) {
-          setGeneratedHash(res.hash);
-          if (onHashCreated) onHashCreated('user', res.hash);
-        }
       }
     } catch (e) {
       console.warn('[ProvisioningHashModal] Hash generation failed:', e);
+      setGenError(t('license_service.hash_generation_failed'));
     } finally {
       setLoading(false);
     }
@@ -228,10 +228,10 @@ export function ProvisioningHashModal({
     }
 
     const orgNameStr = selectedOrgId !== 'default'
-      ? (availableOrgs.find(o => o.org_id === selectedOrgId)?.name || selectedOrgId)
+      ? (availableOrgs.find(o => o.unit_id === selectedOrgId)?.name || selectedOrgId)
       : t('provisioning.all_units');
 
-    const appNameStr = selectedAppId !== 'inwhite'
+    const appNameStr = selectedAppId !== ALL_APPS
       ? (availableApps.find(a => a.app_id === selectedAppId)?.name || selectedAppId)
       : t('provisioning.all_apps');
 
@@ -379,12 +379,12 @@ export function ProvisioningHashModal({
                       </Text>
                     </TouchableOpacity>
                     {availableOrgs.map(org => {
-                      const isSel = selectedOrgId === org.org_id;
+                      const isSel = selectedOrgId === org.unit_id;
                       return (
                         <TouchableOpacity
-                          key={`org_pick_${org.org_id}`}
+                          key={`org_pick_${org.unit_id}`}
                           style={[styles.subChipPill, isSel && styles.subChipPillActive]}
-                          onPress={() => setSelectedOrgId(org.org_id)}
+                          onPress={() => setSelectedOrgId(org.unit_id)}
                           activeOpacity={0.7}
                         >
                           <Text style={[styles.subChipPillText, isSel && styles.subChipPillTextActive]}>
@@ -404,11 +404,11 @@ export function ProvisioningHashModal({
                   </View>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
                     <TouchableOpacity
-                      style={[styles.subChipPill, selectedAppId === 'inwhite' && styles.subChipPillActive]}
-                      onPress={() => setSelectedAppId('inwhite')}
+                      style={[styles.subChipPill, selectedAppId === ALL_APPS && styles.subChipPillActive]}
+                      onPress={() => setSelectedAppId(ALL_APPS)}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.subChipPillText, selectedAppId === 'inwhite' && styles.subChipPillTextActive]}>
+                      <Text style={[styles.subChipPillText, selectedAppId === ALL_APPS && styles.subChipPillTextActive]}>
                         {t('provisioning.all_apps')}
                       </Text>
                     </TouchableOpacity>
@@ -444,7 +444,7 @@ export function ProvisioningHashModal({
                     >
                       <View style={styles.categoryChipsWrap}>
                         {catList
-                          .filter(c => !selectedOrgId || selectedOrgId === 'default' || !c.org_id || c.org_id === 'all' || c.org_id === selectedOrgId)
+                          .filter(c => !selectedOrgId || selectedOrgId === 'default' || !c.unit_id || c.unit_id === 'all' || c.unit_id === selectedOrgId)
                           .map(cat => {
                             const isCatSel = selectedCategoryIds.includes(cat.id);
                             return (
@@ -500,6 +500,19 @@ export function ProvisioningHashModal({
                 </Text>
               </View>
 
+              {genError ? <Text style={styles.genErrorText}>{genError}</Text> : null}
+
+              {!generatedHash && (
+                <TouchableOpacity
+                  style={[styles.generateButton, loading && { opacity: 0.6 }]}
+                  onPress={() => void handleGenerateHashForRole(selectedRole)}
+                  activeOpacity={0.8}
+                  disabled={loading}
+                >
+                  <Text style={styles.generateButtonText}>{t('provisioning.generate_btn')}</Text>
+                </TouchableOpacity>
+              )}
+
               {/* Çift Buton Bandı */}
               <View style={styles.actionRow}>
                 {/* Kopyala Butonu */}
@@ -539,6 +552,26 @@ export function ProvisioningHashModal({
 }
 
 const styles = StyleSheet.create({
+  genErrorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#DC2626',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  generateButton: {
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  generateButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.55)',

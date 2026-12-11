@@ -157,9 +157,7 @@ const CURRENT_APP_ID = 'inwhite'; // Bu uygulamanın varsayılan app_id'si
 
 | Rol | Koşul | Alias |
 |---|---|---|
-| `master` | whitedesk_admins tablosu boş (ilk kayıt) | `TheWhite` |
-| `master` | Tablo dolu | `WhiteCosmos` |
-| `operator` | — | `Supernova-1`, `Andromeda-2`, `Nebula-3`, … |
+| Tüm roller | Rumuz girilmediyse | Boş (otomatik ad üretilmez) |
 
 **STELLAR_NAMES pool (20 isim, döngüsel):**
 `Supernova, Andromeda, Nebula, Quasar, Pulsar, Cygnus, Cassiopeia, Orion, Vega, Sirius,

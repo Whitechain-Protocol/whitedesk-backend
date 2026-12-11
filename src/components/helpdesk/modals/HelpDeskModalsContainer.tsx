@@ -1,21 +1,16 @@
-import React, { useState } from 'react';
+import React, { Suspense } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Radio, X } from 'lucide-react-native';
 
-// Modals
+// Lightweight Core Modals
 import {
-  AdminGuideModal,
-  UserGuideModal,
-  SecurityPrivacyModal,
   AdminNavigationMenuModal,
   AddOrgModal,
   AppRegistrationModal,
   AddAdminModal,
   AddAppModal,
   AddCategoryModal,
-  IdentityModal,
   ProfileModal,
-  WorkStatusModal,
   LicenseModal,
   TicketFilterModal,
   UserPreferencesModal,
@@ -26,26 +21,57 @@ import {
 } from './';
 
 import { TicketActionModal } from './TicketActionModal';
-import { DiagnosticViewerModal } from './DiagnosticViewerModal';
-import { RemoteDesktopModal } from './RemoteDesktopModal';
 import { remoteDesktopService, RemoteDesktopSession } from '../../../services/remoteDesktopService';
-import { FederalHarvestModal } from './admin/FederalHarvestModal';
-import { FDHAuditModal } from './admin/FDHAuditModal';
 
-// Stations
-import {
-  ProvisioningStationModal,
-  LicenseStationModal,
-  SettingsStationModal,
-  AdvancedStationModal,
-  ManagementConsoleModal,
-} from '../station';
+// Lazy-Loaded Heavy Station, Audit, Guide & Media Modals (Zero Cold-Boot Evaluation Cost)
+const AdminGuideModal = React.lazy(() =>
+  import('./AdminGuideModal').then((m) => ({ default: m.AdminGuideModal }))
+);
+const UserGuideModal = React.lazy(() =>
+  import('./UserGuideModal').then((m) => ({ default: m.UserGuideModal }))
+);
+const SecurityPrivacyModal = React.lazy(() =>
+  import('./SecurityPrivacyModal').then((m) => ({ default: m.SecurityPrivacyModal }))
+);
+const DiagnosticViewerModal = React.lazy(() =>
+  import('./DiagnosticViewerModal').then((m) => ({ default: m.DiagnosticViewerModal }))
+);
+const RemoteDesktopModal = React.lazy(() =>
+  import('./RemoteDesktopModal').then((m) => ({ default: m.RemoteDesktopModal }))
+);
+const FederalHarvestModal = React.lazy(() =>
+  import('./admin/FederalHarvestModal').then((m) => ({ default: m.FederalHarvestModal }))
+);
+const FDHAuditModal = React.lazy(() =>
+  import('./admin/FDHAuditModal').then((m) => ({ default: m.FDHAuditModal }))
+);
+const ProvisioningStationModal = React.lazy(() =>
+  import('../station/ProvisioningStationModal').then((m) => ({ default: m.ProvisioningStationModal }))
+);
+const LicenseStationModal = React.lazy(() =>
+  import('../station/LicenseStationModal').then((m) => ({ default: m.LicenseStationModal }))
+);
+const SettingsStationModal = React.lazy(() =>
+  import('../station/SettingsStationModal').then((m) => ({ default: m.SettingsStationModal }))
+);
+const AdvancedStationModal = React.lazy(() =>
+  import('../station/AdvancedStationModal').then((m) => ({ default: m.AdvancedStationModal }))
+);
+const ManagementConsoleModal = React.lazy(() =>
+  import('../station/ManagementConsoleModal').then((m) => ({ default: m.ManagementConsoleModal }))
+);
 
 // Specialized Root Modals
 import { BottomConfirmationSheet } from '../../BottomConfirmationSheet';
-import { ImageCropModal } from '../../ImageCropModal';
-import { SdkIntegrationModal } from '../../SdkIntegrationModal';
-import { AdminRatingsOverviewModal } from '../../AdminRatingsOverviewModal';
+const ImageCropModal = React.lazy(() =>
+  import('../../ImageCropModal').then((m) => ({ default: m.ImageCropModal }))
+);
+const SdkIntegrationModal = React.lazy(() =>
+  import('../../SdkIntegrationModal').then((m) => ({ default: m.SdkIntegrationModal }))
+);
+const AdminRatingsOverviewModal = React.lazy(() =>
+  import('../../AdminRatingsOverviewModal').then((m) => ({ default: m.AdminRatingsOverviewModal }))
+);
 import { TicketFeedbackDialog } from '../../TicketFeedbackDialog';
 import { CallScreenModal, PttScreenModal } from '../call';
 
@@ -100,8 +126,6 @@ export interface HelpDeskModalsContainerProps {
   onSaveCustomAlias?: (alias: string) => void | Promise<void>;
 
   // Work Status Modal
-  workStatusModalVisible?: boolean;
-  setWorkStatusModalVisible?: (val: boolean) => void;
 
   // License Modal
   licenseModalVisible?: boolean;
@@ -160,6 +184,8 @@ export interface HelpDeskModalsContainerProps {
   onToggleLoginIssue?: (val: boolean) => void;
   editTenantNameInput: string;
   setEditTenantNameInput: (val: string) => void;
+  editTenantDescInput?: string;
+  setEditTenantDescInput?: (val: string) => void;
   onSaveEnterpriseName: () => void;
   tenantLogoUri: string | null;
   tenantLogoAlign: 'left' | 'center' | 'right';
@@ -177,7 +203,7 @@ export interface HelpDeskModalsContainerProps {
 
   // Advanced Station props
   advancedFeaturesConfig: AdvancedFeaturesConfig;
-  onSaveAdvancedConfig: (config: AdvancedFeaturesConfig) => Promise<void>;
+  onSaveAdvancedConfig: (config: AdvancedFeaturesConfig) => Promise<'saved' | 'forbidden' | 'failed'>;
   savingAdvancedConfig: boolean;
   hasLiveLicense?: boolean;
   onRequireLiveLicense?: () => void;
@@ -247,11 +273,6 @@ export interface HelpDeskModalsContainerProps {
   setNewCatEnInput: (val: string) => void;
   onAddCustomCategorySubmit: () => void;
 
-  identityModalVisible: boolean;
-  setIdentityModalVisible: (val: boolean) => void;
-  identityInput: string;
-  setIdentityInput: (val: string) => void;
-  onIdentitySave: () => void;
 
   // Tickets & Filter Modals
   filterModalVisible: boolean;
@@ -300,6 +321,8 @@ export interface HelpDeskModalsContainerProps {
   onStartTransfer?: (ticket?: any) => void;
   onCancelTransfer?: (ticket?: any) => void;
   onTakeOverTicket?: (ticket: HelpDeskTicket) => void;
+  onMarkResolved?: (ticket: HelpDeskTicket) => void;
+  onViewReceipt?: (ticket: HelpDeskTicket) => void;
 
   ticketOrgAssignModalVisible: boolean;
   setTicketOrgAssignModalVisible: (val: boolean) => void;
@@ -354,7 +377,7 @@ export interface HelpDeskModalsContainerProps {
   // CSAT Feedback Dialog
   feedbackDialogVisible: boolean;
   onFeedbackClose: () => void;
-  onFeedbackSubmit: (score: number, comment: string) => Promise<void>;
+  onFeedbackSubmit: (score: number, comment: string) => Promise<boolean>;
 
   // Calling & PTT
   callSession: VoiceCallSession | null;
@@ -398,8 +421,6 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
     setProfileModalVisible,
     onSaveCustomAlias,
 
-    workStatusModalVisible = false,
-    setWorkStatusModalVisible = () => {},
 
     licenseModalVisible = false,
     setLicenseModalVisible = () => {},
@@ -536,11 +557,6 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
     setNewCatEnInput,
     onAddCustomCategorySubmit,
 
-    identityModalVisible,
-    setIdentityModalVisible,
-    identityInput,
-    setIdentityInput,
-    onIdentitySave,
 
     filterModalVisible,
     setFilterModalVisible,
@@ -588,6 +604,8 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
     onStartTransfer,
     onCancelTransfer,
     onTakeOverTicket,
+    onMarkResolved,
+    onViewReceipt,
 
     ticketOrgAssignModalVisible,
     setTicketOrgAssignModalVisible,
@@ -662,7 +680,7 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
   }, []);
 
   return (
-    <>
+    <Suspense fallback={null}>
       {/* 1. DEDICATED WHITEDESK ADMIN OPERATIONAL MANUAL MODAL */}
       {adminGuideVisible && (
         <AdminGuideModal
@@ -702,7 +720,6 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
           adminRole={adminRole}
           language={language}
           onOpenProfile={() => setProfileModalVisible(true)}
-          onOpenWorkStatus={() => setWorkStatusModalVisible(true)}
           onOpenLicense={
             (isMasterAdmin || isFounder || adminRole === 'global_admin' || adminRole === 'founder')
               ? () => setLicenseModalVisible(true)
@@ -719,38 +736,30 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
           onOpenAdminGuide={() => setAdminGuideVisible(true)}
           onOpenUserGuide={() => setUserGuideVisible(true)}
           onOpenUserPrefs={() => setUserPrefsModalVisible(true)}
-          onOpenIdentityModal={() => {
-            setIdentityInput(customAlias || '');
-            setIdentityModalVisible(true);
-          }}
           onSignOut={onSignOut}
         />
       )}
 
       {/* 4.1 FEDERAL DATA HARVESTING MODAL */}
-      <FederalHarvestModal
-        visible={harvestModalVisible}
-        onClose={() => setHarvestModalVisible(false)}
-        isAdmin={isAdmin}
-        isMasterAdmin={isMasterAdmin}
-        isFounder={isFounder}
-        adminRole={adminRole}
-        ownWhiteId={ownWhiteId}
-        currentEnterpriseName={currentEnterpriseName}
-        activeEnterpriseBlindId={activeEnterpriseBlindId}
-        tenantsList={tenantsList}
-        orgsList={orgsList}
-        appsList={appsList}
-        language={language}
-        onOpenAuditModal={() => setAuditModalVisible(true)}
-      />
+      {harvestModalVisible && (
+        <FederalHarvestModal
+          visible={harvestModalVisible}
+          onClose={() => setHarvestModalVisible(false)}
+          currentEnterpriseName={currentEnterpriseName}
+          orgsList={orgsList}
+          appsList={appsList}
+          onOpenAuditModal={() => setAuditModalVisible(true)}
+        />
+      )}
 
       {/* 4.2 FDH AUDIT & EXPLORER MODAL */}
-      <FDHAuditModal
-        visible={auditModalVisible}
-        onClose={() => setAuditModalVisible(false)}
-        language={language}
-      />
+      {auditModalVisible && (
+        <FDHAuditModal
+          visible={auditModalVisible}
+          onClose={() => setAuditModalVisible(false)}
+          language={language}
+        />
+      )}
 
       {/* 4B. PROFILE MODAL */}
       {profileModalVisible && (
@@ -763,19 +772,8 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
           adminRole={adminRole}
           isMasterAdmin={isMasterAdmin}
           isFounder={isFounder}
-          tenantStats={tenantStats}
           currentEnterpriseName={currentEnterpriseName}
-          language={language as any}
           onSaveCustomAlias={onSaveCustomAlias}
-        />
-      )}
-
-      {/* 4C. WORK STATUS MODAL */}
-      {workStatusModalVisible && (
-        <WorkStatusModal
-          visible={workStatusModalVisible}
-          onClose={() => setWorkStatusModalVisible(false)}
-          language={language as any}
         />
       )}
 
@@ -862,6 +860,8 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
           onToggleLoginIssue={onToggleLoginIssue}
           editTenantNameInput={editTenantNameInput}
           onChangeTenantNameInput={setEditTenantNameInput}
+          editTenantDescInput={props.editTenantDescInput}
+          onChangeTenantDescInput={props.setEditTenantDescInput}
           onSaveEnterpriseName={onSaveEnterpriseName}
           tenantLogoUri={tenantLogoUri}
           tenantLogoAlign={tenantLogoAlign}
@@ -1044,21 +1044,6 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
         />
       )}
 
-      {identityModalVisible && (
-        <IdentityModal
-          visible={identityModalVisible}
-          onClose={() => setIdentityModalVisible(false)}
-          identityInput={identityInput}
-          onChangeIdentityInput={setIdentityInput}
-          onSave={onIdentitySave}
-          isAdmin={isAdmin}
-          onSignOut={onSignOut}
-          language={language}
-          getLabel={getLabel}
-          allowNameEntry={allowNameEntry}
-        />
-      )}
-
       {/* 11. TICKET FILTER & PREFERENCES */}
       {filterModalVisible && (
         <TicketFilterModal
@@ -1142,6 +1127,9 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
           onStartTransfer={() => targetActionTicket && onStartTransfer && onStartTransfer(targetActionTicket)}
           onCancelTransfer={() => targetActionTicket && onCancelTransfer && onCancelTransfer(targetActionTicket)}
           onTakeOverTicket={onTakeOverTicket}
+          onMarkResolved={onMarkResolved}
+          onViewReceipt={onViewReceipt}
+          advancedConfig={advancedFeaturesConfig}
           onInspectDiagnostics={() => targetActionTicket && onInspectDiagnostics && onInspectDiagnostics(targetActionTicket)}
           onAttachDiagnostics={() => targetActionTicket && onAttachDiagnostics && onAttachDiagnostics(targetActionTicket)}
           onDeleteDiagnostics={() => targetActionTicket && onDeleteDiagnostics && onDeleteDiagnostics(targetActionTicket)}
@@ -1156,8 +1144,8 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
           visible={ticketOrgAssignModalVisible}
           onClose={() => setTicketOrgAssignModalVisible(false)}
           ticket={targetActionTicket || selectedTicket}
-          orgs={orgsList.map(o => ({ org_id: o.org_id, name: o.name }))}
-          apps={appsList.map(a => ({ app_id: a.app_id, name: a.name || a.app_id, org_id: a.org_id }))}
+          orgs={orgsList.map(o => ({ unit_id: o.unit_id, name: o.name }))}
+          apps={appsList.map(a => ({ app_id: a.app_id, name: a.name || a.app_id, unit_id: a.unit_id }))}
           onSave={onSaveTicketOrgAssign}
         />
       )}
@@ -1375,21 +1363,23 @@ export function HelpDeskModalsContainer(props: HelpDeskModalsContainerProps) {
         />
       )}
 
-      {/* 19. GERÇEK UZAK MASAÜSTÜ (EKRAN YAYINI VE UZAKTAN KONTROL - TÜM EKRANLARDA AKTİF) */}
-      <RemoteDesktopModal
-        session={rdSession}
-        language={language}
-        onAcceptOffer={() => {
-          void remoteDesktopService.acceptOffer();
-        }}
-        onRejectOffer={() => {
-          void remoteDesktopService.rejectOffer();
-        }}
-        onEndSession={() => {
-          void remoteDesktopService.endSession(true);
-        }}
-      />
-    </>
+      {/* 19. GERÇEK UZAK MASAÜSTÜ (EKRAN YAYINI VE UZAKTAN KONTROL - OTURUM AKTİFKEN YÜKLENİR) */}
+      {Boolean(rdSession && rdSession.status !== 'idle') && (
+        <RemoteDesktopModal
+          session={rdSession}
+          language={language}
+          onAcceptOffer={() => {
+            void remoteDesktopService.acceptOffer();
+          }}
+          onRejectOffer={() => {
+            void remoteDesktopService.rejectOffer();
+          }}
+          onEndSession={() => {
+            void remoteDesktopService.endSession(true);
+          }}
+        />
+      )}
+    </Suspense>
   );
 }
 

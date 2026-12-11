@@ -9,15 +9,76 @@
  */
 
 import { sendFcmPushNotification } from './fcm';
+import { notifyAuthorityChange } from './authorityNotice';
+import { createHarvestTables, handleHarvestRoutes, purgeExpiredHarvests } from './harvestApi';
+import {
+  applySlaEvent,
+  checkSlaMove,
+  claimSlaMove,
+  createSlaTable,
+  getSlaMinutes,
+  NO_LIMIT,
+  postponeSla,
+  purgeOldSla,
+  signalDueSla,
+  startSla,
+  undoSlaMove,
+} from './ticketSla';
+import { distributeAllPools, distributePool, nextCounter, purgeExpiredMessages } from './ticketPool';
+import { canUseSignalRoom, radioRoomEnterprise } from './signalAccess';
+import { createAccessIndexes, isSchemaCurrent, markSchemaCurrent, scopeIdsToEnterprise, separateBreakFromAuthority } from './schemaVersion';
 import {
   authenticateSignedRequest,
   canCallerAccessTenant,
   canCallerManageTenant,
   isWd1TextEnvelope,
   purgeExpiredCodesAndPreregs,
+  sha256Hex,
   WDRUN_DEFAULT_CODE_WRAP_PUBKEY,
+  ensureEnterpriseNaming,
 } from './securityAuth';
 import { handleAuthorityAndStationRoutes } from './authorityApi';
+import { withLegacyUnitResponse } from './legacyUnitNaming';
+import { filterEnterpriseMembers, getRootEnterpriseId, listActiveAdminIds, resolveRelayScope } from './relayScope';
+
+async function applyConditionalEtagIfGet(
+  request: Request,
+  url: URL,
+  response: Response,
+  corsHeaders: Record<string, string>
+): Promise<Response> {
+  if (request.method !== 'GET' || response.status !== 200) {
+    return response;
+  }
+  const bodyText = await response.text();
+  const etag = `W/"${sha256Hex(bodyText).slice(0, 24)}"`;
+  const cacheControl =
+    url.pathname === '/api/license/plans'
+      ? 'public, max-age=60, stale-while-revalidate=300'
+      : 'private, no-cache, must-revalidate';
+
+  const ifNoneMatch = (request.headers.get('If-None-Match') || '').trim();
+  if (ifNoneMatch && (ifNoneMatch === etag || ifNoneMatch.split(',').map((s) => s.trim()).includes(etag))) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        'Cache-Control': cacheControl,
+        ...corsHeaders,
+      },
+    });
+  }
+
+  return new Response(bodyText, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json',
+      ETag: etag,
+      'Cache-Control': cacheControl,
+      ...corsHeaders,
+    },
+  });
+}
 
 const WORKER_LOCALES: Record<string, Record<string, Record<string, string>>> = {
   tr: {
@@ -45,7 +106,7 @@ const WORKER_LOCALES: Record<string, Record<string, Record<string, string>>> = {
       new_support_message_body: 'Yeni destek mesajınız var.',
       claim_root_granted: 'TheWhite Kök Erişimi Verildi',
       claim_admin_restored: 'Yönetici oturumu geri yüklendi',
-      claim_user_restored: 'Kiracı için kullanıcı oturumu geri yüklendi',
+      claim_user_restored: 'Kullanıcı oturumu geri yüklendi',
       claim_code_not_recognized: 'Kod tanınmadı. Lütfen yöneticinizden geçerli bir hash isteyin.',
     },
     helpdesk: {
@@ -77,7 +138,7 @@ const WORKER_LOCALES: Record<string, Record<string, Record<string, string>>> = {
       new_support_message_body: 'You have a new support message.',
       claim_root_granted: 'TheWhite Root Access Granted',
       claim_admin_restored: 'Admin session restored',
-      claim_user_restored: 'User session restored for tenant',
+      claim_user_restored: 'User session restored',
       claim_code_not_recognized: 'Code not recognized. Please ask your administrator for a valid hash.',
     },
     helpdesk: {
@@ -116,7 +177,7 @@ export interface Env {
   WDRUN_CODE_PUBKEY?: string;
 }
 
-export type AuthActionType = 'PROMOTE' | 'REVOKE';
+export type AuthActionType = 'PROMOTE' | 'REVOKE' | 'REFRESH';
 
 export interface AuthActionPayload {
   action: AuthActionType;
@@ -128,13 +189,6 @@ export interface AuthActionPayload {
   initiatorRole: 'founder' | 'global_admin' | 'admin';
   signature?: string;
   timestamp: number;
-}
-
-export interface ClientSessionInfo {
-  whiteId: string;
-  role: string;
-  tenantBlindId: string;
-  connectedAt: number;
 }
 
 /**
@@ -161,12 +215,15 @@ export interface TransientMessageRecord {
  */
 export class WhiteDeskAuthDO {
   private state: DurableObjectState;
-  private sessions = new Map<WebSocket, ClientSessionInfo>();
+  /** Signals for phones that are not connected; the silent push covers them when this object sleeps. */
   private pendingActions = new Map<string, Array<{ payload: AuthActionPayload; expiry: number }>>();
 
   constructor(state: DurableObjectState, env: Env) {
     this.state = state;
-    setInterval(() => this.purgeExpiredActions(), 60_000);
+    // No timers and no listeners here: the object sleeps while phones stay connected, so idle time costs nothing
+    this.state.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair(JSON.stringify({ type: 'PING' }), JSON.stringify({ type: 'PONG' }))
+    );
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -175,52 +232,20 @@ export class WhiteDeskAuthDO {
     // 1. WebSocket Upgrade for Client Listening
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
       const whiteId = (url.searchParams.get('whiteId') || '').trim().toLowerCase();
-      const tenantBlindId = (url.searchParams.get('tenant') || 'default').trim();
-      const role = (url.searchParams.get('role') || 'user').trim();
-
-      if (!whiteId) {
+      if (!whiteId || whiteId.length > 128) {
         return new Response('Missing whiteId parameter', { status: 400 });
       }
 
       const pair = new WebSocketPair();
       const [client, server] = [pair[0], pair[1]];
-
-      if (typeof (this.state as any).acceptWebSocket === 'function') {
-        (this.state as any).acceptWebSocket(server, [whiteId]);
-      } else {
-        server.accept();
-      }
-
-      const sessionInfo: ClientSessionInfo = {
-        whiteId,
-        role,
-        tenantBlindId,
-        connectedAt: Date.now(),
-      };
-      this.sessions.set(server, sessionInfo);
-
-      server.addEventListener('message', (event) => {
-        try {
-          const data = JSON.parse(event.data as string);
-          if (data?.type === 'PING') {
-            server.send(JSON.stringify({ type: 'PONG', timestamp: Date.now() }));
-          }
-        } catch {}
-      });
-
-      server.addEventListener('close', () => {
-        this.sessions.delete(server);
-      });
-
-      server.addEventListener('error', () => {
-        this.sessions.delete(server);
-      });
-
+      this.state.acceptWebSocket(server, [whiteId]);
+      // The greeting tells a call watcher that this server really sends room signals
+      if (url.searchParams.has('room')) server.send('{"type":"SIGNAL"}');
       this.flushPendingForClient(server, whiteId);
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    // 2. Dispatch Action (PROMOTE / REVOKE)
+    // 2. Dispatch Action (PROMOTE / REVOKE / REFRESH)
     if (request.method === 'POST' && url.pathname === '/dispatch-action') {
       try {
         const payload = (await request.json()) as AuthActionPayload;
@@ -233,19 +258,15 @@ export class WhiteDeskAuthDO {
 
         const targetId = payload.targetWhiteId.trim().toLowerCase();
         let deliveredOnline = false;
-
-        for (const [ws, info] of this.sessions.entries()) {
-          if (info.whiteId === targetId) {
-            try {
-              ws.send(JSON.stringify({ type: 'AUTH_ACTION', payload }));
-              deliveredOnline = true;
-            } catch {
-              this.sessions.delete(ws);
-            }
-          }
+        for (const ws of this.state.getWebSockets(targetId)) {
+          try {
+            ws.send(this.encodeAction(payload));
+            deliveredOnline = true;
+          } catch {}
         }
 
         if (!deliveredOnline) {
+          this.purgeExpiredActions();
           const list = this.pendingActions.get(targetId) || [];
           list.push({ payload, expiry: Date.now() + 24 * 3600 * 1000 });
           this.pendingActions.set(targetId, list);
@@ -263,24 +284,26 @@ export class WhiteDeskAuthDO {
       }
     }
 
+    if (request.method === 'POST' && url.pathname === '/wake-room') {
+      const except = url.searchParams.get('except') || '';
+      for (const ws of this.state.getWebSockets()) {
+        if (this.state.getTags(ws).includes(except)) continue;
+        try {
+          ws.send('{"type":"SIGNAL"}');
+        } catch {}
+      }
+      return new Response(null, { status: 204 });
+    }
+
     // 3. Status Check
     if (url.pathname === '/status') {
       const whiteId = (url.searchParams.get('whiteId') || '').trim().toLowerCase();
-      let isOnline = false;
-      for (const [, info] of this.sessions.entries()) {
-        if (info.whiteId === whiteId) {
-          isOnline = true;
-          break;
-        }
-      }
-      const pendingCount = this.pendingActions.get(whiteId)?.length || 0;
-
       return new Response(
         JSON.stringify({
           whiteId,
-          isOnline,
-          pendingActionsCount: pendingCount,
-          activeTotalConnections: this.sessions.size,
+          isOnline: Boolean(whiteId) && this.state.getWebSockets(whiteId).length > 0,
+          pendingActionsCount: this.pendingActions.get(whiteId)?.length || 0,
+          activeTotalConnections: this.state.getWebSockets().length,
         }),
         { headers: { 'Content-Type': 'application/json' } }
       );
@@ -299,8 +322,15 @@ export class WhiteDeskAuthDO {
     } catch {}
   }
 
-  async webSocketClose(ws: WebSocket) {
-    this.sessions.delete(ws);
+  async webSocketClose(ws: WebSocket, code: number) {
+    try {
+      ws.close(code === 1005 || code === 1006 ? 1000 : code);
+    } catch {}
+  }
+
+  /** App versions before the silent refresh only know AUTH_ACTION and would show a notice for it. */
+  private encodeAction(payload: AuthActionPayload): string {
+    return JSON.stringify({ type: payload.action === 'REFRESH' ? 'AUTH_REFRESH' : 'AUTH_ACTION', payload });
   }
 
   private flushPendingForClient(ws: WebSocket, whiteId: string) {
@@ -310,7 +340,7 @@ export class WhiteDeskAuthDO {
     for (const item of list) {
       if (item.expiry > Date.now()) {
         try {
-          ws.send(JSON.stringify({ type: 'AUTH_ACTION', payload: item.payload }));
+          ws.send(this.encodeAction(item.payload));
         } catch {
           return;
         }
@@ -338,6 +368,10 @@ export class WhiteDeskAuthDO {
 let schemaVerifiedInIsolate = false;
 async function ensureD1Schema(db: D1Database): Promise<void> {
   if (schemaVerifiedInIsolate) return;
+  if (await isSchemaCurrent(db)) {
+    schemaVerifiedInIsolate = true;
+    return;
+  }
   try {
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS transient_messages (
@@ -360,7 +394,7 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN ticket_type TEXT DEFAULT 'ticket'`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN thread_id TEXT`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN enterprise_blind_id TEXT`).run(); } catch {}
-    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN org_id TEXT`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN unit_id TEXT`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN app_id TEXT`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN category TEXT`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE transient_messages ADD COLUMN is_unassigned INTEGER DEFAULT 0`).run(); } catch {}
@@ -390,7 +424,7 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
           pre_reg_id TEXT PRIMARY KEY,
           enterprise_blind_id TEXT NOT NULL,
           alias TEXT NOT NULL,
-          org_id TEXT DEFAULT 'default',
+          unit_id TEXT DEFAULT 'default',
           app_id TEXT DEFAULT 'all',
           categories TEXT DEFAULT '["all"]',
           expires_at INTEGER NOT NULL,
@@ -402,6 +436,8 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
       try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN signed_by_blind_id TEXT`).run(); } catch {}
       try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN signed_by_pub_key TEXT`).run(); } catch {}
       try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN signed_at INTEGER`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN duty_status TEXT DEFAULT 'online'`).run(); } catch {}
+      try { await db.prepare(`ALTER TABLE whitedesk_admins ADD COLUMN last_duty_update TEXT`).run(); } catch {}
       try { await db.prepare(`ALTER TABLE whitedesk_user_bindings ADD COLUMN pub_key TEXT`).run(); } catch {}
       try { await db.prepare(`ALTER TABLE whitedesk_approvals ADD COLUMN candidate_pub_key TEXT`).run(); } catch {}
       try { await db.prepare(`ALTER TABLE whitedesk_recovery_hashes ADD COLUMN code_prefix TEXT`).run(); } catch {}
@@ -446,6 +482,8 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises DROP COLUMN trial_start_at`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises DROP COLUMN trial_end_at`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises DROP COLUMN license_hash`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE whitedesk_enterprises ADD COLUMN description TEXT DEFAULT ''`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE whitedesk_enterprises ADD COLUMN is_test_enterprise INTEGER DEFAULT 0`).run(); } catch {}
     try {
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS whitedesk_license_plans (
@@ -482,16 +520,28 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
           actor_role TEXT,
           description TEXT,
           meta_json TEXT,
-          created_at INTEGER NOT NULL
+          created_at INTEGER NOT NULL,
+          enterprise_blind_id TEXT
         )
       `).run();
+      try { await db.prepare(`ALTER TABLE whitedesk_system_logs ADD COLUMN enterprise_blind_id TEXT`).run(); } catch {}
+      try { await db.prepare(`CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_enterprise ON whitedesk_system_logs(enterprise_blind_id, created_at DESC)`).run(); } catch {}
       try { await db.prepare(`CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_created ON whitedesk_system_logs(created_at DESC)`).run(); } catch {}
       try { await db.prepare(`CREATE INDEX IF NOT EXISTS idx_whitedesk_syslogs_module ON whitedesk_system_logs(module, created_at DESC)`).run(); } catch {}
     } catch {}
 
+    await separateBreakFromAuthority(db);
+    await scopeIdsToEnterprise(db);
+    await createAccessIndexes(db);
+    await createHarvestTables(db);
+    await createSlaTable(db);
+    await markSchemaCurrent(db);
     schemaVerifiedInIsolate = true;
   } catch {}
 }
+
+/** As in wrangler.jsonc; the other trigger only looks for tickets whose response time is over */
+const HOURLY_CRON = '0 * * * *';
 
 const MAX_R2_CHUNK_BYTES = 25_165_824; // 24 MB exact
 const DEFAULT_LIMIT_MB = 25;
@@ -635,6 +685,7 @@ async function insertSystemLog(
     platform?: 'desktop' | 'mobile' | 'web' | 'worker';
     actor_blind_id?: string | null;
     actor_role?: string | null;
+    enterprise_blind_id?: string | null;
     description?: string | null;
     meta?: Record<string, any> | null;
   },
@@ -669,8 +720,8 @@ async function insertSystemLog(
   try {
     await db.prepare(`
       INSERT INTO whitedesk_system_logs (
-        module, event_code, severity, platform, actor_blind_id, actor_role, description, meta_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        module, event_code, severity, platform, actor_blind_id, actor_role, description, meta_json, created_at, enterprise_blind_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       String(entry.module || 'system').slice(0, 64),
       String(entry.event_code || 'SYSTEM_EVENT').slice(0, 64),
@@ -680,7 +731,8 @@ async function insertSystemLog(
       entry.actor_role ? String(entry.actor_role).slice(0, 32) : null,
       entry.description ? String(entry.description).slice(0, 500) : null,
       sanitizedMeta ? JSON.stringify(sanitizedMeta).slice(0, 1500) : null,
-      now
+      now,
+      entry.enterprise_blind_id ? String(entry.enterprise_blind_id).slice(0, 80) : null
     ).run();
     return { saved: true };
   } catch {
@@ -694,6 +746,36 @@ async function writeSystemLog(
 ): Promise<boolean> {
   const res = await insertSystemLog(db, entry, false);
   return res.saved;
+}
+
+const SIGNAL_ROOM = /^(whitedesk_call_|wd_ptt_t_)/;
+
+/** A phone that does not know its enterprise yet asks for `default`: that is always its own enterprise. */
+function normalizeSignalRoom(raw: string, enterpriseId?: string | null): string {
+  const room = raw.toLowerCase().trim();
+  return enterpriseId ? room.replace(/^wd_ptt_t_(default|unassigned)_/, `wd_ptt_t_${radioRoomEnterprise(enterpriseId)}_`) : room;
+}
+
+const signalRoomStub = (env: Env, room: string) => env.AUTH_RELAY.get(env.AUTH_RELAY.idFromName(`signal_room:${room}`));
+
+/** Empty "ask now" signal to the other phones of a call or radio room; the content stays behind signed `/api/signal`. */
+async function wakeSignalRoom(env: Env, room: string, senderBlindId: string): Promise<void> {
+  if (!env.AUTH_RELAY || !SIGNAL_ROOM.test(room)) return;
+  try {
+    await signalRoomStub(env, room).fetch(`https://auth-relay/wake-room?except=${encodeURIComponent(senderBlindId)}`, { method: 'POST' });
+  } catch {}
+}
+
+/** Deletes the files of removed relay rows, unless another row still needs them. */
+async function burnUnreferencedAttachments(env: Env, rawKeys: string[]): Promise<void> {
+  if (!env.DB || !env.BUCKET) return;
+  for (const raw of rawKeys) {
+    try {
+      const used = await env.DB.prepare('SELECT 1 AS x FROM transient_messages WHERE attachment_r2_key = ? LIMIT 1').bind(raw).first();
+      if (used) continue;
+      for (const key of parseR2KeyList(raw)) await env.BUCKET.delete(key);
+    } catch {}
+  }
 }
 
 function parseR2KeyList(rawKey?: string | null, extraKeys?: string[] | null): string[] {
@@ -728,7 +810,7 @@ function parseR2KeyList(rawKey?: string | null, extraKeys?: string[] | null): st
  */
 const BOOLEAN_COLUMNS = new Set([
   'is_active',
-  'is_founder_tenant',
+  'is_founder_enterprise',
   'used',
   'claimed',
   'is_custom_alias',
@@ -870,13 +952,17 @@ async function computeLegacyDoubleBlindId(id: string): Promise<string> {
 /**
  * Main Worker Entry Point
  */
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+const workerImpl = {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+    if (env.DB && !(await isSchemaCurrent(env.DB))) {
+      await ensureEnterpriseNaming(env.DB);
+    }
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers':
-        'Content-Type, Authorization, X-Blind-ID, x-white-id, X-Admin-Secret, X-WD-Blind-Id, X-WD-Public-Key, X-WD-Timestamp, X-WD-Nonce, X-WD-Signature, X-Chunk-Key, X-Tenant-Blind-Id, X-Total-Bytes, X-Attachment-Count, X-Actor-Blind-Id, X-Actor-Role, X-Client-Platform',
+        'Content-Type, Authorization, If-None-Match, X-Blind-ID, x-white-id, X-Admin-Secret, X-WD-Blind-Id, X-WD-Public-Key, X-WD-Timestamp, X-WD-Nonce, X-WD-Signature, X-Chunk-Key, X-Tenant-Blind-Id, X-Total-Bytes, X-Attachment-Count, X-Actor-Blind-Id, X-Actor-Role, X-Client-Platform',
+      'Access-Control-Expose-Headers': 'ETag, Cache-Control, X-Policy-Version',
     };
 
     if (request.method === 'OPTIONS') {
@@ -924,8 +1010,34 @@ export default {
           corsHeaders,
           isAdminSecretValid,
           wdrunWrapPubKeyHex: env.WDRUN_CODE_PUBKEY || WDRUN_DEFAULT_CODE_WRAP_PUBKEY,
+          onAuthorityChanged: (change) => {
+            const sending = notifyAuthorityChange(env, change);
+            if (ctx?.waitUntil) ctx.waitUntil(sending);
+          },
+          burnAttachments: (rawKeys) => burnUnreferencedAttachments(env, rawKeys),
         });
-        if (authRes) return authRes;
+        if (authRes) return applyConditionalEtagIfGet(request, url, authRes, corsHeaders);
+      }
+    }
+
+    // 0.3 FEDERAL DATA HARVEST (signed requests; encrypted packages in R2)
+    if (url.pathname.startsWith('/api/harvest/')) {
+      try {
+        if (env.DB) await ensureD1Schema(env.DB);
+        return await handleHarvestRoutes({
+          request,
+          url,
+          env,
+          corsHeaders,
+          waitUntil: (p) => {
+            if (ctx?.waitUntil) ctx.waitUntil(p);
+          },
+        });
+      } catch (err: any) {
+        return new Response(JSON.stringify({ success: false, error: err?.message || 'Harvest error' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
       }
     }
 
@@ -951,10 +1063,22 @@ export default {
           });
         }
         const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100)));
-        const stmt = modFilter
-          ? env.DB.prepare(`SELECT * FROM whitedesk_system_logs WHERE module = ? ORDER BY created_at DESC LIMIT ?`).bind(modFilter, limit)
-          : env.DB.prepare(`SELECT * FROM whitedesk_system_logs ORDER BY created_at DESC LIMIT ?`).bind(limit);
-        const { results } = await stmt.all();
+        const entFilter = (url.searchParams.get('enterprise_blind_id') || '').trim();
+        const conditions: string[] = [];
+        const binds: Array<string | number> = [];
+        if (modFilter) {
+          conditions.push('module = ?');
+          binds.push(modFilter);
+        }
+        if (entFilter) {
+          conditions.push('enterprise_blind_id = ?');
+          binds.push(entFilter);
+        }
+        const { results } = await env.DB.prepare(
+          `SELECT * FROM whitedesk_system_logs ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT ?`
+        )
+          .bind(...binds, limit)
+          .all();
         return new Response(JSON.stringify({ success: true, logs: results || [] }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         });
@@ -972,6 +1096,7 @@ export default {
         await ensureD1Schema(env.DB);
         const isAdminSecret = await isAdminSecretAuthorized(request, env);
         let authenticatedBlindId: string | null = null;
+        let callerEnterprise: string | null = null;
         let rawJsonText = '';
         if (!isAdminSecret) {
           const auth = await authenticateSignedRequest(request, env.DB);
@@ -988,6 +1113,7 @@ export default {
             });
           }
           authenticatedBlindId = auth.caller.blindId;
+          callerEnterprise = auth.caller.effectiveEnterpriseBlindId;
           rawJsonText = auth.caller.rawBodyText;
         } else {
           rawJsonText = await request.text();
@@ -1018,6 +1144,7 @@ export default {
             platform: body.platform || 'mobile',
             actor_blind_id: authenticatedBlindId || body.actor_blind_id || null,
             actor_role: body.actor_role || null,
+            enterprise_blind_id: callerEnterprise,
             description: body.description || null,
             meta: body.meta || null,
           },
@@ -1044,7 +1171,7 @@ export default {
       try {
         await ensureD1Schema(env.DB!);
         const isAdminSecret = await isAdminSecretAuthorized(request, env);
-        const tenantId = url.searchParams.get('tenant_blind_id') || url.searchParams.get('enterprise_blind_id');
+        const tenantId = url.searchParams.get('enterprise_blind_id') || url.searchParams.get('tenant_blind_id');
         if (!isAdminSecret) {
           const auth = await authenticateSignedRequest(request, env.DB!);
           if (!auth.ok) {
@@ -1061,9 +1188,14 @@ export default {
           }
         }
         const limits = await resolveTenantAttachmentLimits(env.DB, tenantId);
-        return new Response(JSON.stringify({ success: true, ...limits }), {
-          headers: { 'Content-Type': 'application/json', ...corsHeaders },
-        });
+        return applyConditionalEtagIfGet(
+          request,
+          url,
+          new Response(JSON.stringify({ success: true, ...limits }), {
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          }),
+          corsHeaders
+        );
       } catch (err: any) {
         return new Response(JSON.stringify({ success: false, file_transfer_limit: DEFAULT_LIMIT_MB, no_attachment_limit: DEFAULT_MAX_ATTACHMENTS }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -1283,7 +1415,15 @@ export default {
         if (body && typeof body === 'object') {
           body.callerWhiteId = auth.caller.blindId;
           body.senderWhiteId = auth.caller.blindId;
+          // Admin names come from D1. The server holds no names for users (zero knowledge), so theirs is only shortened.
+          const serverAlias = auth.caller.isActiveAdmin ? String(auth.caller.alias || '').trim() : '';
+          body.callerAlias = serverAlias || String(body.callerAlias || '').trim().slice(0, 64);
         }
+        const pushDenied = (error: string) =>
+          new Response(JSON.stringify({ success: false, sentCount: 0, error }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
 
         // 4.1 Cihaz Bildirim Kaydı (action: 'register' or /api/register-push) — Sıfır Tablo / FCM Topic Mimarisi
         if (action === 'register' || url.pathname === '/api/register-push') {
@@ -1309,39 +1449,20 @@ export default {
           const callerBlind = await computeBlindId(cleanCaller);
           const targetBlind = await computeBlindId(cleanTarget);
 
+          const scope = await resolveRelayScope(env.DB, auth.caller, {
+            recipient: targetBlind,
+            requestedEnterprise: tenantId,
+          });
+          if (!scope.ok) return pushDenied(scope.error);
+
           const targetTopicSet = new Set<string>();
-          if (
-            targetBlind &&
-            targetBlind !== callerBlind &&
-            targetBlind !== 'unassigned' &&
-            targetBlind !== 'default' &&
-            !targetBlind.startsWith('ent_')
-          ) {
-            targetTopicSet.add(`topic:${targetBlind}`);
-          }
-
-          // Havuzda / atanmamış hedefte aktif operatörlere yönlendir
-          if (targetTopicSet.size === 0) {
-            try {
-              const cleanTenant = (tenantId || '').toLowerCase().trim();
-              const { results: onlineAdmins } = await env.DB.prepare(`
-                SELECT COALESCE(blind_id, white_id) as bid, enterprise_blind_id
-                FROM whitedesk_admins
-                WHERE is_active = 1
-              `).all<any>();
-
-              for (const adm of onlineAdmins || []) {
-                const admEnt = String(adm.enterprise_blind_id || '').toLowerCase().trim();
-                if (cleanTenant && cleanTenant !== 'default' && admEnt && admEnt !== cleanTenant && admEnt !== 'default') {
-                  continue;
-                }
-                const admBlind = await computeBlindId(String(adm.bid || ''));
-                if (admBlind && admBlind !== callerBlind) {
-                  targetTopicSet.add(`topic:${admBlind}`);
-                }
-              }
-            } catch (adminErr) {
-              console.warn('[PUSH] Error finding online admin fallback:', adminErr);
+          if (!scope.isEnterpriseRecipient) {
+            if (targetBlind !== callerBlind) targetTopicSet.add(`topic:${targetBlind}`);
+          } else if (scope.enterpriseId) {
+            // Unassigned target: active admins of that enterprise only
+            for (const adm of await listActiveAdminIds(env.DB, scope.enterpriseId)) {
+              const admBlind = await computeBlindId(adm);
+              if (admBlind && admBlind !== callerBlind) targetTopicSet.add(`topic:${admBlind}`);
             }
           }
 
@@ -1397,7 +1518,9 @@ export default {
           const targetBlind = await computeBlindId(cleanTarget);
           const callerBlind = await computeBlindId((callerWhiteId || '').toLowerCase().trim());
 
-          if (targetBlind && targetBlind !== callerBlind && !targetBlind.startsWith('ent_')) {
+          const scope = await resolveRelayScope(env.DB, auth.caller, { recipient: targetBlind });
+          if (!scope.ok) return pushDenied(scope.error);
+          if (targetBlind !== callerBlind && !scope.isEnterpriseRecipient) {
             await sendFcmPushNotification(env.FIREBASE_SERVICE_ACCOUNT, [`topic:${targetBlind}`], {
               priority: 'high',
               ttl: '30s',
@@ -1419,10 +1542,9 @@ export default {
           const { callerWhiteId, callerAlias, orgName, orgId, ticketId, tenantId, targetMembers } = body;
           const cleanCaller = (callerWhiteId || '').toLowerCase().trim();
           const callerBlind = await computeBlindId(cleanCaller);
-          const cleanTenant = (tenantId || '').toLowerCase().trim();
-          const canonicalTenant = (!cleanTenant || cleanTenant === 'default' || cleanTenant === 'unassigned' || cleanTenant.startsWith('ent_1fc4c76b722c'))
-            ? 'ent_1fc4c76b722c'
-            : cleanTenant.replace(/[^a-z0-9_-]/g, '_');
+          const radioScope = await resolveRelayScope(env.DB, auth.caller, { requestedEnterprise: tenantId });
+          if (!radioScope.ok || !radioScope.enterpriseId) return pushDenied('Enterprise membership required');
+          const canonicalTenant = radioRoomEnterprise(radioScope.enterpriseId);
           const isSpecificOrg = orgId && orgId !== 'all' && orgId !== '*' && orgId !== 'global';
           const cleanOrg = isSpecificOrg ? String(orgId).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_') : 'all';
           const pttRoomName = `wd_ptt_t_${canonicalTenant}_org_${cleanOrg}`;
@@ -1447,32 +1569,17 @@ export default {
           const excludedIds = new Set<string>([cleanCaller, callerBlind, ...Array.from(connectedPeerIds)].filter(Boolean));
           const targetIdSet = new Set<string>();
 
-          if (Array.isArray(targetMembers) && targetMembers.length > 0) {
-            for (const m of targetMembers) {
-              const rawM = String(m || '').toLowerCase().trim();
-              if (rawM) {
-                const bid = await computeBlindId(rawM);
-                if (bid) targetIdSet.add(bid);
-              }
-            }
+          // Only members and active admins of the caller's enterprise
+          const requestedMembers: string[] = [];
+          for (const m of Array.isArray(targetMembers) ? targetMembers : []) {
+            const bid = await computeBlindId(String(m || ''));
+            if (bid) requestedMembers.push(bid);
           }
-
-          const { results: tenantAdminsRaw } = await env.DB.prepare(`
-            SELECT white_id, blind_id, org_id FROM whitedesk_admins
-            WHERE is_active = 1 AND (LOWER(enterprise_blind_id) = ? OR LOWER(enterprise_blind_id) = ? OR ? = '' OR ? = 'default')
-          `).bind(cleanTenant, canonicalTenant, cleanTenant, cleanTenant).all<any>();
-
-          let tenantAdmins = tenantAdminsRaw || [];
-          if (isSpecificOrg) {
-            tenantAdmins = tenantAdmins.filter((a: any) => !a.org_id || a.org_id === 'all' || a.org_id === 'default' || String(a.org_id).toLowerCase() === cleanOrg);
-          }
-
-          for (const a of tenantAdmins) {
-            const rawAdminId = String(a.blind_id || a.white_id || '').toLowerCase().trim();
-            if (rawAdminId) {
-              const bid = await computeBlindId(rawAdminId);
-              if (bid) targetIdSet.add(bid);
-            }
+          for (const id of await filterEnterpriseMembers(env.DB, radioScope.enterpriseId, requestedMembers)) targetIdSet.add(id);
+          const radioUnit = isSpecificOrg ? cleanOrg : null;
+          for (const adm of await listActiveAdminIds(env.DB, radioScope.enterpriseId, radioUnit)) {
+            const bid = await computeBlindId(adm);
+            if (bid) targetIdSet.add(bid);
           }
 
           for (const exId of excludedIds) {
@@ -1531,10 +1638,9 @@ export default {
           const { callerWhiteId, orgId, ticketId, tenantId, targetMembers } = body;
           const cleanCaller = (callerWhiteId || '').toLowerCase().trim();
           const callerBlind = await computeBlindId(cleanCaller);
-          const cleanTenant = (tenantId || '').toLowerCase().trim();
-          const canonicalTenant = (!cleanTenant || cleanTenant === 'default' || cleanTenant === 'unassigned' || cleanTenant.startsWith('ent_1fc4c76b722c'))
-            ? 'ent_1fc4c76b722c'
-            : cleanTenant.replace(/[^a-z0-9_-]/g, '_');
+          const radioScope = await resolveRelayScope(env.DB, auth.caller, { requestedEnterprise: tenantId });
+          if (!radioScope.ok || !radioScope.enterpriseId) return pushDenied('Enterprise membership required');
+          const canonicalTenant = radioRoomEnterprise(radioScope.enterpriseId);
           const isSpecificOrg = orgId && orgId !== 'all' && orgId !== '*' && orgId !== 'global';
           const cleanOrg = isSpecificOrg ? String(orgId).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_') : 'all';
           const pttRoomName = `wd_ptt_t_${canonicalTenant}_org_${cleanOrg}`;
@@ -1559,32 +1665,17 @@ export default {
           const excludedIds = new Set<string>([cleanCaller, callerBlind, ...Array.from(connectedPeerIds)].filter(Boolean));
           const targetIdSet = new Set<string>();
 
-          if (Array.isArray(targetMembers) && targetMembers.length > 0) {
-            for (const m of targetMembers) {
-              const rawM = String(m || '').toLowerCase().trim();
-              if (rawM) {
-                const bid = await computeBlindId(rawM);
-                if (bid) targetIdSet.add(bid);
-              }
-            }
+          // Only members and active admins of the caller's enterprise
+          const requestedMembers: string[] = [];
+          for (const m of Array.isArray(targetMembers) ? targetMembers : []) {
+            const bid = await computeBlindId(String(m || ''));
+            if (bid) requestedMembers.push(bid);
           }
-
-          const { results: tenantAdminsRaw } = await env.DB.prepare(`
-            SELECT white_id, blind_id, org_id FROM whitedesk_admins
-            WHERE is_active = 1 AND (LOWER(enterprise_blind_id) = ? OR LOWER(enterprise_blind_id) = ? OR ? = '' OR ? = 'default')
-          `).bind(cleanTenant, canonicalTenant, cleanTenant, cleanTenant).all<any>();
-
-          let tenantAdmins = tenantAdminsRaw || [];
-          if (isSpecificOrg) {
-            tenantAdmins = tenantAdmins.filter((a: any) => !a.org_id || a.org_id === 'all' || a.org_id === 'default' || String(a.org_id).toLowerCase() === cleanOrg);
-          }
-
-          for (const a of tenantAdmins) {
-            const rawAdminId = String(a.blind_id || a.white_id || '').toLowerCase().trim();
-            if (rawAdminId) {
-              const bid = await computeBlindId(rawAdminId);
-              if (bid) targetIdSet.add(bid);
-            }
+          for (const id of await filterEnterpriseMembers(env.DB, radioScope.enterpriseId, requestedMembers)) targetIdSet.add(id);
+          const radioUnit = isSpecificOrg ? cleanOrg : null;
+          for (const adm of await listActiveAdminIds(env.DB, radioScope.enterpriseId, radioUnit)) {
+            const bid = await computeBlindId(adm);
+            if (bid) targetIdSet.add(bid);
           }
 
           for (const exId of excludedIds) {
@@ -1638,21 +1729,19 @@ export default {
         const finalBlindTargets = new Set<string>();
         for (const tid of Array.from(rawTargetSet)) {
           if (!tid) continue;
-          if (tid.startsWith('ent_') || tid === 'blind_thewhite_root' || tid === 'default' || tid === 'unassigned') {
-            const { results: entAdmins } = await env.DB.prepare(`
-              SELECT white_id, blind_id FROM whitedesk_admins
-              WHERE is_active = 1 AND (LOWER(enterprise_blind_id) = ? OR ? = 'unassigned' OR role = 'founder')
-            `).bind(tid, tid).all<any>();
-            for (const adm of entAdmins || []) {
-              const rawAdm = String(adm.blind_id || adm.white_id || '').toLowerCase().trim();
-              if (rawAdm) {
-                const bid = await computeBlindId(rawAdm);
-                if (bid) finalBlindTargets.add(bid);
-              }
+          const targetBlind = await computeBlindId(tid);
+          const scope = await resolveRelayScope(env.DB, auth.caller, {
+            recipient: ['default', 'unassigned'].includes(tid) ? tid : targetBlind,
+            requestedEnterprise: body.enterprise_blind_id,
+          });
+          if (!scope.ok) return pushDenied(scope.error);
+          if (scope.isEnterpriseRecipient && scope.enterpriseId) {
+            for (const adm of await listActiveAdminIds(env.DB, scope.enterpriseId)) {
+              const bid = await computeBlindId(adm);
+              if (bid) finalBlindTargets.add(bid);
             }
           } else {
-            const bid = await computeBlindId(tid);
-            if (bid) finalBlindTargets.add(bid);
+            finalBlindTargets.add(targetBlind);
           }
         }
 
@@ -1732,11 +1821,7 @@ export default {
           });
         }
 
-        if (roomName.startsWith('wd_ptt_t_default_')) {
-          roomName = roomName.replace('wd_ptt_t_default_', 'wd_ptt_t_ent_1fc4c76b722c_');
-        } else if (roomName.startsWith('wd_ptt_t_unassigned_')) {
-          roomName = roomName.replace('wd_ptt_t_unassigned_', 'wd_ptt_t_ent_1fc4c76b722c_');
-        }
+        roomName = normalizeSignalRoom(roomName, auth.caller.adminEnterpriseBlindId || auth.caller.userEnterpriseBlindId);
 
         if (roomName === 'net_ping') {
           return new Response(JSON.stringify({ found: false, ping: 'ok' }), {
@@ -1744,11 +1829,24 @@ export default {
           });
         }
 
+        if (!(await canUseSignalRoom(env.DB, auth.caller, roomName, request.method === 'GET' ? 'read' : 'write', computeBlindId))) {
+          return new Response(JSON.stringify({ error: 'Forbidden: not a participant of this room' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
         const now = Date.now();
+        // Phones in this room ask again only when something changed
+        const wakeRoom = () => {
+          const waking = wakeSignalRoom(env, roomName, auth.caller.blindId);
+          if (ctx?.waitUntil) ctx.waitUntil(waking);
+        };
 
         // 5.1 DELETE: Oda Sinyalini Temizle
         if (request.method === 'DELETE') {
           await env.DB.prepare('DELETE FROM ephemeral_signals WHERE room_name = ?').bind(roomName).run();
+          wakeRoom();
           return new Response(JSON.stringify({ success: true, message: 'Room cleared' }), {
             headers: { 'Content-Type': 'application/json', ...corsHeaders },
           });
@@ -1815,8 +1913,8 @@ export default {
             const initCallee = role === 'callee' ? JSON.stringify([candStr]) : '[]';
 
             await env.DB.prepare(`
-              INSERT INTO ephemeral_signals (room_name, caller_candidates, callee_candidates, updated_at)
-              VALUES (?, ?, ?, ?)
+              INSERT INTO ephemeral_signals (room_name, caller_candidates, callee_candidates, updated_at, caller_blind_id)
+              VALUES (?, ?, ?, ?, ?)
               ON CONFLICT(room_name) DO UPDATE SET
                 caller_candidates = CASE
                   WHEN ? = 'caller' THEN json_insert(
@@ -1835,8 +1933,9 @@ export default {
                   ELSE ephemeral_signals.callee_candidates
                 END,
                 updated_at = excluded.updated_at
-            `).bind(roomName, initCaller, initCallee, now, role, candStr, role, candStr).run();
+            `).bind(roomName, initCaller, initCallee, now, auth.caller.blindId, role, candStr, role, candStr).run();
 
+            wakeRoom();
             return new Response(JSON.stringify({ success: true, iceAdded: true }), {
               headers: { 'Content-Type': 'application/json', ...corsHeaders },
             });
@@ -1923,6 +2022,7 @@ export default {
                     currentJson.lastPeerEvent = { action: 'left', alias: patchJson.alias, whiteId: patchJson.whiteId, ts: now };
                     if (roomName.startsWith('wd_ptt_t_') && activePeers.length === 0) {
                       await env.DB.prepare('DELETE FROM ephemeral_signals WHERE room_name = ?').bind(roomName).run();
+                      wakeRoom();
                       return new Response(JSON.stringify({ success: true, roomCleared: true, activePeers: [] }), {
                         headers: { 'Content-Type': 'application/json', ...corsHeaders },
                       });
@@ -1996,8 +2096,8 @@ export default {
             await env.DB.prepare(updateQuery).bind(...params).run();
           } else {
             await env.DB.prepare(`
-              INSERT INTO ephemeral_signals (room_name, offer_sdp, answer_sdp, signal_type, target_mode, caller_candidates, callee_candidates, updated_at)
-              VALUES (?, ?, ?, ?, ?, '[]', '[]', ?)
+              INSERT INTO ephemeral_signals (room_name, offer_sdp, answer_sdp, signal_type, target_mode, caller_candidates, callee_candidates, updated_at, caller_blind_id)
+              VALUES (?, ?, ?, ?, ?, '[]', '[]', ?, ?)
               ON CONFLICT(room_name) DO UPDATE SET
                 offer_sdp = COALESCE(excluded.offer_sdp, ephemeral_signals.offer_sdp),
                 answer_sdp = COALESCE(excluded.answer_sdp, ephemeral_signals.answer_sdp),
@@ -2010,10 +2110,12 @@ export default {
               isRealAnswerSdp ? (sdp || null) : null,
               signalType || null,
               targetMode || null,
-              now
+              now,
+              auth.caller.blindId
             ).run();
           }
 
+          wakeRoom();
           return new Response(JSON.stringify({ success: true, updated: true, activePeers }), {
             headers: { 'Content-Type': 'application/json', ...corsHeaders },
           });
@@ -2043,8 +2145,11 @@ export default {
         const caller = auth.caller;
 
         const body = JSON.parse(caller.rawBodyText || '{}') as Partial<TransientMessageRecord> & {
+          /** @deprecated legacy clients; use enterprise_blind_id */
           tenant_blind_id?: string | null;
           enterprise_blind_id?: string | null;
+          unit_id?: string | null;
+          /** @deprecated legacy clients; use unit_id */
           org_id?: string | null;
           app_id?: string | null;
           category?: string | null;
@@ -2055,6 +2160,8 @@ export default {
           attachment_r2_chunks?: string[] | null;
           client_platform?: 'desktop' | 'mobile' | 'web' | 'worker';
           actor_role?: string;
+          /** What this message means for the response time; accepted only from an admin */
+          sla_event?: 'answered' | 'taken_over';
         };
         if (!body.ticket_id || !body.recipient_blind_id || !body.encrypted_payload) {
           return new Response(JSON.stringify({ error: 'Missing required transient fields' }), {
@@ -2086,8 +2193,18 @@ export default {
           });
         }
 
-        const effectiveEnterpriseId =
-          String(body.enterprise_blind_id || body.tenant_blind_id || caller.effectiveEnterpriseBlindId || 'default').trim();
+        // Enterprise isolation: recipient must be reachable, and the enterprise is decided by the server
+        const scope = await resolveRelayScope(env.DB, caller, {
+          recipient: body.recipient_blind_id,
+          requestedEnterprise: body.enterprise_blind_id || body.tenant_blind_id,
+        });
+        if (!scope.ok) {
+          return new Response(JSON.stringify({ error: scope.error }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const effectiveEnterpriseId = scope.enterpriseId || 'default';
 
         // Dispatch-layer attachment limit verification
         const allR2Keys = parseR2KeyList(body.attachment_r2_key, body.attachment_r2_chunks);
@@ -2105,6 +2222,7 @@ export default {
               platform: body.client_platform || 'worker',
               actor_blind_id: verifiedSenderBlindId,
               actor_role: caller.role,
+              enterprise_blind_id: effectiveEnterpriseId,
               description: 'Message dispatch rejected: attachment count or total size exceeded tenant limit.',
               meta: {
                 plan_id: limits.planId,
@@ -2128,26 +2246,44 @@ export default {
           }
         }
 
-        const storedR2Key =
-          allR2Keys.length > 1
-            ? JSON.stringify(allR2Keys)
-            : (allR2Keys[0] || body.attachment_r2_key || null);
+        // A file in several parts keeps the name its sender signed: the key of the file is listed under that name
+        const sentR2Key = String(body.attachment_r2_key || '').trim();
+        const storedR2Key = !allR2Keys.length
+          ? null
+          : sentR2Key && parseR2KeyList(sentR2Key).length === allR2Keys.length
+            ? sentR2Key
+            : allR2Keys.length > 1
+              ? JSON.stringify(allR2Keys)
+              : allR2Keys[0];
 
         const id = body.id || 'msg_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16);
         const now = Date.now();
         const ttlHours = 72;
-        const expiresAt = body.expires_at || (now + ttlHours * 3600 * 1000);
+        const maxExpiresAt = now + ttlHours * 3600 * 1000;
+        const requestedExpiry = Number(body.expires_at || 0);
+        const expiresAt = requestedExpiry > now ? Math.min(requestedExpiry, maxExpiresAt) : maxExpiresAt;
         const ticketType = body.ticket_type || 'ticket';
         const threadId = body.thread_id || null;
         const isUnassigned = body.is_unassigned ? 1 : 0;
         const keyEnvelopes = typeof body.key_envelopes === 'object' ? JSON.stringify(body.key_envelopes) : (body.key_envelopes || null);
-        const pendingAdmins = typeof body.pending_admins === 'object' ? JSON.stringify(body.pending_admins) : (body.pending_admins || null);
+        // A message may only wait for active admins of its own enterprise
+        let pendingAdmins: string | null = null;
+        if (body.pending_admins) {
+          let requested: unknown = body.pending_admins;
+          if (typeof requested === 'string') {
+            try { requested = JSON.parse(requested); } catch { requested = []; }
+          }
+          const activeIds = new Set(await listActiveAdminIds(env.DB, effectiveEnterpriseId));
+          pendingAdmins = JSON.stringify(
+            (Array.isArray(requested) ? requested : []).filter((id) => activeIds.has(String(id).toLowerCase()))
+          );
+        }
 
         try {
           const stmts: D1PreparedStatement[] = [
             env.DB.prepare(`
               INSERT INTO transient_messages (
-                id, ticket_id, ticket_type, thread_id, enterprise_blind_id, org_id, app_id, category,
+                id, ticket_id, ticket_type, thread_id, enterprise_blind_id, unit_id, app_id, category,
                 is_unassigned, needs_reencrypt_for, recipient_blind_id, sender_blind_id, sender_pub_key,
                 encrypted_payload, key_envelopes, pending_admins, attachment_r2_key, created_at, expires_at
               )
@@ -2158,7 +2294,7 @@ export default {
               ticketType,
               threadId,
               effectiveEnterpriseId,
-              body.org_id || caller.orgId || 'default',
+              body.unit_id || body.org_id || caller.orgId || 'default',
               body.app_id || caller.appId || 'whitedesk',
               body.category || null,
               isUnassigned,
@@ -2191,6 +2327,15 @@ export default {
             }
           }
           throw dbErr;
+        }
+        if (body.sla_event && caller.isActiveAdmin) {
+          await applySlaEvent(env.DB, {
+            ticketId: body.ticket_id,
+            event: body.sla_event,
+            adminId: verifiedSenderBlindId,
+            enterpriseId: effectiveEnterpriseId,
+            now,
+          });
         }
 
         return new Response(JSON.stringify({ success: true, id, expiresAt }), {
@@ -2228,6 +2373,15 @@ export default {
           allowedRecipientIds.add('blind_thewhite_root');
         }
 
+        // Waiting tickets are shared first; afterwards this admin sees only his own part
+        if (caller.isActiveAdmin && caller.adminEnterpriseBlindId) {
+          try {
+            await distributePool(env, caller.adminEnterpriseBlindId, Date.now(), caller.blindId);
+          } catch (e) {
+            console.warn('[pool] not shared now:', e);
+          }
+        }
+
         const idList = Array.from(allowedRecipientIds);
         const placeholders = idList.map(() => '?').join(',');
         const pendingPattern = `%"${caller.blindId}"%`;
@@ -2236,19 +2390,15 @@ export default {
         const params: any[] = [];
 
         if (caller.isActiveAdmin && caller.role === 'founder') {
-          // Verified Founder (from D1, never from URL query) can see own messages + root_support + pool
-          if (ticketId) {
-            query = `SELECT * FROM transient_messages
-                     WHERE ticket_id = ?
-                       AND (recipient_blind_id IN (${placeholders}) OR pending_admins LIKE ? OR is_unassigned = 1)
-                     ORDER BY created_at ASC LIMIT 100;`;
-            params.push(ticketId, ...idList, pendingPattern);
-          } else {
-            query = `SELECT * FROM transient_messages
-                     WHERE (recipient_blind_id IN (${placeholders}) OR pending_admins LIKE ? OR is_unassigned = 1)
-                     ORDER BY created_at ASC LIMIT 100;`;
-            params.push(...idList, pendingPattern);
-          }
+          // Verified Founder sees own messages + messages and pool of TheWhite only, never customer pools
+          const founderEnt = caller.adminEnterpriseBlindId || '';
+          query = `SELECT * FROM transient_messages
+                   WHERE ${ticketId ? 'ticket_id = ? AND ' : ''}(
+                     recipient_blind_id IN (${placeholders})
+                     OR (enterprise_blind_id = ? AND (is_unassigned = 1 OR pending_admins LIKE ?))
+                   )
+                   ORDER BY created_at ASC LIMIT 100;`;
+          params.push(...(ticketId ? [ticketId] : []), ...idList, founderEnt, pendingPattern);
         } else if (caller.isActiveAdmin && caller.adminEnterpriseBlindId) {
           // Verified enterprise admin sees messages addressed to self, own enterprise pool, or discussions where self is pending
           if (ticketId) {
@@ -2297,8 +2447,12 @@ export default {
           }
         }
 
-        const { results } = await env.DB.prepare(query).bind(...params).all();
-        return new Response(JSON.stringify({ success: true, messages: results || [] }), {
+        const { results } = await env.DB.prepare(query).bind(...params).all<any>();
+        // What still waits in the pool is kept for a colleague: an ordinary admin does not take it
+        const visible = (results || []).filter(
+          (m) => !m.is_unassigned || caller.role !== 'admin' || String(m.recipient_blind_id) === caller.blindId
+        );
+        return new Response(JSON.stringify({ success: true, messages: visible }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         });
       } catch (err: any) {
@@ -2350,7 +2504,7 @@ export default {
         const isPoolAdmin =
           Boolean(row.is_unassigned) &&
           caller.isActiveAdmin &&
-          (caller.role === 'founder' || caller.adminEnterpriseBlindId === row.enterprise_blind_id);
+          caller.adminEnterpriseBlindId === row.enterprise_blind_id;
         let isPendingAdmin = false;
         let pendingList: string[] = [];
         if (row.pending_admins) {
@@ -2494,6 +2648,13 @@ export default {
             ? requestedKey
             : `tickets/misc/att_${crypto.randomUUID().replace(/-/g, '')}_p000.enc`;
 
+        const taken = await env.BUCKET.head(safeKey);
+        if (taken && taken.customMetadata?.uploader !== caller.blindId) {
+          return new Response(JSON.stringify({ error: 'Forbidden: chunk belongs to another sender' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
         await env.BUCKET.put(safeKey, arrayBuffer, {
           httpMetadata: { contentType: 'application/octet-stream' },
           customMetadata: { uploader: caller.blindId },
@@ -2616,7 +2777,8 @@ export default {
           });
         }
         const key = decodeURIComponent(url.pathname.replace('/api/relay/attachment/', ''));
-        const object = await env.BUCKET.get(key);
+        // Harvest packages are served only to the Global Admin who asked for them (`/api/harvest/part`)
+        const object = key.startsWith('harvest/') ? null : await env.BUCKET.get(key);
         if (!object) {
           return new Response('Attachment already vaporized or not found', { status: 404, headers: corsHeaders });
         }
@@ -2673,7 +2835,7 @@ export default {
 
         // Y1: NEVER insert a new admin via heartbeat! Caller MUST already be an existing admin in D1!
         const existing = await env.DB.prepare(
-          'SELECT white_id, blind_id, enterprise_blind_id, counter, is_active, alias, role FROM whitedesk_admins WHERE white_id = ? OR blind_id = ? LIMIT 1'
+          'SELECT white_id, blind_id, enterprise_blind_id, counter, is_active, alias, role, snooze_until, duty_status FROM whitedesk_admins WHERE white_id = ? OR blind_id = ? LIMIT 1'
         ).bind(caller.blindId, caller.blindId).first<any>();
 
         if (!existing) {
@@ -2685,43 +2847,150 @@ export default {
 
         const body = JSON.parse(caller.rawBodyText || '{}') as any;
         const now = Date.now();
-        const entBlindId = String(existing.enterprise_blind_id || 'default');
         const openTickets = typeof body.open_tickets === 'number' ? Math.max(0, Math.floor(body.open_tickets)) : 0;
-        let isActive = typeof body.is_active === 'number' ? (body.is_active ? 1 : 0) : 1;
-        let snoozeUntil = typeof body.snooze_until === 'number' ? body.snooze_until : 0;
-
-        if (snoozeUntil > 0 && now >= snoozeUntil) {
-          isActive = 1;
-          snoozeUntil = 0;
+        // A break only stops new tickets. `is_active` is the authority itself and is never changed from here.
+        if (Number(existing.is_active ?? 1) !== 1) {
+          return new Response(JSON.stringify({ error: 'Forbidden: admin authority is disabled' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
         }
+        // A phone that does not know the work status yet (new phone) leaves it as it is and learns it from the answer
+        const reportsStatus = body.is_active !== undefined || body.snooze_until !== undefined;
+        const breakEnd = reportsStatus
+          ? typeof body.snooze_until === 'number' ? body.snooze_until : 0
+          : Number(existing.snooze_until || 0);
+        const onBreak = body.is_active === 0 || body.is_active === false ? breakEnd === 0 || breakEnd > now : breakEnd > now;
+        const snoozeUntil = onBreak ? breakEnd || NO_LIMIT : 0;
+        const reasons = ['break', 'leave', 'other'];
+        const savedReason = reasons.includes(String(existing.duty_status)) ? String(existing.duty_status) : 'break';
+        const dutyStatus = !onBreak ? 'online' : reasons.includes(body.duty_status) ? body.duty_status : savedReason;
+        const isActive = onBreak ? 0 : 1;
 
-        let counter = Number(existing.counter ?? 0);
-        if (existing.is_active === 0 && isActive === 1) {
-          const minRes = await env.DB.prepare(`
-            SELECT MIN(counter) as min_counter FROM whitedesk_admins
-            WHERE enterprise_blind_id = ? AND is_active = 1 AND date_time > ?
-          `).bind(entBlindId, now - 180_000).first<{ min_counter: number | null }>();
-
-          if (minRes && minRes.min_counter !== null && typeof minRes.min_counter === 'number') {
-            const minC = minRes.min_counter;
-            if (counter < minC) counter = minC + Math.floor(0.20 * minC);
-          }
-        }
+        // Somebody back from a break catches up in `nextCounter` with his first ticket
+        const counter = Number(existing.counter ?? 0);
 
         await env.DB.prepare(`
           UPDATE whitedesk_admins
           SET open_tickets = ?,
-              counter = ?,
-              is_active = ?,
               snooze_until = ?,
+              last_duty_update = CASE WHEN COALESCE(duty_status, '') <> ? THEN datetime('now') ELSE last_duty_update END,
+              duty_status = ?,
               date_time = ?,
               pub_key = ?
           WHERE white_id = ?
-        `).bind(openTickets, counter, isActive, snoozeUntil, now, caller.publicKeyHex, existing.white_id).run();
+        `).bind(openTickets, snoozeUntil, dutyStatus, dutyStatus, now, caller.publicKeyHex, existing.white_id).run();
 
-        return new Response(JSON.stringify({ success: true, blind_id: caller.blindId, is_active: isActive, counter, snooze_until: snoozeUntil }), {
+        return new Response(JSON.stringify({ success: true, blind_id: caller.blindId, is_active: isActive, counter, snooze_until: snoozeUntil === NO_LIMIT ? 0 : snoozeUntil, duty_status: dutyStatus }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         });
+      } catch (err: any) {
+        return new Response(JSON.stringify({ error: err.message }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+    }
+
+    // Self-healing cryptographically verified user-to-tenant binding sync (org_pub proof required — zero IDOR)
+    if (request.method === 'POST' && url.pathname === '/api/users/sync-binding') {
+      try {
+        if (!env.DB) throw new Error('D1 binding unavailable');
+        await ensureD1Schema(env.DB);
+        const auth = await authenticateSignedRequest(request, env.DB);
+        if (!auth.ok) {
+          return new Response(JSON.stringify({ error: auth.error }), {
+            status: auth.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        const caller = auth.caller;
+        const body = JSON.parse(caller.rawBodyText || '{}') as any;
+        const entBlindId = String(body.enterprise_blind_id || '').trim();
+        const orgPub = String(body.org_pub || '').trim().toLowerCase();
+        const orgId = String(body.unit_id || body.org_id || 'default').trim() || 'default';
+        const appId = String(body.app_id || 'whitedesk').trim() || 'whitedesk';
+
+        if (!entBlindId || entBlindId === 'all' || entBlindId === 'default') {
+          return new Response(JSON.stringify({ error: 'Invalid enterprise_blind_id' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        const entRow = await env.DB.prepare(
+          `SELECT enterprise_blind_id, org_pub FROM whitedesk_enterprises WHERE enterprise_blind_id = ? LIMIT 1`
+        )
+          .bind(entBlindId)
+          .first<{ enterprise_blind_id: string; org_pub?: string | null }>();
+
+        if (!entRow) {
+          return new Response(JSON.stringify({ error: 'Enterprise not found' }), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        const expectedOrgPub = String(entRow.org_pub || '').trim().toLowerCase();
+        const hasOrgPubProof = Boolean(expectedOrgPub && orgPub && orgPub === expectedOrgPub);
+        const isTenantAdmin = Boolean(caller.isActiveAdmin && caller.adminEnterpriseBlindId === entBlindId);
+        let hasRecoveryProof = false;
+        if (!hasOrgPubProof && !isTenantAdmin) {
+          const recRow = await env.DB.prepare(
+            `SELECT hash FROM whitedesk_recovery_hashes WHERE enterprise_blind_id = ? AND lower(used_by_blind_id) = ? LIMIT 1`
+          )
+            .bind(entBlindId, caller.blindId)
+            .first<any>();
+          hasRecoveryProof = Boolean(recRow);
+        }
+
+        if (!hasOrgPubProof && !isTenantAdmin && !hasRecoveryProof) {
+          return new Response(JSON.stringify({ error: 'Forbidden: cryptographic tenant proof required' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        const existing = await env.DB.prepare(
+          `SELECT status, enterprise_blind_id FROM whitedesk_user_bindings WHERE user_blind_id = ? LIMIT 1`
+        )
+          .bind(caller.blindId)
+          .first<{ status?: string; enterprise_blind_id?: string }>();
+        // Repairs a missing row only: a blocked or deleted user, or a move to another enterprise, needs a new code
+        const existingStatus = String(existing?.status || '').toLowerCase();
+        if (
+          existing &&
+          (existingStatus === 'blocked' || existingStatus === 'removed' || existing.enterprise_blind_id !== entBlindId)
+        ) {
+          return new Response(JSON.stringify({ error: 'Forbidden: a new code is required' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+
+        const now = Date.now();
+        await env.DB.prepare(
+          `INSERT INTO whitedesk_user_bindings (user_blind_id, pub_key, enterprise_blind_id, unit_id, app_id, status, created_at)
+           VALUES (?, ?, ?, ?, ?, 'approved', ?)
+           ON CONFLICT(user_blind_id) DO UPDATE SET
+             pub_key = COALESCE(excluded.pub_key, whitedesk_user_bindings.pub_key),
+             enterprise_blind_id = excluded.enterprise_blind_id,
+             unit_id = excluded.unit_id,
+             app_id = excluded.app_id,
+             status = 'approved'`
+        )
+          .bind(caller.blindId, caller.publicKeyHex, entBlindId, orgId, appId, now)
+          .run();
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            user_blind_id: caller.blindId,
+            enterprise_blind_id: entBlindId,
+            unit_id: orgId,
+          }),
+          { headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+        );
       } catch (err: any) {
         return new Response(JSON.stringify({ error: err.message }), {
           status: 500,
@@ -2744,72 +3013,142 @@ export default {
         const caller = auth.caller;
         const body = JSON.parse(caller.rawBodyText || '{}') as any;
         const now = Date.now();
-        const entBlindId = String(body.enterprise_blind_id || caller.effectiveEnterpriseBlindId || '').trim();
-        if (!entBlindId || !canCallerAccessTenant(caller, entBlindId, false)) {
-          return new Response(JSON.stringify({ error: 'Forbidden: cross-tenant allocation denied' }), {
-            status: 403,
-            headers: { 'Content-Type': 'application/json', ...corsHeaders },
-          });
-        }
-        const targetOrg = body.org_id && body.org_id !== 'all' && body.org_id !== 'global' ? body.org_id.trim() : null;
         const targetCategory = (body.category || '').toLowerCase().trim();
+        const requestedEnt = String(body.enterprise_blind_id || caller.effectiveEnterpriseBlindId || '').trim();
+        const isRootSupportRequest = Boolean(
+          body.root_support === true ||
+          targetCategory === 'root_support' ||
+          requestedEnt === 'blind_thewhite_root'
+        );
 
-        // Only allocate to real active admins with a valid registered P-256 public key (never pre-registrations — O9!)
+        let entBlindId = requestedEnt;
+        if (isRootSupportRequest) {
+          // Genesis Root Support: Tenant Global Admins (and Founder) route support tickets to TheWhite Enterprises active lowest-counter admin
+          if (!caller.isActiveAdmin || (caller.role !== 'global_admin' && caller.role !== 'founder')) {
+            return new Response(JSON.stringify({ error: 'Forbidden: root support allocation requires global_admin' }), {
+              status: 403,
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+          const rootEntId = await getRootEnterpriseId(env.DB);
+          if (!rootEntId) {
+            return new Response(JSON.stringify({ success: true, assigned_admin_blind_id: 'unassigned', name: null }), {
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+          entBlindId = rootEntId;
+        } else {
+          if (!entBlindId || !canCallerAccessTenant(caller, entBlindId, false)) {
+            return new Response(JSON.stringify({ error: 'Forbidden: cross-tenant allocation denied' }), {
+              status: 403,
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+        }
+        const targetOrg = !isRootSupportRequest && (body.unit_id || body.org_id) && (body.unit_id || body.org_id) !== 'all' && (body.unit_id || body.org_id) !== 'global' ? (body.unit_id || body.org_id).trim() : null;
+
+        // Only allocate to real active admins (Founder / Global Admin / Admin) with a valid registered P-256 public key (never pre-registrations — O9!)
+        // Nobody is assigned the ticket they opened themselves.
         let query = `
-          SELECT COALESCE(blind_id, white_id) AS blind_id, white_id, alias AS name, enterprise_blind_id,
-                 org_id, app_id, categories, pub_key, authority_sig, signed_by_blind_id, signed_by_pub_key, signed_at,
-                 open_tickets, counter, is_active, snooze_until, date_time
+          SELECT COALESCE(blind_id, white_id) AS blind_id, white_id, alias AS name, role,
+                 categories, pub_key, open_tickets, counter
           FROM whitedesk_admins
           WHERE enterprise_blind_id = ?
             AND is_active = 1
             AND pub_key IS NOT NULL AND pub_key != ''
             AND (snooze_until = 0 OR snooze_until <= ?)
+            AND white_id != ? AND COALESCE(blind_id, '') != ?
         `;
-        const params: any[] = [entBlindId, now];
+        const params: any[] = [entBlindId, now, caller.blindId, caller.blindId];
+        // SLA timeout: the ticket moves on to the next admin, never back to the one who did not answer
+        const reassignFrom = String(body.reassign_from || '').trim().toLowerCase();
+        const ticketId = String(body.ticket_id || '').trim().slice(0, 64);
+        const slaMove = reassignFrom
+          ? await checkSlaMove(env.DB, { ticketId, callerId: caller.blindId, fromAdminId: reassignFrom, now })
+          : null;
+        if (slaMove && !slaMove.ok) {
+          return new Response(JSON.stringify({ error: slaMove.error }), {
+            status: slaMove.status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        }
+        for (const late of slaMove?.ok ? [...slaMove.exclude, slaMove.row.owner_blind_id] : []) {
+          query += ` AND white_id != ? AND COALESCE(blind_id, '') != ?`;
+          params.push(late, late);
+        }
         if (targetOrg) {
-          query += ` AND (org_id = ? OR org_id = 'default' OR org_id = 'all')`;
+          query += ` AND (unit_id = ? OR unit_id = 'default' OR unit_id = 'all')`;
           params.push(targetOrg);
         }
         query += ` ORDER BY counter ASC, open_tickets ASC, date_time DESC`;
 
-        const { results } = await env.DB.prepare(query).bind(...params).all<any>();
-        let candidate: any = null;
-        if (results && results.length > 0) {
-          if (targetCategory && targetCategory !== 'general') {
-            candidate = results.find((adm: any) => {
+        // Hierarchy: a ticket of an admin goes up to a Global Admin, not to a colleague
+        const isAdminEscalation = !reassignFrom && !isRootSupportRequest && caller.isActiveAdmin && caller.role === 'admin';
+
+        // Two tickets may arrive at the same moment: the counter is claimed only if it did not change meanwhile
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const { results } = await env.DB.prepare(query).bind(...params).all<any>();
+          let pool: any[] = results || [];
+          if (isAdminEscalation && pool.some((adm) => adm.role === 'global_admin')) {
+            pool = pool.filter((adm) => adm.role === 'global_admin');
+          }
+          let candidate: any = pool[0] || null;
+          if (candidate && !isAdminEscalation && targetCategory && targetCategory !== 'general' && targetCategory !== 'root_support') {
+            candidate = pool.find((adm: any) => {
               try {
                 const arr = JSON.parse(adm.categories || '[]');
                 return Array.isArray(arr) && (arr.includes(targetCategory) || arr.includes('general') || arr.includes('all'));
               } catch {
                 return true;
               }
-            }) || results[0];
-          } else {
-            candidate = results[0];
+            }) || candidate;
           }
-        }
+          if (!candidate) break;
 
-        if (candidate) {
           const normalizedAdminBlindId = String(candidate.blind_id || candidate.white_id).toLowerCase();
-          const nextCounter = (candidate.counter || 0) + 1;
-          const nextOpen = (candidate.open_tickets || 0) + 1;
-          await env.DB.prepare(`
+          if (reassignFrom) {
+            // Only a proposal: the counters move in `/api/tickets/reissue-twin`, together with the ticket
+            return new Response(JSON.stringify({
+              success: true,
+              assigned_admin_blind_id: normalizedAdminBlindId,
+              assigned_admin_pub_key: candidate.pub_key,
+              target_enterprise_blind_id: entBlindId,
+              name: candidate.name,
+            }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+          }
+          // A new admin starts next to the team instead of getting every ticket until he has caught up
+          const counterAfter = nextCounter(
+            Number(candidate.counter || 0),
+            pool.filter((adm) => adm !== candidate).map((adm) => Number(adm.counter || 0))
+          );
+          const claimed = await env.DB.prepare(`
             UPDATE whitedesk_admins
-            SET counter = ?, open_tickets = ?, blind_id = ?
-            WHERE white_id = ? OR blind_id = ?
-          `).bind(nextCounter, nextOpen, normalizedAdminBlindId, candidate.white_id || candidate.blind_id, normalizedAdminBlindId).run();
+            SET counter = ?, open_tickets = COALESCE(open_tickets, 0) + 1, blind_id = ?
+            WHERE white_id = ? AND COALESCE(counter, 0) = ?
+          `).bind(counterAfter, normalizedAdminBlindId, candidate.white_id, candidate.counter || 0).run();
+          if (!claimed.meta?.changes) continue;
+          const slaMinutes = await startSla(env.DB, {
+            ticketId,
+            enterpriseId: entBlindId,
+            ownerId: caller.blindId,
+            adminId: normalizedAdminBlindId,
+            now,
+          });
 
           return new Response(JSON.stringify({
             success: true,
             assigned_admin_blind_id: normalizedAdminBlindId,
             assigned_admin_pub_key: candidate.pub_key,
+            target_enterprise_blind_id: entBlindId,
             name: candidate.name,
-            counter: nextCounter,
-            open_tickets: nextOpen,
+            counter: counterAfter,
+            open_tickets: (candidate.open_tickets || 0) + 1,
+            sla_minutes: slaMinutes,
           }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
         }
 
-        return new Response(JSON.stringify({ success: true, assigned_admin_blind_id: 'unassigned', name: null }), {
+        if (slaMove?.ok) await postponeSla(env.DB, slaMove.row, now);
+        return new Response(JSON.stringify({ success: true, assigned_admin_blind_id: 'unassigned', target_enterprise_blind_id: entBlindId, name: null, sla_minutes: await getSlaMinutes(env.DB, entBlindId) }), {
           headers: { 'Content-Type': 'application/json', ...corsHeaders },
         });
       } catch (err: any) {
@@ -2841,29 +3180,60 @@ export default {
         }
         const now = Date.now();
         const expiresAt = now + 72 * 3600 * 1000;
+        const refuse = (status: number, error: string) =>
+          new Response(JSON.stringify({ error }), {
+            status,
+            headers: { 'Content-Type': 'application/json', ...corsHeaders },
+          });
+        const ticketId = String(body.twin_a.ticket_id || '').trim();
+        const oldAdminId = String(body.old_admin_blind_id || '').trim().toLowerCase();
+        const newAdminId = String(body.twin_a.recipient_blind_id || '').trim().toLowerCase();
+        if (!ticketId || body.twin_b.ticket_id !== ticketId || !oldAdminId) return refuse(400, 'Missing required fields');
+        const move = await checkSlaMove(env.DB, { ticketId, callerId: caller.blindId, fromAdminId: oldAdminId, now });
+        if (!move.ok) return refuse(move.status, move.error);
+
+        // Twin A: the next admin of the same enterprise. Twin B: whoever of owner and late admin did not send this.
+        const enterpriseId = move.row.enterprise_blind_id;
+        const noticeTo = caller.blindId === move.row.owner_blind_id ? oldAdminId : move.row.owner_blind_id;
+        if (String(body.twin_b.recipient_blind_id || '').trim().toLowerCase() !== noticeTo) return refuse(400, 'ERR_SLA_WRONG_NOTICE_RECIPIENT');
+        const scopeA = await resolveRelayScope(env.DB, caller, { recipient: newAdminId, requestedEnterprise: enterpriseId });
+        if (!scopeA.ok) return refuse(403, scopeA.error);
+        const target = await env.DB.prepare(
+          'SELECT 1 AS ok FROM whitedesk_admins WHERE (white_id = ? OR blind_id = ?) AND enterprise_blind_id = ? AND is_active = 1'
+        ).bind(newAdminId, newAdminId, enterpriseId).first();
+        if (!target || move.exclude.includes(newAdminId)) return refuse(403, 'ERR_SLA_INVALID_ADMIN');
+        // The previous admin may have been removed meanwhile: then only the new twin is delivered
+        const scopeB = await resolveRelayScope(env.DB, caller, { recipient: noticeTo, requestedEnterprise: enterpriseId });
+
+        if (!(await claimSlaMove(env.DB, move.row, newAdminId, now))) return refuse(409, 'ERR_SLA_ALREADY_MOVED');
         const twinAId = body.twin_a.id || 'msg_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16);
         const twinBId = body.twin_b.id || 'msg_' + crypto.randomUUID().replace(/-/g, '').substring(0, 16);
-
-        await env.DB.batch([
-          env.DB.prepare(`
-            INSERT INTO transient_messages (id, ticket_id, enterprise_blind_id, recipient_blind_id, sender_blind_id, sender_pub_key, encrypted_payload, attachment_r2_key, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).bind(twinAId, body.twin_a.ticket_id, body.enterprise_blind_id || caller.effectiveEnterpriseBlindId || 'default', body.twin_a.recipient_blind_id, caller.blindId, caller.publicKeyHex, body.twin_a.encrypted_payload, body.twin_a.attachment_r2_key || null, now, expiresAt),
-          env.DB.prepare(`
-            INSERT INTO transient_messages (id, ticket_id, enterprise_blind_id, recipient_blind_id, sender_blind_id, sender_pub_key, encrypted_payload, attachment_r2_key, created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).bind(twinBId, body.twin_b.ticket_id, body.enterprise_blind_id || caller.effectiveEnterpriseBlindId || 'default', body.twin_b.recipient_blind_id, caller.blindId, caller.publicKeyHex, body.twin_b.encrypted_payload, body.twin_b.attachment_r2_key || null, now, expiresAt),
-        ]);
-
-        if (body.old_admin_blind_id) {
-          await env.DB.prepare('UPDATE whitedesk_admins SET counter = MAX(0, counter - 1), open_tickets = MAX(0, open_tickets - 1) WHERE white_id = ? OR blind_id = ?')
-            .bind(body.old_admin_blind_id, body.old_admin_blind_id)
-            .run();
-        }
-        if (body.new_admin_blind_id && body.new_admin_blind_id !== 'unassigned') {
-          await env.DB.prepare('UPDATE whitedesk_admins SET counter = counter + 1, open_tickets = open_tickets + 1 WHERE white_id = ? OR blind_id = ?')
-            .bind(body.new_admin_blind_id, body.new_admin_blind_id)
-            .run();
+        const db = env.DB;
+        const insertTwin = (id: string, twin: any, recipient: string) =>
+          db.prepare(`
+            INSERT INTO transient_messages (id, ticket_id, enterprise_blind_id, is_unassigned, recipient_blind_id, sender_blind_id, sender_pub_key, encrypted_payload, attachment_r2_key, created_at, expires_at)
+            VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(id, ticketId, enterpriseId, recipient, caller.blindId, caller.publicKeyHex, twin.encrypted_payload, twin.attachment_r2_key || null, now, expiresAt);
+        // Like `nextCounter`: somebody far behind does not collect every late ticket.
+        // The late admin keeps his count; otherwise he would be first in line for the next ticket again.
+        const team = await db.prepare(
+          'SELECT MIN(COALESCE(counter, 0)) AS least FROM whitedesk_admins WHERE enterprise_blind_id = ? AND is_active = 1 AND pub_key IS NOT NULL AND white_id <> ?'
+        ).bind(enterpriseId, newAdminId).first<{ least: number | null }>();
+        const counter = (adminId: string, step: 1 | -1) =>
+          db.prepare(`
+            UPDATE whitedesk_admins SET counter = MAX(?, COALESCE(counter, 0) + ?), open_tickets = MAX(0, COALESCE(open_tickets, 0) + ?)
+            WHERE (white_id = ? OR blind_id = ?) AND enterprise_blind_id = ?
+          `).bind(step > 0 ? Number(team?.least || 0) : 0, Math.max(0, step), step, adminId, adminId, enterpriseId);
+        try {
+          await db.batch([
+            insertTwin(twinAId, body.twin_a, newAdminId),
+            ...(scopeB.ok ? [insertTwin(twinBId, body.twin_b, noticeTo)] : []),
+            counter(oldAdminId, -1),
+            counter(newAdminId, 1),
+          ]);
+        } catch (e) {
+          await undoSlaMove(db, move.row, now);
+          throw e;
         }
 
         return new Response(JSON.stringify({ success: true, twin_a_id: twinAId, twin_b_id: twinBId }), {
@@ -2890,7 +3260,10 @@ export default {
         }
         const caller = auth.caller;
         const entBlindId = (url.searchParams.get('enterprise_blind_id') || caller.effectiveEnterpriseBlindId || '').trim();
-        if (!entBlindId || !canCallerAccessTenant(caller, entBlindId, false)) {
+        // Support line: a Global Admin needs the public keys of TheWhite admins to seal a request for their pool
+        const isSupportLine =
+          caller.isActiveAdmin && caller.role === 'global_admin' && entBlindId === (await getRootEnterpriseId(env.DB));
+        if (!entBlindId || (!isSupportLine && !canCallerAccessTenant(caller, entBlindId, false))) {
           return new Response(JSON.stringify({ error: 'Forbidden: cross-tenant roster denied', roster: [] }), {
             status: 403,
             headers: { 'Content-Type': 'application/json', ...corsHeaders },
@@ -2900,7 +3273,7 @@ export default {
 
         const { results } = await env.DB.prepare(`
           SELECT COALESCE(a.blind_id, a.white_id) AS blind_id, a.alias AS name, a.enterprise_blind_id,
-                 a.org_id, a.app_id, a.categories, a.pub_key,
+                 a.unit_id, a.app_id, a.categories, a.pub_key,
                  a.authority_sig, a.signed_by_blind_id, a.signed_by_pub_key, a.signed_at,
                  a.open_tickets, a.counter, a.is_active, a.snooze_until, a.date_time, a.role,
                  e.org_pub AS enterprise_org_pub
@@ -2913,7 +3286,7 @@ export default {
         const roster = (results || []).map((adm: any) => ({
           ...adm,
           blind_id: String(adm.blind_id || '').toLowerCase(),
-          is_online: adm.date_time >= now - 120_000 && adm.is_active === 1,
+          is_online: adm.date_time >= now - 120_000 && adm.is_active === 1 && Number(adm.snooze_until || 0) <= now,
         }));
 
         return new Response(JSON.stringify({ success: true, roster }), {
@@ -3064,9 +3437,14 @@ export default {
       }
     }
 
-    const tenantBlindId = url.searchParams.get('tenant') || 'whitedesk_global_cluster';
-    const doId = env.AUTH_RELAY.idFromName(tenantBlindId);
-    const stub = env.AUTH_RELAY.get(doId);
+    // Everything else of the real-time object is internal
+    if (url.pathname !== '/ws' && url.pathname !== '/status') {
+      return new Response('Not Found', { status: 404, headers: corsHeaders });
+    }
+    const signalRoom = normalizeSignalRoom(url.searchParams.get('room') || '');
+    const stub = SIGNAL_ROOM.test(signalRoom)
+      ? signalRoomStub(env, signalRoom)
+      : env.AUTH_RELAY.get(env.AUTH_RELAY.idFromName(url.searchParams.get('tenant') || 'whitedesk_global_cluster'));
 
     const response = await stub.fetch(request);
     const modifiedHeaders = new Headers(response.headers);
@@ -3086,7 +3464,21 @@ export default {
     if (env.DB) {
       try {
         const now = Date.now();
+        try {
+          await distributeAllPools(env, now);
+        } catch {}
+        try {
+          await signalDueSla(env, now);
+        } catch {}
+        // Everything below runs once an hour
+        if (event?.cron && event.cron !== HOURLY_CRON) return;
         await purgeExpiredCodesAndPreregs(env.DB, now);
+        try {
+          await purgeOldSla(env.DB, now);
+        } catch {}
+        try {
+          await purgeExpiredHarvests(env, now);
+        } catch {}
         try {
           await env.DB.prepare('DELETE FROM whitedesk_request_nonces WHERE created_at < ?').bind(now - 600_000).run();
         } catch {}
@@ -3110,11 +3502,18 @@ export default {
         }
 
         // 2. Süresi dolan geçici mesaj ve tartışma satırlarını D1'den buharlaştır
-        await env.DB.prepare('DELETE FROM transient_messages WHERE expires_at < ?').bind(now).run();
+        await purgeExpiredMessages(env, now);
 
         // 3. 2 dakikadan eski WebRTC sinyal satırlarını buharlaştır
         await env.DB.prepare('DELETE FROM ephemeral_signals WHERE updated_at < ?').bind(now - 120_000).run();
       } catch {}
     }
   },
+};
+
+export default {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+    return withLegacyUnitResponse(await workerImpl.fetch(request, env, ctx));
+  },
+  scheduled: workerImpl.scheduled,
 };

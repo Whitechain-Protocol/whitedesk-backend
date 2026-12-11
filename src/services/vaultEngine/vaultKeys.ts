@@ -47,6 +47,9 @@ for (let i = 0; i < B64_ALPHABET.length; i++) {
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+  }
   const len = bytes.length;
   const parts: string[] = [];
   const chunkSize = 24576; // Multiple of 3
@@ -72,6 +75,10 @@ export function bytesToBase64(bytes: Uint8Array): string {
 
 export function base64ToBytes(rawBase64: string): Uint8Array {
   const stripped = rawBase64.replace(/^data:[^;]+;base64,/, '');
+  if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+    const buf = Buffer.from(stripped, 'base64');
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  }
   // Count valid base64 chars ignoring whitespace
   let validLen = 0;
   let padCount = 0;
@@ -132,6 +139,9 @@ class VaultKeyManager {
   private rawMasterKey: string | null = null;
   private configKeyBytes: Uint8Array | null = null;
   private deskKeyBytes: Uint8Array | null = null;
+  private configCipher: ReturnType<ReturnType<typeof managedNonce>> | null = null;
+  private deskCipher: ReturnType<ReturnType<typeof managedNonce>> | null = null;
+  private legacyV2Cipher: ReturnType<ReturnType<typeof managedNonce>> | null = null;
   private initPromise: Promise<void> | null = null;
   private lastSealedPrivileged: boolean | null = null;
 
@@ -160,8 +170,11 @@ class VaultKeyManager {
         const salt = utf8ToBytes(VAULT_HKDF_SALT);
         this.configKeyBytes = hkdf(sha256, ikm, salt, utf8ToBytes('whitedesk-config'), 32);
         this.deskKeyBytes = hkdf(sha256, ikm, salt, utf8ToBytes('whitedesk-desk'), 32);
+        this.configCipher = managedNonce(gcm)(this.configKeyBytes);
+        this.deskCipher = managedNonce(gcm)(this.deskKeyBytes);
+        this.legacyV2Cipher = managedNonce(gcm)(sha256(ikm));
 
-        // Non-blocking native AndroidKeyStore wrap (derived keys remain cached in RAM for the session)
+        // Non-blocking native AndroidKeyStore wrap (derived keys & ciphers remain cached in RAM for the session)
         void this.syncNativeAndroidDeskKey(false);
       } finally {
         this.initPromise = null;
@@ -208,30 +221,48 @@ class VaultKeyManager {
     return domain === 'whitedesk-config' ? this.configKeyBytes : this.deskKeyBytes;
   }
 
+  private getDomainCipherSync(domain: VaultDomain): ReturnType<ReturnType<typeof managedNonce>> {
+    if (!this.configCipher || !this.deskCipher) {
+      const key = this.getDomainKeySync(domain);
+      const cipher = managedNonce(gcm)(key);
+      if (domain === 'whitedesk-config') this.configCipher = cipher;
+      else this.deskCipher = cipher;
+      return cipher;
+    }
+    return domain === 'whitedesk-config' ? this.configCipher : this.deskCipher;
+  }
+
   encryptTextSync(plainText: string, domain: VaultDomain): string {
-    const key = this.getDomainKeySync(domain);
-    const cipher = managedNonce(gcm)(key);
+    const cipher = this.getDomainCipherSync(domain);
     const encrypted = cipher.encrypt(utf8ToBytes(plainText || ''));
     return VAULT_V3_PREFIX + bytesToHex(encrypted);
   }
 
   decryptTextSync(cipherText: string, domain: VaultDomain): string | null {
-    if (!cipherText) return '';
+    if (!cipherText || typeof cipherText !== 'string') return '';
     const trimmed = cipherText.trim();
     if (!trimmed) return '';
 
     if (trimmed.startsWith(VAULT_V3_PREFIX)) {
-      const key = this.getDomainKeySync(domain);
-      const cipher = managedNonce(gcm)(key);
-      const plainBytes = cipher.decrypt(hexToBytes(trimmed.slice(VAULT_V3_PREFIX.length)));
-      return bytesToUtf8(plainBytes);
+      try {
+        const cipher = this.getDomainCipherSync(domain);
+        const plainBytes = cipher.decrypt(hexToBytes(trimmed.slice(VAULT_V3_PREFIX.length)));
+        return bytesToUtf8(plainBytes);
+      } catch {
+        return null;
+      }
     }
 
     if (trimmed.startsWith(VAULT_V2_PREFIX) && this.rawMasterKey) {
-      const legacyKey = sha256(utf8ToBytes(this.rawMasterKey));
-      const cipher = managedNonce(gcm)(legacyKey);
-      const plainBytes = cipher.decrypt(hexToBytes(trimmed.slice(VAULT_V2_PREFIX.length)));
-      return bytesToUtf8(plainBytes);
+      try {
+        const cipher =
+          this.legacyV2Cipher || managedNonce(gcm)(sha256(utf8ToBytes(this.rawMasterKey)));
+        this.legacyV2Cipher = cipher;
+        const plainBytes = cipher.decrypt(hexToBytes(trimmed.slice(VAULT_V2_PREFIX.length)));
+        return bytesToUtf8(plainBytes);
+      } catch {
+        return null;
+      }
     }
 
     if (this.rawMasterKey) {
@@ -246,14 +277,12 @@ class VaultKeyManager {
   }
 
   encryptDeskBytesSync(plainBytes: Uint8Array): Uint8Array {
-    const key = this.getDomainKeySync('whitedesk-desk');
-    const cipher = managedNonce(gcm)(key);
+    const cipher = this.getDomainCipherSync('whitedesk-desk');
     return cipher.encrypt(plainBytes);
   }
 
   decryptDeskBytesSync(cipherBytes: Uint8Array): Uint8Array {
-    const key = this.getDomainKeySync('whitedesk-desk');
-    const cipher = managedNonce(gcm)(key);
+    const cipher = this.getDomainCipherSync('whitedesk-desk');
     return cipher.decrypt(cipherBytes);
   }
 

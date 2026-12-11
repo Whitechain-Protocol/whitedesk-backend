@@ -1,20 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
   Text,
   Modal,
   TouchableOpacity,
-  TextInput,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { AppAlert } from '../../../../services/appAlert';
 import {
   Database,
   X,
   Check,
-  Folder,
   Layers,
   Building,
   Briefcase,
@@ -23,180 +21,143 @@ import {
   Share2,
   CheckCircle2,
   AlertCircle,
-  ChevronDown,
+  Clock,
+  Radio,
 } from 'lucide-react-native';
-import * as Sharing from 'expo-sharing';
 import { federalHarvestService } from '../../../../services/harvest/federalHarvestService';
-import { FDHScope } from '../../../../services/harvest/types';
+import { fdhQueryService } from '../../../../services/harvest/fdhQueryService';
+import type { HarvestProgress, HarvestRole } from '../../../../services/harvest/types';
 import { useTranslation } from '../../../../services/i18nService';
 
 export interface FederalHarvestModalProps {
   visible: boolean;
   onClose: () => void;
-  isAdmin: boolean;
-  isMasterAdmin: boolean;
-  isFounder: boolean;
-  adminRole: string;
-  ownWhiteId: string;
   currentEnterpriseName: string;
-  activeEnterpriseBlindId: string;
-  tenantsList: any[];
   orgsList: any[];
   appsList: any[];
-  language: string;
   onOpenAuditModal?: () => void;
 }
+
+const POLL_MS = 10_000;
 
 export const FederalHarvestModal: React.FC<FederalHarvestModalProps> = ({
   visible,
   onClose,
-  isAdmin,
-  isMasterAdmin,
-  isFounder,
-  adminRole,
-  ownWhiteId,
   currentEnterpriseName,
-  activeEnterpriseBlindId,
-  tenantsList,
   orgsList,
   appsList,
-  language,
   onOpenAuditModal,
 }) => {
   const { t } = useTranslation();
-  // Storage Path
-  const [storagePath, setStoragePath] = useState('');
-
-  // Target Roles (Checkboxes)
   const [targetAdmins, setTargetAdmins] = useState(true);
   const [targetUsers, setTargetUsers] = useState(true);
-
-  // Tenant selection (Founder can pick among existing test/root tenants)
-  const [selectedTenantBlindId, setSelectedTenantBlindId] = useState(activeEnterpriseBlindId || 'all');
   const [selectedOrgId, setSelectedOrgId] = useState('all');
   const [selectedAppId, setSelectedAppId] = useState('all');
 
-  // UI state
   const [isHarvesting, setIsHarvesting] = useState(false);
-  const [progressStage, setProgressStage] = useState('');
-  const [progressPercent, setProgressPercent] = useState(0);
-  const [harvestResult, setHarvestResult] = useState<{
-    totalTickets: number;
-    totalMessages: number;
-    totalAttachments: number;
-    totalBytes: number;
-    targetDir: string;
-  } | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [progress, setProgress] = useState<HarvestProgress | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const isCollecting = useRef(false);
 
-  // Initialize storage path & active tenant on open
+  const describeError = useCallback(
+    (e: any) => (e?.message === 'ERR_OFFLINE' ? t('fdh.harvest.error_offline') : t('fdh.harvest.error_default')),
+    [t]
+  );
+
+  const collect = useCallback(
+    async (id: string) => {
+      if (isCollecting.current) return;
+      isCollecting.current = true;
+      try {
+        await federalHarvestService.collect(id, setProgress);
+        setErrorMessage(null);
+      } catch (e) {
+        console.warn('[FederalHarvestModal] collect:', e);
+        setErrorMessage(describeError(e));
+      } finally {
+        isCollecting.current = false;
+      }
+    },
+    [describeError]
+  );
+
+  // A harvest that still waits for phones is shown again when the screen opens
   useEffect(() => {
-    if (visible) {
-      setStoragePath(federalHarvestService.getDefaultStoragePath());
-      setSelectedTenantBlindId(activeEnterpriseBlindId || (tenantsList[0]?.enterprise_blind_id || 'all'));
-      setSelectedOrgId('all');
-      setSelectedAppId('all');
-      setIsHarvesting(false);
-      setProgressStage('');
-      setProgressPercent(0);
-      setHarvestResult(null);
-      setErrorMessage(null);
-    }
-  }, [visible, activeEnterpriseBlindId, tenantsList]);
+    if (!visible) return;
+    let closed = false;
+    setErrorMessage(null);
+    setProgress(null);
+    setJobId(null);
+    federalHarvestService
+      .findOpenHarvest()
+      .then((id) => {
+        if (id && !closed) setJobId((current) => current || id);
+      })
+      .catch((e) => console.warn('[FederalHarvestModal] open harvest:', e));
+    return () => {
+      closed = true;
+    };
+  }, [visible]);
 
-  // Resolve active tenant name
-  const effectiveTenantName = (() => {
-    if (selectedTenantBlindId === 'all') return t('fdh.harvest.all_enterprises');
-    const found = tenantsList.find(tenant => tenant.enterprise_blind_id === selectedTenantBlindId);
-    return found?.name || currentEnterpriseName || t('fdh.harvest.default_org');
-  })();
+  const isComplete = Boolean(progress && progress.waiting + progress.delivered === 0);
+
+  useEffect(() => {
+    if (!visible || !jobId || isHarvesting || isComplete) return;
+    void collect(jobId);
+    const timer = setInterval(() => void collect(jobId), POLL_MS);
+    return () => clearInterval(timer);
+  }, [visible, jobId, isHarvesting, isComplete, collect]);
 
   const handleStartHarvest = async () => {
     if (!targetAdmins && !targetUsers) {
-      Alert.alert(t('fdh.harvest.missing_selection_title'), t('fdh.harvest.missing_selection_desc'));
+      AppAlert.alert(t('fdh.harvest.missing_selection_title'), t('fdh.harvest.missing_selection_desc'));
       return;
     }
-    if (!storagePath.trim()) {
-      Alert.alert(t('fdh.harvest.invalid_path_title'), t('fdh.harvest.invalid_path_desc'));
-      return;
-    }
-
-    setIsHarvesting(true);
-    setErrorMessage(null);
-    setHarvestResult(null);
-    setProgressStage(t('fdh.harvest.stage_starting'));
-    setProgressPercent(5);
-
-    const roles: ('admin' | 'user')[] = [];
+    const roles: HarvestRole[] = [];
     if (targetAdmins) roles.push('admin');
     if (targetUsers) roles.push('user');
 
-    const scope: FDHScope = {
-      targetRoles: roles,
-      tenantBlindId: selectedTenantBlindId,
-      tenantName: effectiveTenantName,
-      organizationId: selectedOrgId === 'all' ? null : selectedOrgId,
-      applicationId: selectedAppId === 'all' ? null : selectedAppId,
-    };
-
-    const jobId = `fdh_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-
-    // Broadcast directive to remote fleet
-    void federalHarvestService.broadcastHarvestDirective(
-      jobId,
-      scope,
-      ownWhiteId,
-      adminRole || 'admin'
-    );
-
-    // Execute local harvest
-    const res = await federalHarvestService.executeLocalHarvest(
-      jobId,
-      scope,
-      storagePath.trim(),
-      ownWhiteId,
-      adminRole || 'admin',
-      (prog) => {
-        setProgressStage(prog.stage);
-        if (prog.total > 0) {
-          setProgressPercent(Math.min(95, Math.round((prog.current / prog.total) * 100)));
-        }
-      }
-    );
-
-    setIsHarvesting(false);
-    if (res.success) {
-      setProgressPercent(100);
-      setProgressStage(t('fdh.harvest.stage_completed'));
-      setHarvestResult({
-        totalTickets: res.totalTickets,
-        totalMessages: res.totalMessages,
-        totalAttachments: res.totalAttachments,
-        totalBytes: res.totalBytes,
-        targetDir: res.targetDir,
-      });
-    } else {
-      setErrorMessage(res.error || t('fdh.harvest.error_default'));
-    }
-  };
-
-  const handleShareManifest = async () => {
-    if (!harvestResult) return;
+    setIsHarvesting(true);
+    setErrorMessage(null);
+    setProgress(null);
     try {
-      const manifestFile = `${harvestResult.targetDir}/manifest.json`;
-      const canShare = await Sharing.isAvailableAsync();
-      if (canShare) {
-        await Sharing.shareAsync(manifestFile, {
-          mimeType: 'application/json',
-          dialogTitle: t('fdh.harvest.manifest_dialog_title'),
-        });
-      } else {
-        Alert.alert(t('common.info'), t('fdh.harvest.saved_to_dir', { dir: harvestResult.targetDir }));
-      }
-    } catch (e: any) {
-      Alert.alert(t('common.error'), t('fdh.harvest.share_error', { error: e.message }));
+      const { jobId: id } = await federalHarvestService.startHarvest({
+        roles,
+        unitId: selectedOrgId === 'all' ? null : selectedOrgId,
+        appId: selectedAppId === 'all' ? null : selectedAppId,
+      });
+      setJobId(id);
+    } catch (e) {
+      console.warn('[FederalHarvestModal] start:', e);
+      setErrorMessage(describeError(e));
+    } finally {
+      setIsHarvesting(false);
     }
   };
+
+  const handleSignalAgain = async () => {
+    if (!jobId) return;
+    await federalHarvestService.signalAgain(jobId);
+    await collect(jobId);
+  };
+
+  const handleShareDatabase = () => {
+    if (!jobId) return;
+    AppAlert.alert(t('fdh.harvest.btn_share_database'), t('fdh.harvest.share_database_note'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.share'),
+        onPress: () => {
+          fdhQueryService.shareDatabase(jobId).catch((e: any) => {
+            AppAlert.alert(t('common.error'), t('fdh.harvest.share_error', { error: e?.message || '' }));
+          });
+        },
+      },
+    ]);
+  };
+
+  const total = progress ? progress.waiting + progress.delivered + progress.collected : 0;
 
   return (
     <Modal
@@ -242,26 +203,8 @@ export const FederalHarvestModal: React.FC<FederalHarvestModalProps> = ({
           </View>
 
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {/* 1. DEPOLAMA YOLU */}
-            <View style={styles.fieldSection}>
-              <View style={styles.fieldLabelRow}>
-                <Folder size={14} color="#475569" style={{ marginRight: 6 }} />
-                <Text style={styles.fieldLabel}>{t('fdh.harvest.storage_path_label')}</Text>
-              </View>
-              <TextInput
-                style={styles.pathInput}
-                value={storagePath}
-                onChangeText={setStoragePath}
-                placeholder={t('fdh.harvest.storage_path_placeholder')}
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="none"
-                editable={!isHarvesting}
-              />
-              <Text style={styles.fieldHint}>
-                {t('fdh.harvest.storage_path_hint')}
-              </Text>
-            </View>
-
+            {!jobId && (
+              <>
             {/* 2. HASAT HEDEFİ */}
             <View style={styles.fieldSection}>
               <View style={styles.fieldLabelRow}>
@@ -305,36 +248,9 @@ export const FederalHarvestModal: React.FC<FederalHarvestModalProps> = ({
                 <Building size={14} color="#475569" style={{ marginRight: 6 }} />
                 <Text style={styles.fieldLabel}>{t('fdh.harvest.enterprise_label')}</Text>
               </View>
-              {isFounder ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScroll}>
-                  <TouchableOpacity
-                    style={[styles.pill, selectedTenantBlindId === 'all' && styles.pillActive]}
-                    onPress={() => !isHarvesting && setSelectedTenantBlindId('all')}
-                  >
-                    <Text style={[styles.pillText, selectedTenantBlindId === 'all' && styles.pillTextActive]}>
-                      {t('fdh.harvest.all_enterprises')}
-                    </Text>
-                  </TouchableOpacity>
-                  {tenantsList.map(tenant => {
-                    const isSel = selectedTenantBlindId === tenant.enterprise_blind_id;
-                    return (
-                      <TouchableOpacity
-                        key={tenant.enterprise_blind_id}
-                        style={[styles.pill, isSel && styles.pillActive]}
-                        onPress={() => !isHarvesting && setSelectedTenantBlindId(tenant.enterprise_blind_id)}
-                      >
-                        <Text style={[styles.pillText, isSel && styles.pillTextActive]}>{tenant.name}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              ) : (
-                <View style={styles.lockedTenantRow}>
-                  <Text style={styles.lockedTenantText}>
-                    {effectiveTenantName}
-                  </Text>
-                </View>
-              )}
+              <View style={styles.lockedTenantRow}>
+                <Text style={styles.lockedTenantText}>{currentEnterpriseName || t('fdh.harvest.default_org')}</Text>
+              </View>
             </View>
 
             {/* 4. BİRİM SEÇİMİ */}
@@ -353,7 +269,7 @@ export const FederalHarvestModal: React.FC<FederalHarvestModalProps> = ({
                   </Text>
                 </TouchableOpacity>
                 {orgsList.map((org: any) => {
-                  const orgKey = org.org_id || org.id;
+                  const orgKey = org.unit_id || org.id;
                   const isSel = selectedOrgId === orgKey;
                   return (
                     <TouchableOpacity
@@ -410,41 +326,69 @@ export const FederalHarvestModal: React.FC<FederalHarvestModalProps> = ({
               </View>
             </View>
 
+              </>
+            )}
+
             {/* PROGRESS & RESULTS */}
-            {isHarvesting && (
+            {(isHarvesting || (jobId && !progress && !errorMessage)) && (
               <View style={styles.progressContainer}>
                 <ActivityIndicator size="small" color="#2563EB" style={{ marginBottom: 8 }} />
-                <Text style={styles.progressText}>{progressStage}</Text>
-                <View style={styles.progressBarTrack}>
-                  <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
-                </View>
+                <Text style={styles.progressText}>{t('fdh.harvest.stage_starting')}</Text>
               </View>
             )}
 
-            {harvestResult && (
-              <View style={styles.resultCard}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-                  <CheckCircle2 size={18} color="#16A34A" style={{ marginRight: 6 }} />
-                  <Text style={styles.resultTitle}>{t('fdh.harvest.result_success_title')}</Text>
+            {jobId && progress && (
+              <>
+                <View style={[styles.resultCard, !isComplete && styles.resultCardWaiting]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                    {isComplete ? (
+                      <CheckCircle2 size={18} color="#16A34A" style={{ marginRight: 6 }} />
+                    ) : (
+                      <Clock size={18} color="#1D4ED8" style={{ marginRight: 6 }} />
+                    )}
+                    <Text style={[styles.resultTitle, !isComplete && { color: '#1E40AF' }]}>
+                      {isComplete ? t('fdh.harvest.result_success_title') : t('fdh.harvest.waiting_title')}
+                    </Text>
+                  </View>
+                  <View style={styles.progressBarTrack}>
+                    <View style={[styles.progressBarFill, { width: `${total ? Math.round((progress.collected / total) * 100) : 100}%` }]} />
+                  </View>
+                  <Text style={styles.deliveredText}>
+                    {t('fdh.harvest.delivered_count', { done: progress.collected, total })}
+                  </Text>
+                  <View style={styles.statGrid}>
+                    <View style={styles.statBox}>
+                      <Text style={styles.statVal}>{progress.totals.tickets}</Text>
+                      <Text style={styles.statLbl}>{t('fdh.harvest.stat_tickets')}</Text>
+                    </View>
+                    <View style={styles.statBox}>
+                      <Text style={styles.statVal}>{progress.totals.messages}</Text>
+                      <Text style={styles.statLbl}>{t('fdh.harvest.stat_messages')}</Text>
+                    </View>
+                    <View style={styles.statBox}>
+                      <Text style={styles.statVal}>{progress.totals.attachments}</Text>
+                      <Text style={styles.statLbl}>{t('fdh.harvest.stat_attachments')}</Text>
+                    </View>
+                  </View>
+                  {!isComplete && <Text style={styles.fieldHint}>{t('fdh.harvest.waiting_hint')}</Text>}
                 </View>
-                <View style={styles.statGrid}>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statVal}>{harvestResult.totalTickets}</Text>
-                    <Text style={styles.statLbl}>{t('fdh.harvest.stat_tickets')}</Text>
+
+                {progress.devices.map((d) => (
+                  <View key={d.blind_id} style={styles.deviceRow}>
+                    <Text style={styles.deviceName} numberOfLines={1}>
+                      {d.alias || d.blind_id.substring(0, 12)}
+                    </Text>
+                    <Text style={styles.deviceRole}>
+                      {d.role === 'admin' ? t('fdh.audit.role_admin') : t('fdh.audit.role_user')}
+                    </Text>
+                    {d.status === 'collected' ? (
+                      <CheckCircle2 size={16} color="#16A34A" />
+                    ) : (
+                      <Clock size={16} color="#94A3B8" />
+                    )}
                   </View>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statVal}>{harvestResult.totalMessages}</Text>
-                    <Text style={styles.statLbl}>{t('fdh.harvest.stat_messages')}</Text>
-                  </View>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statVal}>{harvestResult.totalAttachments}</Text>
-                    <Text style={styles.statLbl}>{t('fdh.harvest.stat_attachments')}</Text>
-                  </View>
-                </View>
-                <Text style={styles.resultPath} numberOfLines={2}>
-                  {harvestResult.targetDir}
-                </Text>
-              </View>
+                ))}
+              </>
             )}
 
             {errorMessage && (
@@ -457,9 +401,9 @@ export const FederalHarvestModal: React.FC<FederalHarvestModalProps> = ({
 
           {/* ACTIONS FOOTER */}
           <View style={styles.footer}>
-            {harvestResult ? (
+            {jobId && !isHarvesting ? (
               <View style={styles.footerBtnCol}>
-                {onOpenAuditModal && (
+                {onOpenAuditModal && progress && progress.totals.tickets > 0 && (
                   <TouchableOpacity
                     style={styles.inspectBtn}
                     onPress={() => {
@@ -472,14 +416,29 @@ export const FederalHarvestModal: React.FC<FederalHarvestModalProps> = ({
                     <Text style={styles.inspectBtnText}>{t('fdh.harvest.btn_open_audit')}</Text>
                   </TouchableOpacity>
                 )}
+                {progress && progress.waiting > 0 && (
+                  <TouchableOpacity style={[styles.shareBtn, styles.centerBtn]} onPress={handleSignalAgain} activeOpacity={0.7}>
+                    <Radio size={15} color="#475569" style={{ marginRight: 6 }} />
+                    <Text style={styles.shareBtnText}>{t('fdh.harvest.btn_signal_again')}</Text>
+                  </TouchableOpacity>
+                )}
+                {progress && progress.totals.tickets > 0 && (
+                  <TouchableOpacity style={[styles.shareBtn, styles.centerBtn]} onPress={handleShareDatabase} activeOpacity={0.7}>
+                    <Share2 size={15} color="#475569" style={{ marginRight: 6 }} />
+                    <Text style={styles.shareBtnText}>{t('fdh.harvest.btn_share_database')}</Text>
+                  </TouchableOpacity>
+                )}
                 <View style={styles.footerBtnRow}>
                   <TouchableOpacity
                     style={styles.shareBtn}
-                    onPress={handleShareManifest}
+                    onPress={() => {
+                      setJobId(null);
+                      setProgress(null);
+                      setErrorMessage(null);
+                    }}
                     activeOpacity={0.7}
                   >
-                    <Share2 size={15} color="#475569" style={{ marginRight: 6 }} />
-                    <Text style={styles.shareBtnText}>{t('fdh.harvest.btn_share_manifest')}</Text>
+                    <Text style={styles.shareBtnText}>{t('fdh.harvest.btn_new_harvest')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.confirmBtn}
@@ -586,17 +545,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1E293B',
   },
-  pathInput: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#CBD5E1',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 12,
-    color: '#0F172A',
-    fontFamily: 'monospace',
-  },
   fieldHint: {
     fontSize: 11,
     color: '#94A3B8',
@@ -686,17 +634,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A',
   },
-  lockedBadge: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#2563EB',
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
-  },
   engineCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -781,10 +718,36 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 2,
   },
-  resultPath: {
-    fontSize: 10.5,
-    fontFamily: 'monospace',
-    color: '#475569',
+  resultCardWaiting: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#DBEAFE',
+  },
+  deliveredText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E293B',
+    marginTop: 8,
+  },
+  deviceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  deviceName: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  deviceRole: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  centerBtn: {
+    justifyContent: 'center',
   },
   errorCard: {
     flexDirection: 'row',

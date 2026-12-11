@@ -213,8 +213,8 @@ class PiiSanitizerService {
       /\b(?:\d{4}[ -.]?){3}\d{1,4}\b|\b(?:\d{4}[ -.]?\d{6}[ -.]?\d{4,5})\b|\b\d{13,19}\b/g,
       (match) => {
         const digitsOnly = match.replace(/[ -.]/g, '');
-        // Luhn algoritması geçerliyse VEYA standart kart hanesi aralığındaysa (14, 15, 16 hane) maskele
-        if (isValidLuhn(digitsOnly) || digitsOnly.length === 16 || digitsOnly.length === 15 || digitsOnly.length === 14) {
+        // Sipariş ve kargo numaraları da 14-16 hanelidir: yalnızca sağlaması tutan kart numarası maskelenir
+        if (isValidLuhn(digitsOnly)) {
           count++;
           const last4 = digitsOnly.slice(-4);
           return `**** **** **** ${last4}`;
@@ -254,8 +254,11 @@ class PiiSanitizerService {
       return '** ** ** ** *';
     });
 
-    // Fransa NIR (Numéro de Sécurité Sociale): 15 haneli
-    res = res.replace(/\b([12][\s-]?(?:\d{2}[\s-]?){3}(?:\d{3}[\s-]?){2}\d{2})\b/g, () => {
+    // Fransa NIR (Numéro de Sécurité Sociale): 15 haneli, son iki hane sağlamadır
+    res = res.replace(/\b([12][\s-]?(?:\d{2}[\s-]?){3}(?:\d{3}[\s-]?){2}\d{2})\b/g, (match) => {
+      const digits = match.replace(/[\s-]/g, '');
+      const rest = digits.slice(0, 13).split('').reduce((r, d) => (r * 10 + Number(d)) % 97, 0);
+      if (97 - rest !== Number(digits.slice(13))) return match;
       count++;
       return '* ** ** ** *** *** **';
     });
@@ -269,7 +272,7 @@ class PiiSanitizerService {
     // T.C. Kimlik Numarası (Bitişik, boşluklu, noktalı veya tireli 11 hane)
     res = res.replace(/\b[1-9](?:[\s.-]?\d){10}\b/g, (match) => {
       const digitsOnly = match.replace(/[\s.-]/g, '');
-      if (digitsOnly.length === 11) {
+      if (isValidTcKimlik(digitsOnly)) {
         count++;
         return '***********';
       }
@@ -398,12 +401,25 @@ class PiiSanitizerService {
     };
   }
 
+  private displayOptions: PiiRedactionOptions | null = {};
+
+  /** The setting of the enterprise and of the user; null = switched off */
+  public setDisplayOptions(options: PiiRedactionOptions | null): void {
+    this.displayOptions = options;
+  }
+
+  /** Text for the screen, masked as the setting says */
+  public display(text?: string | null): string {
+    const value = text || '';
+    return this.displayOptions ? this.sanitize(value, this.displayOptions).sanitizedText : value;
+  }
+
   /**
    * Hızlı tarama: Metinde maskelenecek herhangi bir hassas veri var mı?
    */
   public hasPii(text: string): boolean {
-    if (!text || text.length < 6) return false;
-    const res = this.sanitize(text);
+    if (!text || text.length < 6 || !this.displayOptions) return false;
+    const res = this.sanitize(text, this.displayOptions);
     return res.hasRedactions;
   }
 }

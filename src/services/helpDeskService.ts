@@ -15,6 +15,7 @@ import { helpDeskAuthService } from './helpdesk/helpDeskAuthService';
 import { helpDeskTicketService } from './helpdesk/helpDeskTicketService';
 import { helpDeskRelayService } from './helpdesk/helpDeskRelayService';
 import { slaEscalationService } from './helpdesk/slaEscalationService';
+import { closeExpiredTickets } from './helpdesk/ticketClosureWork';
 import { adminRosterService } from './helpdesk/adminRosterService';
 import { CURRENT_APP_ID } from './helpdesk/types';
 
@@ -45,10 +46,11 @@ export const helpDeskService = {
   getAdminWhiteId: helpDeskAuthService.getAdminWhiteId.bind(helpDeskAuthService),
   getCustomAlias: helpDeskAuthService.getCustomAlias.bind(helpDeskAuthService),
   setCustomAlias: helpDeskAuthService.setCustomAlias.bind(helpDeskAuthService),
+  sendUnsentAlias: helpDeskAuthService.sendUnsentAlias.bind(helpDeskAuthService),
   claimAdmin: helpDeskAuthService.claimAdmin.bind(helpDeskAuthService),
   handleAdminClaimCommand: helpDeskAuthService.handleAdminClaimCommand.bind(helpDeskAuthService),
   handleUserJoinCommand: helpDeskAuthService.handleUserJoinCommand.bind(helpDeskAuthService),
-  getOrCreateProfilePasskey: helpDeskAuthService.getOrCreateProfilePasskey.bind(helpDeskAuthService),
+  getOwnMembership: helpDeskAuthService.getOwnMembership.bind(helpDeskAuthService),
   handleProfilePasskeyClaim: helpDeskAuthService.handleProfilePasskeyClaim.bind(helpDeskAuthService),
   verifyAndConsumeWhiteDeskQr: helpDeskAuthService.verifyAndConsumeWhiteDeskQr.bind(helpDeskAuthService),
   updateAdminPermissions: helpDeskAuthService.updateAdminPermissions.bind(helpDeskAuthService),
@@ -63,8 +65,10 @@ export const helpDeskService = {
   getActiveEnterpriseBlindId: helpDeskLicenseService.getActiveEnterpriseBlindId.bind(helpDeskLicenseService),
   getTenantCustomFieldsAndCatalog: helpDeskLicenseService.getTenantCustomFieldsAndCatalog.bind(helpDeskLicenseService),
   updateTenantCustomFieldsAndCatalog: helpDeskLicenseService.updateTenantCustomFieldsAndCatalog.bind(helpDeskLicenseService),
+  getEnterpriseDescription: helpDeskLicenseService.getEnterpriseDescription.bind(helpDeskLicenseService),
   updateEnterpriseName: helpDeskLicenseService.updateEnterpriseName.bind(helpDeskLicenseService),
   getAdvancedFeaturesConfig: helpDeskLicenseService.getAdvancedFeaturesConfig.bind(helpDeskLicenseService),
+  saveAdvancedFeaturesConfig: helpDeskLicenseService.saveAdvancedFeaturesConfig.bind(helpDeskLicenseService),
   updateAdvancedFeaturesConfig: helpDeskLicenseService.updateAdvancedFeaturesConfig.bind(helpDeskLicenseService),
   getUserAdvancedPreferences: helpDeskLicenseService.getUserAdvancedPreferences.bind(helpDeskLicenseService),
   updateUserAdvancedPreferences: helpDeskLicenseService.updateUserAdvancedPreferences.bind(helpDeskLicenseService),
@@ -149,6 +153,8 @@ export const helpDeskService = {
   editMessage: helpDeskTicketService.editMessage.bind(helpDeskTicketService),
   reassignTicketAndUserOrgApp: helpDeskTicketService.reassignTicketAndUserOrgApp.bind(helpDeskTicketService),
   resolveTicketByUser: helpDeskTicketService.resolveTicketByUser.bind(helpDeskTicketService),
+  markTicketResolved: helpDeskTicketService.markTicketResolved.bind(helpDeskTicketService),
+  closeExpiredTickets,
   startTicketSelfDestruct: helpDeskTicketService.startTicketSelfDestruct.bind(helpDeskTicketService),
   cancelTicketSelfDestruct: helpDeskTicketService.cancelTicketSelfDestruct.bind(helpDeskTicketService),
   startAdminVaultSelfDestruct: helpDeskTicketService.startAdminVaultSelfDestruct.bind(helpDeskTicketService),
@@ -169,8 +175,6 @@ export const helpDeskService = {
 
   // ─── SLA ENGINE & ESCALATION ────────────────────────────────────────────────
   checkAndEscalateTickets: slaEscalationService.checkAndEscalateTickets.bind(slaEscalationService),
-  startSlaEngineTimer: slaEscalationService.startSlaEngineTimer.bind(slaEscalationService),
-  stopSlaEngineTimer: slaEscalationService.stopSlaEngineTimer.bind(slaEscalationService),
   onSlaEscalated: slaEscalationService.onSlaEscalated.bind(slaEscalationService),
 
   // ─── ADMIN ROSTER & HEARTBEAT ───────────────────────────────────────────────
@@ -178,6 +182,7 @@ export const helpDeskService = {
   stopAdminHeartbeat: adminRosterService.stopHeartbeat.bind(adminRosterService),
   getAdminBreakStatus: adminRosterService.getBreakStatus.bind(adminRosterService),
   setAdminBreakStatus: adminRosterService.setBreakStatus.bind(adminRosterService),
+  clearAdminBreakStatus: adminRosterService.clearLocalStatus.bind(adminRosterService),
   checkAdminBreakReturn: adminRosterService.checkBreakReturnOnEntry.bind(adminRosterService),
   subscribeAdminBreakStatus: adminRosterService.subscribe.bind(adminRosterService),
   sendAdminHeartbeat: adminRosterService.sendHeartbeat.bind(adminRosterService),

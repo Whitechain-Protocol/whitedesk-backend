@@ -320,6 +320,7 @@ export const apiClient = {
   uploadRelayAttachmentBase64: relayClient.uploadRelayAttachmentBase64,
   fetchRelayAttachment: relayClient.fetchRelayAttachment,
   sendRosterHeartbeat: relayClient.sendRosterHeartbeat,
+  syncUserBinding: relayClient.syncUserBinding,
   allocateTicketAdmin: relayClient.allocateTicketAdmin,
   reissueTwinTickets: relayClient.reissueTwinTickets,
   fetchAdminRoster: relayClient.fetchAdminRoster,

@@ -103,3 +103,25 @@ Böylece D1 üzerinde **3 geçici (buharlaşan) tablo** (`transient_messages`, `
 1. `.env.local` ve proje yapılandırmalarından `EXPO_PUBLIC_NEON_ENDPOINT` ile `EXPO_PUBLIC_NEON_CONNECTION_STRING` tamamen kaldırılacak.
 2. Cloudflare Worker Secret'larından `DATABASE_URL` (`npx wrangler secret delete DATABASE_URL`) silinecek.
 3. Hem S24+ hem de Tablet üzerinde provizyon, bilet oluşturma, birim/temsilci listeleme ve push bildirim akışları uçtan uca D1 üzerinde doğrulandıktan sonra **Neon konsolundan proje tamamen silinecek**.
+
+
+---
+
+## Ek: Ephemeral Relay Akış Diyagramı (D1 + R2 + Burn-on-ACK)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Sender as Gönderen (Kullanıcı / Admin)
+    participant CF as Cloudflare Worker + D1 / R2
+    actor Recipient as Alıcı (Admin / Kullanıcı)
+
+    Sender->>Sender: Alıcı P-256 Public Key & Efemeral Key ile Mesajı Şifrele (WD1)
+    Sender->>CF: POST /api/relay/send (Şifreli Paket)
+    Note over CF: D1'e geçici kayıt (Açık kimlik YOK, yalnızca Blind ID)
+    CF-->>Recipient: Data-Only FCM Push Bildirimi
+    Recipient->>CF: GET /api/relay/inbox (Şifreli Paketi İndir)
+    Recipient->>Recipient: Donanımsal Keystore / Yerel Kasaya Kaydet
+    Recipient->>CF: POST /api/relay/ack (Kriptografik Alındı Teyidi)
+    Note over CF: D1 & R2'den Paket ANINDA BUHARLAŞIR (DELETE)
+```

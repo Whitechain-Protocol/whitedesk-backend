@@ -11,7 +11,38 @@ import { keystoreTicketVault } from '../keystoreTicketVault';
 import { signedApiFetch, generateCosmoAlias, _roleCache, invalidateHelpDeskRoleCache } from './db';
 import { STORAGE_KEYS, CURRENT_APP_ID, HelpDeskTicket, HelpDeskMessage } from './types';
 import { helpDeskStationService } from './helpDeskStationService';
+import {
+  emitAuthorityChange,
+  getPendingAuthorityPush,
+  isAuthorityCheckDue,
+  noteAuthorityAttempt,
+  noteAuthorityChecked,
+  AuthorityRole,
+} from './authorityCheckPolicy';
+import { wipeRemovedMembership } from './membershipWipe';
+import { announceHarvestWork } from '../harvest/harvestWork';
 import { i18nService } from '../i18nService';
+
+type AuthoritySyncResult = {
+  role: AuthorityRole;
+  adminEnterpriseBlindId: string | null;
+  adminEnterpriseName: string | null;
+  userEnterpriseBlindId: string | null;
+  userEnterpriseName: string | null;
+  reencryptRequests: Array<{
+    id: string;
+    ticket_id: string;
+    needs_reencrypt_for: string;
+    new_recipient_pub_key?: string | null;
+  }>;
+};
+
+let authoritySyncInFlight: Promise<AuthoritySyncResult | null> | null = null;
+/** A phone without an enterprise asks once per app start, not on every screen refresh. */
+let askedForMissingEnterprise = false;
+
+const toAuthorityRole = (raw?: string | null): AuthorityRole =>
+  raw === 'master' ? 'founder' : raw === 'founder' || raw === 'global_admin' || raw === 'admin' ? raw : 'none';
 
 /**
  * WhiteDesk Auth & Identity Service (Phase 1–3 Signed Authority Edition)
@@ -52,24 +83,26 @@ export const helpDeskAuthService = {
   /**
    * Authoritative server sync (`GET /api/auth/me`):
    * - Updates local SecureStore role immediately (drops revoked admins on the spot — Y3!).
+   * - Erases the enterprise from the phone when the server says it deleted this user.
    * - Returns any pending re-encryption requests for rotated Founder/Global Admin (Section 7.4).
+   * Calls at the same moment share one request.
    */
-  async syncAuthoritativeRoleFromServer(): Promise<{
-    role: 'founder' | 'global_admin' | 'admin' | 'none';
-    adminEnterpriseBlindId: string | null;
-    adminEnterpriseName: string | null;
-    userEnterpriseBlindId: string | null;
-    userEnterpriseName: string | null;
-    reencryptRequests: Array<{
-      id: string;
-      ticket_id: string;
-      needs_reencrypt_for: string;
-      new_recipient_pub_key?: string | null;
-    }>;
-  } | null> {
+  syncAuthoritativeRoleFromServer(): Promise<AuthoritySyncResult | null> {
+    if (!authoritySyncInFlight) {
+      authoritySyncInFlight = this.readAuthorityFromServer().finally(() => {
+        authoritySyncInFlight = null;
+      });
+    }
+    return authoritySyncInFlight;
+  },
+
+  async readAuthorityFromServer(): Promise<AuthoritySyncResult | null> {
     try {
       const ownId = await CryptoService.getWhiteId();
       if (!ownId) return null;
+      noteAuthorityAttempt();
+      const pushAt = await getPendingAuthorityPush();
+      const storedRole = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ROLE);
 
       const res = await signedApiFetch<any>('/api/auth/me', { method: 'GET' });
       if (!res.ok || !res.data?.success) return null;
@@ -91,9 +124,6 @@ export const helpDeskAuthService = {
       } else {
         await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, serverRole);
         await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_WHITE_ID, ownId);
-        if (data.alias) {
-          await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, String(data.alias));
-        }
         if (data.admin_enterprise?.enterprise_blind_id) {
           await SafeSecureStore.setItemAsync(
             STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID,
@@ -110,10 +140,10 @@ export const helpDeskAuthService = {
             String(data.admin_enterprise.name)
           );
         }
-        if (data.admin_enterprise?.org_id) {
+        if (data.admin_enterprise?.unit_id) {
           await SafeSecureStore.setItemAsync(
             STORAGE_KEYS.ADMIN_ORG_ID,
-            String(data.admin_enterprise.org_id)
+            String(data.admin_enterprise.unit_id)
           );
         }
       }
@@ -129,10 +159,10 @@ export const helpDeskAuthService = {
             String(data.user_enterprise.name)
           );
         }
-        if (data.user_enterprise.org_id) {
+        if (data.user_enterprise.unit_id) {
           await SafeSecureStore.setItemAsync(
             STORAGE_KEYS.USER_ORG_ID,
-            String(data.user_enterprise.org_id)
+            String(data.user_enterprise.unit_id)
           );
         }
         if (data.user_enterprise.org_pub) {
@@ -143,7 +173,31 @@ export const helpDeskAuthService = {
         }
       }
 
+      await this.reconcileAlias(String(data.alias || '').trim());
+
+      if (data.unit_name) await SafeSecureStore.setItemAsync(STORAGE_KEYS.UNIT_NAME, String(data.unit_name));
+      else await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.UNIT_NAME);
+
       _roleCache[ownId] = { role: serverRole, ts: Date.now() };
+      const removedFrom = data.removed_from_enterprise ? String(data.removed_from_enterprise) : '';
+      const wiped = removedFrom ? await wipeRemovedMembership(removedFrom, ownId.toLowerCase()) : false;
+      await noteAuthorityChecked(ownId, pushAt);
+
+      // The first answer on a new phone is not a change
+      const previousRole = toAuthorityRole(storedRole);
+      if (wiped || (storedRole && previousRole !== serverRole)) {
+        emitAuthorityChange({
+          previousRole,
+          role: serverRole,
+          enterpriseBlindId:
+            data.admin_enterprise?.enterprise_blind_id || data.user_enterprise?.enterprise_blind_id || null,
+          enterpriseName: data.admin_enterprise?.name || data.user_enterprise?.name || null,
+          removedFromEnterprise: wiped ? removedFrom : null,
+        });
+      }
+
+      // Not awaited: handing over or collecting tickets can take minutes
+      if (data.harvest && !wiped) void announceHarvestWork(data.harvest);
 
       const reencryptRequests = Array.isArray(data.reencrypt_requests) ? data.reencrypt_requests : [];
       if (reencryptRequests.length > 0) {
@@ -217,7 +271,7 @@ export const helpDeskAuthService = {
   },
 
   /**
-   * 0ms local read + background authoritative server verification (`GET /api/auth/me` — Y3).
+   * Own role only (never another person's): local read, server once in 24 hours or after a silent push.
    */
   async getAdminRole(
     ownWhiteId: string,
@@ -236,18 +290,18 @@ export const helpDeskAuthService = {
         if (synced) return synced.role;
       }
 
-      const localRole = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ROLE);
-      if (localRole === 'founder' || localRole === 'master' || localRole === 'global_admin' || localRole === 'admin') {
-        const normalized = localRole === 'master' ? 'founder' : localRole;
-        _roleCache[cleanId] = { role: normalized, ts: Date.now() };
-        // Non-blocking authoritative server verification so revoked admin drops immediately
-        void this.syncAuthoritativeRoleFromServer();
-        return normalized;
+      const stored = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ROLE);
+      const due = await isAuthorityCheckDue(cleanId);
+      if (!stored) {
+        // New phone: nothing is stored yet, so the first answer has to come from the server
+        const synced = due ? await this.syncAuthoritativeRoleFromServer() : null;
+        return synced?.role || 'none';
       }
-
-      const synced = await this.syncAuthoritativeRoleFromServer();
-      if (synced) return synced.role;
-      return 'none';
+      const localRole = toAuthorityRole(stored);
+      _roleCache[cleanId] = { role: localRole, ts: Date.now() };
+      // The app never waits for this: a change arrives through `onAuthorityChange`
+      if (due) void this.syncAuthoritativeRoleFromServer();
+      return localRole;
     } catch {
       return 'none';
     }
@@ -272,7 +326,8 @@ export const helpDeskAuthService = {
     let enterpriseName = await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME);
     let orgId = await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_ID);
 
-    if ((!enterpriseBlindId || !orgId) && !localOnly) {
+    if ((!enterpriseBlindId || !orgId) && !localOnly && !askedForMissingEnterprise) {
+      askedForMissingEnterprise = true;
       const synced = await this.syncAuthoritativeRoleFromServer();
       if (synced?.userEnterpriseBlindId) {
         enterpriseBlindId = synced.userEnterpriseBlindId;
@@ -299,7 +354,8 @@ export const helpDeskAuthService = {
     let enterpriseName = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME);
     let orgId = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ORG_ID);
 
-    if ((!enterpriseBlindId || !orgId) && !localOnly) {
+    if ((!enterpriseBlindId || !orgId) && !localOnly && !askedForMissingEnterprise) {
+      askedForMissingEnterprise = true;
       const synced = await this.syncAuthoritativeRoleFromServer();
       if (synced?.adminEnterpriseBlindId) {
         enterpriseBlindId = synced.adminEnterpriseBlindId;
@@ -361,12 +417,36 @@ export const helpDeskAuthService = {
 
   async setCustomAlias(_ownWhiteId: string, alias: string, _isAdmin: boolean): Promise<void> {
     const cleanAlias = alias.trim();
-    if (!cleanAlias) return;
-    await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, cleanAlias);
-    await signedApiFetch('/api/auth/alias', {
-      method: 'POST',
-      body: { alias: cleanAlias },
-    });
+    if (cleanAlias) await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, cleanAlias);
+    else await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.CUSTOM_ALIAS);
+    await SafeSecureStore.setItemAsync(STORAGE_KEYS.ALIAS_UNSENT, '1');
+    await this.sendUnsentAlias();
+  },
+
+  /** A name saved without a connection is sent later, together with the other waiting work. */
+  async sendUnsentAlias(): Promise<void> {
+    try {
+      if (!(await SafeSecureStore.getItemAsync(STORAGE_KEYS.ALIAS_UNSENT))) return;
+      const alias = (await SafeSecureStore.getItemAsync(STORAGE_KEYS.CUSTOM_ALIAS)) || '';
+      const res = await signedApiFetch('/api/auth/alias', { method: 'POST', body: { alias } });
+      const current = (await SafeSecureStore.getItemAsync(STORAGE_KEYS.CUSTOM_ALIAS)) || '';
+      if (res.ok && current === alias) await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.ALIAS_UNSENT);
+    } catch {}
+  },
+
+  /** A new phone gets the saved name back; a name only this phone knows is sent to the server. */
+  async reconcileAlias(serverAlias: string): Promise<void> {
+    const unsent = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ALIAS_UNSENT);
+    // 'User' is the filler the server stores for people without a name
+    if (!unsent && serverAlias && serverAlias !== 'User') {
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, serverAlias);
+      return;
+    }
+    if (!unsent) {
+      if (!(await SafeSecureStore.getItemAsync(STORAGE_KEYS.CUSTOM_ALIAS))) return;
+      await SafeSecureStore.setItemAsync(STORAGE_KEYS.ALIAS_UNSENT, '1');
+    }
+    await this.sendUnsentAlias();
   },
 
   async claimAdmin(_ownWhiteId: string, adminKey: string): Promise<boolean> {
@@ -433,7 +513,7 @@ export const helpDeskAuthService = {
     const role = d.role as 'founder' | 'global_admin' | 'admin' | 'user';
     const entBlind = String(d.enterprise_blind_id || '');
     const entName = String(d.enterprise_name || i18nService.t('auth_service.default_enterprise_name'));
-    const orgId = String(d.org_id || 'default');
+    const orgId = String(d.unit_id || 'default');
     const alias = String(d.alias || '');
 
     await SafeSecureStore.setItemAsync(STORAGE_KEYS.OWN_WHITE_ID, identity.blindId);
@@ -479,7 +559,7 @@ export const helpDeskAuthService = {
         : role === 'global_admin'
         ? i18nService.t('license_service.global_admin_verified_success', { tenantName: entName })
         : role === 'admin'
-        ? i18nService.t('license_service.admin_verified_success', { tenantName: entName, alias })
+        ? i18nService.t('license_service.admin_verified_success', { tenantName: entName })
         : i18nService.t('license_service.user_verified_success', { tenantName: entName });
 
     return {
@@ -571,27 +651,14 @@ export const helpDeskAuthService = {
     };
   },
 
-  /**
-   * Generates a 10-minute, single-use, same-identity profile transition code (`wd_prof_`) on the server.
-   * Primary device migration uses the 12-word mnemonic; `wd_prof_` is strictly short-lived & single-use (Y5).
-   */
-  async getOrCreateProfilePasskey(_params: {
-    ownWhiteId: string;
-    role: 'founder' | 'global_admin' | 'admin' | 'user';
-    tenantName?: string;
-  }): Promise<string> {
-    try {
-      const res = await signedApiFetch<{ success: boolean; passkey?: string }>('/api/codes/profile', {
-        method: 'POST',
-        body: {},
-      });
-      if (res.ok && res.data?.passkey) {
-        return res.data.passkey;
-      }
-    } catch (err) {
-      console.warn('[HelpDeskAuthService] getOrCreateProfilePasskey error:', err);
-    }
-    return await this.getOwnWhiteId();
+  /** What the Profile window shows: the person's own enterprise and unit, as last told by the server. */
+  async getOwnMembership(isAdmin: boolean): Promise<{ enterpriseName: string | null; unitName: string | null }> {
+    const [adminEnterprise, userEnterprise, unitName] = await Promise.all([
+      SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME),
+      SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME),
+      SafeSecureStore.getItemAsync(STORAGE_KEYS.UNIT_NAME),
+    ]);
+    return { enterpriseName: (isAdmin && adminEnterprise) || userEnterprise, unitName };
   },
 
   async handleProfilePasskeyClaim(
@@ -736,17 +803,7 @@ export const helpDeskAuthService = {
         enterprise_blind_id: tenantBlindId,
       },
     });
-    if (res.ok && action === 'delete') {
-      try {
-        const localTickets = await keystoreTicketVault.getTickets();
-        for (const t of localTickets) {
-          const tBlind = WhiteDeskCrypto.generateBlindId(t.user_blind_id || t.user_white_id || '');
-          if (tBlind.toLowerCase() === blindId.toLowerCase()) {
-            await keystoreTicketVault.deleteTicket(t.id);
-          }
-        }
-      } catch {}
-    }
+    // The admins keep their ticket copies; the user's own phone erases its side after asking the server
     return res.ok;
   },
 
@@ -810,7 +867,7 @@ export const helpDeskAuthService = {
 
     const finalAlias = alias || (await generateCosmoAlias(role));
     const rawOrg = orgId.trim().toLowerCase();
-    const cleanOrg = !rawOrg || rawOrg.startsWith('blind_') || rawOrg.length > 32 ? ticket.org_id || 'default' : rawOrg;
+    const cleanOrg = !rawOrg || rawOrg.startsWith('blind_') || rawOrg.length > 32 ? ticket.unit_id || 'default' : rawOrg;
     const cleanApp = appId.trim().toLowerCase() || 'all';
     const entId = ticket.enterprise_blind_id || 'default';
 
@@ -837,7 +894,7 @@ export const helpDeskAuthService = {
         action: 'promote',
         target_blind_id: targetBlindId,
         enterprise_blind_id: entId,
-        org_id: cleanOrg,
+        unit_id: cleanOrg,
         app_id: cleanApp,
         alias: finalAlias,
         role,

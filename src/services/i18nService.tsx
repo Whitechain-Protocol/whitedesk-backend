@@ -2,9 +2,18 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useCa
 import { Platform, NativeModules } from 'react-native';
 import { SafeSecureStore } from './storageService';
 import translations from '../locales';
-import { getLocalizedLanguageName } from '../locales/languageNames';
 import { LanguageOption, SUPPORTED_LANGUAGES, RTL_LANGUAGE_CODES, isRtlLanguage } from '../i18n/languages';
-export { getLocalizedLanguageName, LanguageOption, SUPPORTED_LANGUAGES, RTL_LANGUAGE_CODES, isRtlLanguage };
+
+let _lazyGetLocalizedLanguageName: ((currentLang: string, targetCode: string) => string) | null = null;
+export function getLocalizedLanguageName(currentLang: string, targetCode: string): string {
+  if (!_lazyGetLocalizedLanguageName) {
+    // Lazy-load 3,734-line 60x60 language names matrix ONLY when language selector is opened
+    const mod = require('../locales/languageNames');
+    _lazyGetLocalizedLanguageName = mod.getLocalizedLanguageName;
+  }
+  return _lazyGetLocalizedLanguageName!(currentLang, targetCode);
+}
+export { LanguageOption, SUPPORTED_LANGUAGES, RTL_LANGUAGE_CODES, isRtlLanguage };
 
 interface I18nContextType {
   language: string;

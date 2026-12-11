@@ -1,6 +1,7 @@
 import { signedApiFetch, generateCosmoAlias, clearCategoryCache, _categoryCache } from './db';
 import { keystoreConfigVault } from '../keystoreConfigVault';
 import { i18nService } from '../i18nService';
+import { federalHarvestService } from '../harvest/federalHarvestService';
 import { WhiteDeskCrypto } from '../../whitedesk-sdk';
 import { csprngHex } from '../../whitedesk-sdk/core/wdEnvelopeCrypto';
 import {
@@ -32,12 +33,12 @@ export const helpDeskStationService = {
       return rows.map((r: any) => ({
         id: Number(r.id),
         type: String(r.type) as 'global_admin' | 'admin' | 'user' | 'delete_app' | 'delete_org',
-        tenant_blind_id: String(r.tenant_blind_id),
-        tenant_name: r.tenant_name ? String(r.tenant_name) : undefined,
+        enterprise_blind_id: String(r.enterprise_blind_id),
+        enterprise_name: r.enterprise_name ? String(r.enterprise_name) : undefined,
         candidate_white_id: r.candidate_white_id ? String(r.candidate_white_id) : undefined,
         candidate_blind_id: String(r.candidate_blind_id),
         candidate_alias: r.candidate_alias ? String(r.candidate_alias) : undefined,
-        target_org_id: r.target_org_id ? String(r.target_org_id) : undefined,
+        target_unit_id: r.target_unit_id ? String(r.target_unit_id) : undefined,
         target_app_id: r.target_app_id ? String(r.target_app_id) : undefined,
         status: String(r.status) as 'pending' | 'approved' | 'rejected',
         requested_at: Number(r.requested_at),
@@ -198,7 +199,7 @@ export const helpDeskStationService = {
             labelTr: String(c.labelTr || c.name_tr || c.id),
             labelEn: String(c.labelEn || c.name_en || c.id),
             icon: String(c.icon || 'HelpCircle'),
-            org_id: row.org_id ? String(row.org_id) : undefined,
+            unit_id: row.unit_id ? String(row.unit_id) : undefined,
             app_id: row.app_id ? String(row.app_id) : undefined,
             enterprise_blind_id: row.enterprise_blind_id ? String(row.enterprise_blind_id) : undefined,
           }));
@@ -214,7 +215,7 @@ export const helpDeskStationService = {
         app_id: String(r.app_id),
         name: String(r.name || r.app_id),
         enterprise_blind_id: r.enterprise_blind_id ? String(r.enterprise_blind_id) : undefined,
-        org_id: r.org_id ? String(r.org_id) : undefined,
+        unit_id: r.unit_id ? String(r.unit_id) : undefined,
         categories: catsByApp[String(r.app_id).toLowerCase()] || catsByApp['all'] || [],
         updated_at: Number(r.created_at || Date.now()),
       }));
@@ -246,7 +247,7 @@ export const helpDeskStationService = {
       const collected: HelpDeskCategory[] = [];
 
       for (const r of rows) {
-        const rowOrg = String(r.org_id || 'all').toLowerCase();
+        const rowOrg = String(r.unit_id || 'all').toLowerCase();
         const rowApp = String(r.app_id || 'all').toLowerCase();
 
         if (orgId && cleanOrg !== 'all' && cleanOrg !== 'default') {
@@ -273,7 +274,7 @@ export const helpDeskStationService = {
               labelTr: String(c.labelTr || c.name_tr || catId),
               labelEn: String(c.labelEn || c.name_en || c.labelTr || catId),
               icon: String(c.icon || 'Tag'),
-              org_id: r.org_id ? String(r.org_id) : c.org_id ? String(c.org_id) : undefined,
+              unit_id: r.unit_id ? String(r.unit_id) : c.unit_id ? String(c.unit_id) : undefined,
               app_id: r.app_id ? String(r.app_id) : c.app_id ? String(c.app_id) : undefined,
               enterprise_blind_id: r.enterprise_blind_id ? String(r.enterprise_blind_id) : undefined,
             });
@@ -320,7 +321,7 @@ export const helpDeskStationService = {
         app_id: cleanAppId,
         name: (name || cleanAppId).trim(),
         enterprise_blind_id: enterpriseBlindId,
-        org_id: orgId ? orgId.trim() : 'default',
+        unit_id: orgId ? orgId.trim() : 'default',
       },
     });
     return res.ok;
@@ -364,7 +365,7 @@ export const helpDeskStationService = {
         labelTr: category.labelTr,
         labelEn: category.labelEn || category.labelTr,
         icon: category.icon || 'Tag',
-        org_id: cleanOrg,
+        unit_id: cleanOrg,
         app_id: cleanApp,
         sort: 1,
       },
@@ -376,7 +377,7 @@ export const helpDeskStationService = {
         action: 'add',
         category_id: catId,
         enterprise_blind_id: cleanEnt,
-        org_id: cleanOrg,
+        unit_id: cleanOrg,
         app_id: cleanApp,
         categories: catPayload,
       },
@@ -395,7 +396,7 @@ export const helpDeskStationService = {
           labelTr: category.labelTr,
           labelEn: category.labelEn || category.labelTr,
           icon: category.icon || 'Tag',
-          org_id: cleanOrg,
+          unit_id: cleanOrg,
           app_id: cleanApp,
         },
       ]);
@@ -454,7 +455,7 @@ export const helpDeskStationService = {
       return rows.map((r: any) => ({
         white_id: WhiteDeskCrypto.generateBlindId(String(r.blind_id || r.white_id || '')),
         enterprise_blind_id: r.enterprise_blind_id ? String(r.enterprise_blind_id) : undefined,
-        org_id: r.org_id ? String(r.org_id) : 'all',
+        unit_id: r.unit_id ? String(r.unit_id) : 'all',
         app_id: r.app_id ? String(r.app_id) : 'all',
         enterprise_name: r.enterprise_name ? String(r.enterprise_name) : undefined,
         alias: String(r.alias || i18nService.t('helpdesk.admin_role_short')),
@@ -504,7 +505,7 @@ export const helpDeskStationService = {
         alias: resolvedAlias,
         role,
         enterprise_blind_id: enterpriseBlindId,
-        org_id: orgId ? orgId.trim() : 'all',
+        unit_id: orgId ? orgId.trim() : 'all',
         app_id: appId ? appId.trim().toLowerCase() : 'all',
       },
     });
@@ -520,8 +521,10 @@ export const helpDeskStationService = {
     return res.ok;
   },
 
-  async removeAdmin(whiteId: string): Promise<boolean> {
+  async removeAdmin(whiteId: string, alias?: string | null): Promise<boolean> {
     const cleanId = WhiteDeskCrypto.generateBlindId(whiteId.trim());
+    // The tickets on that phone are requested while the authority to ask for them is still undisputed
+    await federalHarvestService.startFinalHarvest(cleanId, alias || null);
     const res = await signedApiFetch('/api/station/admins', {
       method: 'POST',
       body: { action: 'remove', target_blind_id: cleanId },
@@ -536,7 +539,7 @@ export const helpDeskStationService = {
       const res = await signedApiFetch<{ success?: boolean; orgs?: any[] }>(`/api/station/orgs${qs}`);
       const rows = Array.isArray(res.data?.orgs) ? res.data.orgs : [];
       const mapped: OrgEntry[] = rows.map((r: any) => ({
-        org_id: String(r.org_id),
+        unit_id: String(r.unit_id),
         enterprise_blind_id: r.enterprise_blind_id ? String(r.enterprise_blind_id) : undefined,
         name: String(r.name),
         created_at: Number(r.created_at || Date.now()),
@@ -566,7 +569,7 @@ export const helpDeskStationService = {
       const params = new URLSearchParams();
       params.set('enterprise_blind_id', tenantBlindId.trim());
       if (orgId && orgId !== 'all' && orgId !== '*' && orgId !== 'global') {
-        params.set('org_id', orgId.trim());
+        params.set('unit_id', orgId.trim());
       }
       const res = await signedApiFetch<{ success?: boolean; members?: string[] }>(
         `/api/station/users?${params.toString()}`
@@ -602,7 +605,7 @@ export const helpDeskStationService = {
       method: 'POST',
       body: {
         action: 'add',
-        org_id: cleanId,
+        unit_id: cleanId,
         name: cleanName,
         enterprise_blind_id: entClean,
       },
@@ -613,10 +616,10 @@ export const helpDeskStationService = {
       const config = await keystoreConfigVault.getConfig();
       if (!config.orgs) config.orgs = {};
       const currentOrgs = config.orgs[entClean] || [];
-      const filtered = currentOrgs.filter((o: any) => o.org_id !== cleanId);
+      const filtered = currentOrgs.filter((o: any) => o.unit_id !== cleanId);
       config.orgs[entClean] = [
         ...filtered,
-        { org_id: cleanId, enterprise_blind_id: entClean, name: cleanName, created_at: now },
+        { unit_id: cleanId, enterprise_blind_id: entClean, name: cleanName, created_at: now },
       ];
       await keystoreConfigVault.saveConfig(config);
     } catch {}
@@ -631,8 +634,8 @@ export const helpDeskStationService = {
       method: 'POST',
       body: {
         action: 'remove',
-        org_id: cleanSource,
-        reassign_org_id: cleanTarget,
+        unit_id: cleanSource,
+        reassign_unit_id: cleanTarget,
       },
     });
     if (!res.ok) return false;
@@ -641,7 +644,7 @@ export const helpDeskStationService = {
       const config = await keystoreConfigVault.getConfig();
       if (config.orgs) {
         for (const k of Object.keys(config.orgs)) {
-          config.orgs[k] = (config.orgs[k] || []).filter((o: any) => o.org_id?.toLowerCase() !== cleanSource);
+          config.orgs[k] = (config.orgs[k] || []).filter((o: any) => o.unit_id?.toLowerCase() !== cleanSource);
         }
         await keystoreConfigVault.saveConfig(config);
       }
@@ -690,7 +693,7 @@ export const helpDeskStationService = {
       body: {
         action: 'update_alloc',
         target_blind_id: cleanId,
-        org_id: orgId.trim().toLowerCase() || 'all',
+        unit_id: orgId.trim().toLowerCase() || 'all',
         app_id: appId.trim().toLowerCase() || 'all',
         categories: Array.isArray(categories) && categories.length > 0 ? categories : ['all'],
         enterprise_blind_id: enterpriseBlindId,
@@ -706,7 +709,7 @@ export const helpDeskStationService = {
       body: {
         action: 'update_alloc',
         target_blind_id: cleanId,
-        org_id: 'all',
+        unit_id: 'all',
         app_id: 'all',
         categories: ['all'],
       },
@@ -723,7 +726,7 @@ export const helpDeskStationService = {
         id: idx + 1,
         admin_white_id: r.white_id,
         enterprise_blind_id: r.enterprise_blind_id,
-        org_id: r.org_id || 'all',
+        unit_id: r.unit_id || 'all',
         app_id: r.app_id || 'all',
         category_id: 'all',
         categories: ['all'],
@@ -746,7 +749,7 @@ export const helpDeskStationService = {
         method: 'POST',
         body: {
           enterprise_blind_id: enterpriseBlindId,
-          org_id: orgId || null,
+          unit_id: orgId || null,
           app_name: appName?.trim() || i18nService.t('station_service.default_external_app'),
         },
       });
@@ -787,7 +790,7 @@ export const helpDeskStationService = {
 
   async getSdkBridges(
     enterpriseBlindId: string
-  ): Promise<Array<{ id: number; bridge_key: string; org_id: string | null; app_name: string; created_at: number }>> {
+  ): Promise<Array<{ id: number; bridge_key: string; unit_id: string | null; app_name: string; created_at: number }>> {
     try {
       const res = await signedApiFetch<{ success?: boolean; bridges?: any[] }>(
         `/api/station/bridges?enterprise_blind_id=${encodeURIComponent(enterpriseBlindId)}`
@@ -796,7 +799,7 @@ export const helpDeskStationService = {
       return rows.map((r: any) => ({
         id: Number(r.id),
         bridge_key: String(r.bridge_key),
-        org_id: r.org_id ? String(r.org_id) : null,
+        unit_id: r.unit_id ? String(r.unit_id) : null,
         app_name: String(r.app_name || ''),
         created_at: Number(r.created_at || Date.now()),
       }));
@@ -814,7 +817,7 @@ export const helpDeskStationService = {
       body: {
         action: 'update_alloc',
         target_blind_id: cleanId,
-        org_id: cleanOrg,
+        unit_id: cleanOrg,
         app_id: cleanApp,
       },
     });
@@ -825,7 +828,7 @@ export const helpDeskStationService = {
     const cleanOrg = !targetOrgId || targetOrgId === 'all' || targetOrgId === 'default' ? 'default' : targetOrgId.trim();
     const res = await signedApiFetch('/api/station/apps', {
       method: 'POST',
-      body: { action: 'move', app_id: appId, org_id: cleanOrg },
+      body: { action: 'move', app_id: appId, unit_id: cleanOrg },
     });
     return res.ok;
   },
@@ -838,7 +841,7 @@ export const helpDeskStationService = {
       body: {
         action: 'assign_target',
         category_id: categoryKey,
-        org_id: cleanOrg,
+        unit_id: cleanOrg,
         app_id: cleanApp,
       },
     });
@@ -903,13 +906,16 @@ export const helpDeskStationService = {
       const res = await signedApiFetch<{ success?: boolean; roster?: any[] }>(
         `/api/roster/list?enterprise_blind_id=${encodeURIComponent(ent)}`
       );
-      const rows = Array.isArray(res.data?.roster) ? res.data.roster : [];
+      // The roster also carries TheWhite founders (certificate signers); they are not admins of this enterprise
+      const rows = (Array.isArray(res.data?.roster) ? res.data.roster : []).filter(
+        (r: any) => r.is_active && String(r.enterprise_blind_id || '') === ent
+      );
       return rows.map((r: any) => {
         const bId = WhiteDeskCrypto.generateBlindId(String(r.blind_id || r.white_id || ''));
         return {
           white_id: bId,
           blind_id: bId,
-          alias: String(r.alias || bId.substring(0, 10)),
+          alias: String(r.alias || r.name || bId.substring(0, 10)),
           role: String(r.role || 'admin'),
           pub_key: r.pub_key ? String(r.pub_key) : undefined,
           assigned_tickets_count: Number(r.active_tickets_count || r.assigned_tickets_count || 0),

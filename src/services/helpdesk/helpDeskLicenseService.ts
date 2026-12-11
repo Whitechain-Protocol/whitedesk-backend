@@ -25,6 +25,68 @@ function parseDateTimestamp(val: any): number | undefined {
   return undefined;
 }
 
+/** Server-only code prefixes per role (must match Worker `UNIFIED_CODE_SPECS`). */
+const EXPECTED_CODE_PREFIX: Record<'global_admin' | 'admin' | 'user', RegExp> = {
+  global_admin: /^ga_cosmos_[0-9a-f]{48}$/,
+  admin: /^adm_oper_[0-9a-f]{48}$/,
+  user: /^usr_div_[0-9a-f]{48}$/,
+};
+
+/** Resolves a usable tenant id: empty / 'default' falls back to the signed-in admin's own enterprise. */
+async function resolveCodeTenant(enterpriseBlindId?: string | null): Promise<string> {
+  const direct = String(enterpriseBlindId || '').trim();
+  if (direct && direct !== 'default' && direct !== 'all') return direct;
+  const own = String((await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) || '').trim();
+  return own && own !== 'default' ? own : '';
+}
+
+/** Plan, settings and name come from one endpoint; the screens that open together share one request. */
+const ENTERPRISE_CONFIG_REUSE_MS = 5_000;
+const enterpriseConfigReads = new Map<string, { at: number; read: Promise<any> }>();
+
+function readEnterpriseConfig(enterpriseBlindId: string): Promise<any> {
+  const known = enterpriseConfigReads.get(enterpriseBlindId);
+  if (known && Date.now() - known.at < ENTERPRISE_CONFIG_REUSE_MS) return known.read;
+  const read = signedApiFetch<any>(
+    `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(enterpriseBlindId)}&stats=0`
+  ).then((res) => {
+    if (!res.ok) enterpriseConfigReads.delete(enterpriseBlindId);
+    return res;
+  });
+  enterpriseConfigReads.set(enterpriseBlindId, { at: Date.now(), read });
+  return read;
+}
+
+async function writeEnterprise(path: string, body: Record<string, any>): Promise<any> {
+  const res = await signedApiFetch<any>(path, { method: 'POST', body });
+  enterpriseConfigReads.clear();
+  return res;
+}
+
+/** Creates a server-only code and only returns it if the Worker issued a well-formed code of the requested role. */
+async function requestServerCode(
+  role: 'global_admin' | 'admin' | 'user',
+  enterpriseBlindId: string,
+  body: Record<string, any>,
+  failKey: string
+): Promise<{ success: boolean; hash?: string; expiresAt?: number; message?: string }> {
+  try {
+    const tenant = await resolveCodeTenant(enterpriseBlindId);
+    if (!tenant) return { success: false, message: i18nService.t(failKey) };
+    const res = await signedApiFetch<any>('/api/codes/create', {
+      method: 'POST',
+      body: { ...body, type: role, enterprise_blind_id: tenant },
+    });
+    const code = String(res.data?.hash || res.data?.code || '').trim();
+    if (!res.ok || !EXPECTED_CODE_PREFIX[role].test(code)) {
+      return { success: false, message: i18nService.t(failKey) };
+    }
+    return { success: true, hash: code, expiresAt: Number(res.data?.expiresAt || 0) };
+  } catch {
+    return { success: false, message: i18nService.t(failKey) };
+  }
+}
+
 export function resolveGracePeriodDays(
   planId: string,
   billingCycle: string,
@@ -183,7 +245,7 @@ export const helpDeskLicenseService = {
         enterprise_blind_id: String(r.enterprise_blind_id),
         name: String(r.name),
         org_pub: String(r.org_pub || ''),
-        is_founder_tenant: Boolean(r.is_founder_tenant),
+        is_founder_enterprise: Boolean(r.is_founder_enterprise),
         created_at: Number(r.created_at || Date.now()),
       }));
       if (mapped.length > 0) {
@@ -350,9 +412,7 @@ export const helpDeskLicenseService = {
         };
       }
 
-      const res = await signedApiFetch<any>(
-        `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(tenantId)}`
-      );
+      const res = await readEnterpriseConfig(tenantId);
       const ent = res.data?.enterprise;
       if (res.ok && ent) {
         const customFields =
@@ -374,13 +434,10 @@ export const helpDeskLicenseService = {
     catalog?: Array<Record<string, string>>
   ): Promise<boolean> {
     try {
-      const res = await signedApiFetch<any>('/api/enterprises/config', {
-        method: 'POST',
-        body: {
-          enterprise_blind_id: enterpriseBlindId,
-          custom_fields: customFields || [],
-          catalog: catalog || [],
-        },
+      const res = await writeEnterprise('/api/enterprises/config', {
+        enterprise_blind_id: enterpriseBlindId,
+        custom_fields: customFields || [],
+        catalog: catalog || [],
       });
       if (!res.ok) return false;
       await SafeSecureStore.setItemAsync(`custom_fields_${enterpriseBlindId}`, JSON.stringify(customFields || []));
@@ -392,17 +449,58 @@ export const helpDeskLicenseService = {
     }
   },
 
-  async updateEnterpriseName(enterpriseBlindId: string, newName: string): Promise<boolean> {
+  async getEnterpriseDescription(enterpriseBlindId?: string | null): Promise<string> {
+    try {
+      const rawId = (enterpriseBlindId || (await this.getActiveEnterpriseBlindId()) || 'default').trim();
+      const cleanId = await this.resolveEnterpriseBlindIdForLicense(rawId);
+      const meta = await keystoreConfigVault.getTenantMeta(cleanId);
+      if (typeof meta?.description === 'string' && meta.description.length > 0) {
+        return meta.description;
+      }
+      const cached =
+        (await SafeSecureStore.getItemAsync(`enterprise_desc_${cleanId}`)) ||
+        (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ENTERPRISE_DESCRIPTION));
+      return cached || '';
+    } catch {
+      return '';
+    }
+  },
+
+  async updateEnterpriseName(
+    enterpriseBlindId: string,
+    newName: string,
+    newDescription?: string
+  ): Promise<boolean> {
     try {
       const cleanName = (newName || '').trim();
       if (!cleanName) return false;
-      const res = await signedApiFetch<any>('/api/enterprises/config', {
-        method: 'POST',
-        body: { enterprise_blind_id: enterpriseBlindId, name: cleanName },
-      });
+      const cleanTenantId = await this.resolveEnterpriseBlindIdForLicense(enterpriseBlindId);
+      const payload: Record<string, any> = {
+        enterprise_blind_id: cleanTenantId && cleanTenantId !== 'default' ? cleanTenantId : enterpriseBlindId,
+        name: cleanName,
+      };
+      const hasDesc = newDescription !== undefined;
+      const cleanDesc = hasDesc ? String(newDescription || '').trim().slice(0, 200) : undefined;
+      if (hasDesc) {
+        payload.description = cleanDesc;
+      }
+      const res = await writeEnterprise('/api/enterprises/config', payload);
       if (!res.ok) return false;
       await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_NAME, cleanName);
       await SafeSecureStore.setItemAsync(STORAGE_KEYS.USER_ENTERPRISE_NAME, cleanName);
+      if (hasDesc) {
+        await SafeSecureStore.setItemAsync(STORAGE_KEYS.ENTERPRISE_DESCRIPTION, cleanDesc || '');
+        await SafeSecureStore.setItemAsync(`enterprise_desc_${payload.enterprise_blind_id}`, cleanDesc || '');
+      }
+      await keystoreConfigVault.setTenantMeta(payload.enterprise_blind_id, {
+        name: cleanName,
+        ...(hasDesc ? { description: cleanDesc || '' } : {}),
+      });
+      DeviceEventEmitter.emit('onEnterpriseProfileUpdated', {
+        enterpriseBlindId: payload.enterprise_blind_id,
+        name: cleanName,
+        ...(hasDesc ? { description: cleanDesc || '' } : {}),
+      });
       return true;
     } catch (e) {
       console.warn('[HelpDeskLicenseService] updateEnterpriseName error:', e);
@@ -429,10 +527,23 @@ export const helpDeskLicenseService = {
       }
 
       if (cleanTenantId && cleanTenantId !== 'default') {
-        const res = await signedApiFetch<any>(
-          `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(cleanTenantId)}`
-        );
-        const rawCfg = res.data?.enterprise?.advanced_features_config;
+        const res = await readEnterpriseConfig(cleanTenantId);
+        const entObj = res.data?.enterprise;
+        if (res.ok && entObj && typeof entObj.description === 'string') {
+          const syncedDesc = entObj.description.trim();
+          await SafeSecureStore.setItemAsync(`enterprise_desc_${cleanTenantId}`, syncedDesc);
+          await SafeSecureStore.setItemAsync(STORAGE_KEYS.ENTERPRISE_DESCRIPTION, syncedDesc);
+          await keystoreConfigVault.setTenantMeta(cleanTenantId, {
+            ...(entObj.name ? { name: String(entObj.name) } : {}),
+            description: syncedDesc,
+          });
+          DeviceEventEmitter.emit('onEnterpriseProfileUpdated', {
+            enterpriseBlindId: cleanTenantId,
+            name: entObj.name ? String(entObj.name) : undefined,
+            description: syncedDesc,
+          });
+        }
+        const rawCfg = entObj?.advanced_features_config;
         if (res.ok && rawCfg) {
           const remoteConfig = typeof rawCfg === 'string' ? JSON.parse(rawCfg) : rawCfg;
           if (remoteConfig && typeof remoteConfig === 'object' && Object.keys(remoteConfig).length > 0) {
@@ -468,24 +579,26 @@ export const helpDeskLicenseService = {
     return mergeAdvancedFeaturesConfig(DEFAULT_ADVANCED_FEATURES_CONFIG);
   },
 
-  async updateAdvancedFeaturesConfig(
+  async updateAdvancedFeaturesConfig(enterpriseBlindId: string, config: AdvancedFeaturesConfig): Promise<boolean> {
+    return (await this.saveAdvancedFeaturesConfig(enterpriseBlindId, config)) === 'saved';
+  },
+
+  /** `forbidden`: the server accepts these settings only from the Global Admin of the enterprise. */
+  async saveAdvancedFeaturesConfig(
     enterpriseBlindId: string,
     config: AdvancedFeaturesConfig
-  ): Promise<boolean> {
+  ): Promise<'saved' | 'forbidden' | 'failed'> {
     try {
       const cleanTenantId = await this.resolveEnterpriseBlindIdForLicense(enterpriseBlindId);
       const normalized = mergeAdvancedFeaturesConfig(config);
       const configJson = JSON.stringify(normalized);
 
       if (cleanTenantId && cleanTenantId !== 'default') {
-        const res = await signedApiFetch<any>('/api/enterprises/config', {
-          method: 'POST',
-          body: {
-            enterprise_blind_id: cleanTenantId,
-            advanced_features_config: normalized,
-          },
+        const res = await writeEnterprise('/api/enterprises/config', {
+          enterprise_blind_id: cleanTenantId,
+          advanced_features_config: normalized,
         });
-        if (!res.ok) return false;
+        if (!res.ok) return res.status === 403 ? 'forbidden' : 'failed';
       }
 
       await SafeSecureStore.setItemAsync(`advanced_config_${cleanTenantId}`, configJson);
@@ -497,10 +610,10 @@ export const helpDeskLicenseService = {
         enterpriseBlindId: cleanTenantId,
         config: normalized,
       });
-      return true;
+      return 'saved';
     } catch (e) {
-      console.warn('[HelpDeskLicenseService] updateAdvancedFeaturesConfig error:', e);
-      return false;
+      console.warn('[HelpDeskLicenseService] saveAdvancedFeaturesConfig error:', e);
+      return 'failed';
     }
   },
 
@@ -628,7 +741,7 @@ export const helpDeskLicenseService = {
 
   async getTenantLoginSettings(
     enterpriseBlindId?: string | null
-  ): Promise<{ allowNameEntry: boolean; loginIssueEnabled: boolean }> {
+  ): Promise<{ allowNameEntry: boolean; transferBlocked: boolean; loginIssueEnabled: boolean }> {
     try {
       const ent =
         enterpriseBlindId && enterpriseBlindId !== 'default'
@@ -636,20 +749,21 @@ export const helpDeskLicenseService = {
           : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
             (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
             'default';
-      const rawName = await SafeSecureStore.getItemAsync(`tenant_allow_name_entry_${ent}`);
+      // Set by the Global Admin for the whole enterprise, so it comes with the other enterprise settings
+      const { allowNameEntry } = await this.getAdvancedFeaturesConfig(ent, false);
       const rawIssue = await SafeSecureStore.getItemAsync(`tenant_login_issue_${ent}`);
       return {
-        allowNameEntry: rawName === null ? true : rawName === 'true',
+        allowNameEntry: allowNameEntry === true,
+        transferBlocked: allowNameEntry === false,
         loginIssueEnabled: rawIssue === null ? false : rawIssue === 'true',
       };
     } catch {
-      return { allowNameEntry: true, loginIssueEnabled: false };
+      return { allowNameEntry: false, transferBlocked: false, loginIssueEnabled: false };
     }
   },
 
   async setTenantLoginSettings(
     enterpriseBlindId: string | null | undefined,
-    allowNameEntry: boolean,
     loginIssueEnabled: boolean
   ): Promise<void> {
     try {
@@ -659,7 +773,6 @@ export const helpDeskLicenseService = {
           : (await SafeSecureStore.getItemAsync(STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID)) ||
             (await SafeSecureStore.getItemAsync(STORAGE_KEYS.USER_ORG_BLIND_ID)) ||
             'default';
-      await SafeSecureStore.setItemAsync(`tenant_allow_name_entry_${ent}`, String(allowNameEntry));
       await SafeSecureStore.setItemAsync(`tenant_login_issue_${ent}`, String(loginIssueEnabled));
     } catch (e) {
       console.warn('[HelpDeskLicenseService] setTenantLoginSettings error:', e);
@@ -674,30 +787,21 @@ export const helpDeskLicenseService = {
     _maxUses: number = 1,
     orgId: string = 'default',
     appId: string = 'whitedesk',
-    invitedAlias?: string
+    invitedAlias?: string,
+    categories: string[] = ['all']
   ): Promise<{ success: boolean; hash?: string; expiresAt?: number; message?: string }> {
-    try {
-      const res = await signedApiFetch<any>('/api/codes/create', {
-        method: 'POST',
-        body: {
-          type: 'admin',
-          tenant_blind_id: enterpriseBlindId,
-          org_id: orgId || 'default',
-          app_id: appId || 'whitedesk',
-          invited_alias: invitedAlias,
-          max_uses: 1,
-        },
-      });
-      if (!res.ok || !res.data?.hash) {
-        return {
-          success: false,
-          message: res.error || i18nService.t('license_service.hash_generation_failed'),
-        };
-      }
-      return { success: true, hash: String(res.data.hash), expiresAt: Number(res.data.expiresAt || 0) };
-    } catch (e: any) {
-      return { success: false, message: e?.message || i18nService.t('license_service.hash_generation_failed') };
-    }
+    return requestServerCode(
+      'admin',
+      enterpriseBlindId,
+      {
+        unit_id: orgId || 'default',
+        app_id: appId || 'whitedesk',
+        categories: Array.isArray(categories) && categories.length > 0 ? categories : ['all'],
+        invited_alias: invitedAlias && invitedAlias.trim() ? invitedAlias.trim() : undefined,
+        max_uses: 1,
+      },
+      'license_service.hash_generation_failed'
+    );
   },
 
   /**
@@ -709,27 +813,16 @@ export const helpDeskLicenseService = {
     orgId: string = 'default',
     appId: string = 'whitedesk'
   ): Promise<{ success: boolean; hash?: string; expiresAt?: number; message?: string }> {
-    try {
-      const res = await signedApiFetch<any>('/api/codes/create', {
-        method: 'POST',
-        body: {
-          type: 'user',
-          tenant_blind_id: enterpriseBlindId,
-          org_id: orgId || 'default',
-          app_id: appId || 'whitedesk',
-          max_uses: Math.max(1, Number(maxUses || 25)),
-        },
-      });
-      if (!res.ok || !res.data?.hash) {
-        return {
-          success: false,
-          message: res.error || i18nService.t('license_service.hash_generation_failed'),
-        };
-      }
-      return { success: true, hash: String(res.data.hash), expiresAt: Number(res.data.expiresAt || 0) };
-    } catch (e: any) {
-      return { success: false, message: e?.message || i18nService.t('license_service.hash_generation_failed') };
-    }
+    return requestServerCode(
+      'user',
+      enterpriseBlindId,
+      {
+        unit_id: orgId || 'default',
+        app_id: appId || 'whitedesk',
+        max_uses: Math.max(1, Math.min(10000, Math.floor(Number(maxUses || 25)))),
+      },
+      'license_service.hash_generation_failed'
+    );
   },
 
   /**
@@ -738,30 +831,16 @@ export const helpDeskLicenseService = {
   async generateNewGlobalAdminHash(
     enterpriseBlindId: string
   ): Promise<{ success: boolean; hash?: string; expiresAt?: number; message?: string }> {
-    try {
-      const res = await signedApiFetch<any>('/api/codes/create', {
-        method: 'POST',
-        body: {
-          type: 'global_admin',
-          tenant_blind_id: enterpriseBlindId,
-          org_id: 'default',
-          app_id: 'all',
-          max_uses: 1,
-        },
-      });
-      if (!res.ok || !res.data?.hash) {
-        return {
-          success: false,
-          message: res.error || i18nService.t('license_service.global_admin_hash_failed'),
-        };
-      }
-      return { success: true, hash: String(res.data.hash), expiresAt: Number(res.data.expiresAt || 0) };
-    } catch (e: any) {
-      return { success: false, message: e?.message || i18nService.t('license_service.global_admin_hash_failed') };
-    }
+    return requestServerCode(
+      'global_admin',
+      enterpriseBlindId,
+      { unit_id: 'default', app_id: 'all', max_uses: 1 },
+      'license_service.global_admin_hash_failed'
+    );
   },
 
-  async getTenantStats(enterpriseBlindId: string): Promise<{ adminCount: number; userCount: number }> {
+  /** Null when the numbers could not be read, so a screen never shows a wrong 0. */
+  async getTenantStats(enterpriseBlindId: string): Promise<{ adminCount: number; userCount: number } | null> {
     try {
       const res = await signedApiFetch<any>(
         `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(enterpriseBlindId)}`
@@ -772,9 +851,9 @@ export const helpDeskLicenseService = {
           userCount: Number(res.data.stats.user_count || 0),
         };
       }
-      return { adminCount: 0, userCount: 0 };
+      return null;
     } catch {
-      return { adminCount: 0, userCount: 0 };
+      return null;
     }
   },
 
@@ -839,9 +918,7 @@ export const helpDeskLicenseService = {
     const rawId = (enterpriseBlindId || 'default').trim();
     const cleanId = await this.resolveEnterpriseBlindIdForLicense(rawId);
     try {
-      const res = await signedApiFetch<any>(
-        `/api/enterprises/config?enterprise_blind_id=${encodeURIComponent(cleanId)}`
-      );
+      const res = await readEnterpriseConfig(cleanId);
       const r = res.data?.enterprise;
       if (res.ok && r) {
         let features: string[] = [];
@@ -894,6 +971,21 @@ export const helpDeskLicenseService = {
           fileTransferLimitMb: attachmentLimits.fileTransferLimitMb,
           noAttachmentLimit: attachmentLimits.noAttachmentLimit,
         });
+
+        if (typeof r.description === 'string') {
+          const syncedDesc = r.description.trim();
+          await SafeSecureStore.setItemAsync(`enterprise_desc_${cleanId}`, syncedDesc);
+          await SafeSecureStore.setItemAsync(STORAGE_KEYS.ENTERPRISE_DESCRIPTION, syncedDesc);
+          await keystoreConfigVault.setTenantMeta(cleanId, {
+            ...(r.name ? { name: String(r.name) } : {}),
+            description: syncedDesc,
+          });
+          DeviceEventEmitter.emit('onEnterpriseProfileUpdated', {
+            enterpriseBlindId: cleanId,
+            name: r.name ? String(r.name) : undefined,
+            description: syncedDesc,
+          });
+        }
 
         await keystoreConfigVault.setTenantLicense(cleanId, computed);
         if (rawId && rawId !== cleanId) {
@@ -1106,13 +1198,10 @@ export const helpDeskLicenseService = {
     const rawId = (enterpriseBlindId || 'default').trim();
     const cleanId = await this.resolveEnterpriseBlindIdForLicense(rawId);
     try {
-      const res = await signedApiFetch<any>('/api/enterprises/license', {
-        method: 'POST',
-        body: {
-          enterprise_blind_id: cleanId,
-          plan_id: targetPlanId,
-          billing_cycle: billingCycle,
-        },
+      const res = await writeEnterprise('/api/enterprises/license', {
+        enterprise_blind_id: cleanId,
+        plan_id: targetPlanId,
+        billing_cycle: billingCycle,
       });
       if (!res.ok) {
         return {

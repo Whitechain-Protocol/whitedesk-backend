@@ -31,8 +31,8 @@ export interface SdkIntegrationModalProps {
   onClose: () => void;
   enterpriseName: string;
   enterpriseBlindId: string;
-  orgs?: Array<{ org_id: string; name: string }>;
-  bridges?: Array<{ id: number; bridge_key: string; org_id: string | null; app_name: string; created_at: number }>;
+  orgs?: Array<{ unit_id: string; name: string }>;
+  bridges?: Array<{ id: number; bridge_key: string; unit_id: string | null; app_name: string; created_at: number }>;
   onCreateBridge?: (orgId: string | null, appName: string) => Promise<{ success: boolean; bridgeKey: string }>;
   onRevokeBridge?: (bridgeKeyOrAppId: string) => Promise<boolean>;
 }
@@ -49,8 +49,8 @@ export function SdkIntegrationModal({
 }: SdkIntegrationModalProps) {
   const { t } = useTranslation();
 
-  const [localOrgs, setLocalOrgs] = useState<Array<{ org_id: string; name: string }>>(orgs || []);
-  const [localBridges, setLocalBridges] = useState<Array<{ id: number; bridge_key: string; org_id: string | null; app_name: string; created_at: number }>>(bridges || []);
+  const [localOrgs, setLocalOrgs] = useState<Array<{ unit_id: string; name: string }>>(orgs || []);
+  const [localBridges, setLocalBridges] = useState<Array<{ id: number; bridge_key: string; unit_id: string | null; app_name: string; created_at: number }>>(bridges || []);
 
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [appNameInput, setAppNameInput] = useState('');
@@ -70,7 +70,7 @@ export function SdkIntegrationModal({
         helpDeskService.getOrgsList(enterpriseBlindId),
         helpDeskService.getSdkBridges(enterpriseBlindId),
       ]);
-      setLocalOrgs(fetchedOrgs.map((o: any) => ({ org_id: o.org_id, name: o.name })));
+      setLocalOrgs(fetchedOrgs.map((o: any) => ({ unit_id: o.unit_id, name: o.name })));
       setLocalBridges(fetchedBridges);
     } catch (e) {
       console.warn('[SdkIntegrationModal] loadData error:', e);
@@ -187,12 +187,12 @@ export function SdkIntegrationModal({
 
                 {/* Tanımlı Organizasyonlar */}
                 {localOrgs.map(org => {
-                  const isActive = selectedOrgId === org.org_id;
+                  const isActive = selectedOrgId === org.unit_id;
                   return (
                     <TouchableOpacity
-                      key={`sdk_org_${org.org_id}`}
+                      key={`sdk_org_${org.unit_id}`}
                       style={[styles.orgChip, isActive && styles.orgChipActive]}
-                      onPress={() => setSelectedOrgId(org.org_id)}
+                      onPress={() => setSelectedOrgId(org.unit_id)}
                       activeOpacity={0.8}
                     >
                       <Layers size={14} color={isActive ? '#2563EB' : '#64748B'} style={{ marginRight: 6 }} />
@@ -274,7 +274,7 @@ export function SdkIntegrationModal({
               <View style={[styles.fieldSection, { marginTop: 24 }]}>
                 <Text style={styles.fieldLabel}>{t('integration.active_bridges_label', { count: localBridges.length })}</Text>
                 {localBridges.map(br => {
-                  const targetOrg = localOrgs.find(o => o.org_id === br.org_id);
+                  const targetOrg = localOrgs.find(o => o.unit_id === br.unit_id);
                   return (
                     <View key={`br_${br.id}`} style={styles.bridgeCard}>
                       <View style={{ flex: 1 }}>

@@ -6,9 +6,9 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
+import { AppAlert } from '../../../../services/appAlert';
 import {
   X,
   Check,
@@ -95,13 +95,14 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({
           ? t('license.modal.cycle_annual')
           : t('license.modal.cycle_monthly');
 
-        Alert.alert(
+        AppAlert.alert(
           t('license.modal.updated_title'),
           t('license.modal.updated_desc', { planName: res.license.planName, cycle: cycleLabel })
         );
       }
     } catch (e: any) {
-      Alert.alert(t('common.error'), e?.message || t('license.modal.update_error'));
+      console.warn('[LicenseModal] action failed:', e);
+      AppAlert.alert(t('common.error'), t('license.modal.update_error'));
     } finally {
       setIsUpdating(false);
     }

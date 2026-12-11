@@ -1,5 +1,6 @@
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { apiClient, relayClient } from '../apiClient';
+import { resolveSignedAttachment } from '../relayClient';
 import { keystoreTicketVault } from '../keystoreTicketVault';
 import { keystoreConfigVault } from '../keystoreConfigVault';
 import { vaultKeyManager } from '../vaultEngine/vaultKeys';
@@ -10,6 +11,10 @@ import { CryptoService } from '../cryptoService';
 import { HelpDeskMessage, HelpDeskTicket } from './types';
 import { helpDeskAuthService } from './helpDeskAuthService';
 import { i18nService } from '../i18nService';
+import { normalizeLegacyUnitFields } from './legacyUnitNaming';
+import { ticketOutbox } from './ticketOutbox';
+import { mergeTicketMessages, unpackTicketHistory } from './ticketHistoryPackage';
+import { applyTicketLifecycleNotice, applyTicketMovedNotice, notifyTicketCounterparties, setStatusFields } from './ticketLifecycleSync';
 
 export interface RelayAuthDelegate {
   getAdminRole: (ownWhiteId: string) => Promise<'founder' | 'global_admin' | 'admin' | 'none'>;
@@ -185,27 +190,36 @@ export const helpDeskRelayService = {
             if (WhiteDeskCrypto.generateBlindId(item.sender_blind_id || '') === ownBlindId) {
               continue;
             }
+            if (item._undelivered) {
+              await ticketOutbox.expired(item.ticket_id, String(item.id).replace(/^und_/, ''));
+              await apiClient.confirmRelayAck(item.id, null, ownBlindId);
+              hasChanges = true;
+              continue;
+            }
             if ((item as any)._decryptFailed) {
               console.warn('[helpDeskRelayService] Skipping ACK for item with failed E2EE decryption:', item.id);
               continue;
             }
             let payloadData: any = null;
             try {
-              payloadData = JSON.parse(item.encrypted_payload);
+              payloadData = normalizeLegacyUnitFields(JSON.parse(item.encrypted_payload));
             } catch {
               payloadData = { message: item.encrypted_payload };
             }
 
             // A) BİLET BAŞLIĞI VE İLK MESAJI
             if (payloadData.type === 'ticket_header' && payloadData.ticket) {
-              const r2Key = item.attachment_r2_key || payloadData.ticket?.attachment_r2_key || payloadData.initial_message?.attachment_r2_key;
+              const { r2Key, fileKeyHex } = resolveSignedAttachment(
+                item,
+                payloadData.ticket?.attachment_r2_key || payloadData.initial_message?.attachment_r2_key
+              );
               let downloadedBase64: string | null = null;
               if (r2Key) {
                 if (item._spooled_r2_base64) {
                   downloadedBase64 = relayClient.decryptSpooledR2Base64(item._spooled_r2_base64, {
                     senderBlindId: item.sender_blind_id,
                     recipientBlindId: item.recipient_blind_id,
-                    fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
+                    fileKeyHex,
                   });
                 } else {
                   try {
@@ -213,7 +227,7 @@ export const helpDeskRelayService = {
                     downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
                       senderBlindId: item.sender_blind_id,
                       recipientBlindId: item.recipient_blind_id,
-                      fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
+                      fileKeyHex,
                     });
                   } catch (r2Err) {
                     console.warn('[helpDeskRelayService] Failed to download R2 attachment:', r2Err);
@@ -223,6 +237,13 @@ export const helpDeskRelayService = {
                   console.warn('[helpDeskRelayService] Ticket R2 attachment download/decrypt failed — skipping ACK:', item.id);
                   continue;
                 }
+              }
+
+              // A ticket that moved to this admin brings its whole conversation; the file then holds all attachments
+              const history: HelpDeskMessage[] | null = Array.isArray(payloadData.messages) ? payloadData.messages : null;
+              if (history) {
+                await mergeTicketMessages(payloadData.ticket.id, unpackTicketHistory(history, downloadedBase64));
+                downloadedBase64 = null;
               }
 
               const attData = downloadedBase64 || payloadData.initial_message?.attachment_data || payloadData.ticket?.attachment_data || null;
@@ -268,6 +289,16 @@ export const helpDeskRelayService = {
                 payloadData.initial_message.attachments = attachmentsList;
               }
 
+              // Shared out from the pool by the server: from now on this admin's ticket
+              const cameFromPool =
+                isAdmin &&
+                String(item.recipient_blind_id || '').toLowerCase() === ownBlindId.toLowerCase() &&
+                (payloadData.ticket.assigned_admin_blind_id || 'unassigned') === 'unassigned';
+              if (cameFromPool) {
+                payloadData.ticket.assigned_admin_blind_id = ownBlindId;
+                payloadData.ticket.assigned_at = Date.now();
+              }
+
               const assignedAdminBlind = WhiteDeskCrypto.generateBlindId(payloadData.ticket?.assigned_admin_blind_id || '');
               const isAssignedToMe = Boolean(assignedAdminBlind && assignedAdminBlind === ownBlindId);
               if (isPrivilegedMonitor && !isAssignedToMe) {
@@ -282,19 +313,33 @@ export const helpDeskRelayService = {
               if (payloadData.initial_message) {
                 await keystoreTicketVault.appendMessage(payloadData.ticket.id, payloadData.initial_message);
               }
+              if (cameFromPool) {
+                // The owner writes to this admin from now on
+                await notifyTicketCounterparties(
+                  payloadData.ticket,
+                  ownWhiteId,
+                  {
+                    type: 'ticket_status_update',
+                    ticket_id: payloadData.ticket.id,
+                    status: payloadData.ticket.status,
+                    assigned_admin_blind_id: ownBlindId,
+                  },
+                  'taken_over'
+                ).catch(() => false);
+              }
               hasChanges = true;
             }
             // B) BİLET YANITI
             else if (payloadData.type === 'ticket_reply') {
               const ticketId = payloadData.ticket_id || item.ticket_id;
-              const r2Key = item.attachment_r2_key || payloadData.message?.attachment_r2_key;
+              const { r2Key, fileKeyHex } = resolveSignedAttachment(item, payloadData.message?.attachment_r2_key);
               let downloadedBase64: string | null = null;
               if (r2Key && payloadData.message) {
                 if (item._spooled_r2_base64) {
                   downloadedBase64 = relayClient.decryptSpooledR2Base64(item._spooled_r2_base64, {
                     senderBlindId: item.sender_blind_id,
                     recipientBlindId: item.recipient_blind_id,
-                    fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
+                    fileKeyHex,
                   });
                 } else {
                   try {
@@ -302,7 +347,7 @@ export const helpDeskRelayService = {
                     downloadedBase64 = await apiClient.fetchRelayAttachment(r2Key, {
                       senderBlindId: item.sender_blind_id,
                       recipientBlindId: item.recipient_blind_id,
-                      fileKeyHex: (item as any)._attachmentKeys?.[r2Key],
+                      fileKeyHex,
                     });
                   } catch (r2Err) {
                     console.warn('[helpDeskRelayService] Failed to download reply R2 attachment:', r2Err);
@@ -355,9 +400,10 @@ export const helpDeskRelayService = {
               const tickets = await keystoreTicketVault.getTickets();
               const target = tickets.find(t => t.id === ticketId);
               if (target) {
-                target.status = payloadData.status || target.status;
+                const isNote = payloadData.message?.is_internal || payloadData.message?.is_whisper;
+                if (payloadData.status && !isNote) setStatusFields(target, payloadData.status, Date.now());
                 target.updated_at = payloadData.updated_at || Date.now();
-                if (payloadData.message?.is_admin) {
+                if (payloadData.message?.is_admin && !isNote) {
                   target.last_admin_reply_at = payloadData.updated_at || Date.now();
                 }
                 if (payloadData.message) {
@@ -449,24 +495,31 @@ export const helpDeskRelayService = {
               }
               hasChanges = true;
             }
-            // C) DURUM GÜNCELLEMESİ (Çözüldü / Kapatıldı)
-            else if (payloadData.type === 'ticket_status_update') {
-              const ticketId = payloadData.ticket_id || item.ticket_id;
-              const tickets = await keystoreTicketVault.getTickets();
-              const target = tickets.find(t => t.id === ticketId);
-              if (target) {
-                target.status = payloadData.status || target.status;
-                target.updated_at = Date.now();
-                if (payloadData.resolution_note) target.resolution_note = payloadData.resolution_note;
-                await keystoreTicketVault.upsertTicket(target);
-                hasChanges = true;
-              }
+            // C) DURUM / SİLME BİLDİRİMLERİ (yalnızca bilet sahibinden veya kuruluşun yöneticisinden kabul edilir)
+            else if (
+              payloadData.type === 'ticket_status_update' ||
+              payloadData.type === 'ticket_delete' ||
+              payloadData.type === 'ticket_deletion_started' ||
+              payloadData.type === 'ticket_deletion_canceled' ||
+              payloadData.type === 'ticket_receipt_signed' ||
+              payloadData.type === 'ticket_message_edited'
+            ) {
+              const outcome = await applyTicketLifecycleNotice(
+                { ...payloadData, ticket_id: payloadData.ticket_id || item.ticket_id },
+                item.sender_blind_id || '',
+                ownWhiteId
+              );
+              if (outcome === 'retry') continue;
+              if (outcome === 'changed') hasChanges = true;
             }
-            // D) BİLET SİLME
-            else if (payloadData.type === 'ticket_delete') {
-              const ticketId = payloadData.ticket_id || item.ticket_id;
-              await keystoreTicketVault.deleteTicket(ticketId);
-              hasChanges = true;
+            // C2) YANIT SÜRESİ DOLDU: bilet sıradaki yöneticiye geçti
+            else if (payloadData.type === 'ticket_moved') {
+              const outcome = await applyTicketMovedNotice(
+                { ...payloadData, ticket_id: item.ticket_id },
+                item.sender_blind_id || '',
+                ownWhiteId
+              );
+              if (outcome === 'changed') hasChanges = true;
             }
             // D2) UZAK MASAÜSTÜ DAVET SİNYALİ (0-Polling anlık tetikleyici)
             else if (payloadData.type === 'rd_invite_signal') {
@@ -497,9 +550,22 @@ export const helpDeskRelayService = {
               incomingTicket.transfer_sender_alias = payloadData.sender_alias || i18nService.t('helpdesk.admin_role_short');
               incomingTicket.transfer_target_blind_id = ownBlindId;
               incomingTicket.transfer_note = payloadData.transfer_note || null;
+              const { r2Key, fileKeyHex } = resolveSignedAttachment(item);
+              let files: string | null = null;
+              if (r2Key) {
+                files = await apiClient.fetchRelayAttachment(r2Key, {
+                  senderBlindId: item.sender_blind_id,
+                  recipientBlindId: item.recipient_blind_id,
+                  fileKeyHex,
+                });
+                if (!files) {
+                  console.warn('[helpDeskRelayService] Files of the transferred ticket not available yet — skipping ACK:', item.id);
+                  continue;
+                }
+              }
               await keystoreTicketVault.upsertTicket(incomingTicket);
               if (Array.isArray(payloadData.messages) && payloadData.messages.length > 0) {
-                await keystoreTicketVault.saveMessages(ticketId, payloadData.messages);
+                await mergeTicketMessages(ticketId, unpackTicketHistory(payloadData.messages, files));
               }
               hasChanges = true;
             }
@@ -625,6 +691,8 @@ export const helpDeskRelayService = {
     } catch (err) {
       console.warn('[helpDeskRelayService] syncRelayInbox error:', err);
     }
+    await helpDeskAuthService.sendUnsentAlias();
+    if (await ticketOutbox.flush().catch(() => false)) hasChanges = true;
     return hasChanges;
   },
 };

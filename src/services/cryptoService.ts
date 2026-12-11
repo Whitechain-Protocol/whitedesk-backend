@@ -7,7 +7,6 @@ import {
   utf8ToBytes,
   bytesToHex,
   hexToBytes,
-  concatBytes,
 } from '@noble/ciphers/utils.js';
 import { generateMnemonic, entropyToMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
@@ -44,6 +43,8 @@ const SECURE_STORE_KEYS = {
   IS_REGISTERED: 'inwhite_is_registered',
   PRIVATE_KEY: 'inwhite_private_key',
   PUBLIC_KEY: 'inwhite_public_key',
+  /** Blind id whose 12 words the person has proven to have written down. */
+  RECOVERY_SAVED_FOR: 'whitedesk_recovery_saved_for',
 };
 
 export interface CryptoIdentity {
@@ -148,6 +149,8 @@ export const CryptoService = {
       SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.WHITE_ID, blindId),
       SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.OWN_WHITE_ID, blindId),
       SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.IS_REGISTERED, 'true'),
+      // Both callers come here after the person typed the words
+      SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.RECOVERY_SAVED_FOR, blindId),
     ]);
     syncNativeAndroidIdentityKey(privateKeyHex, publicKeyHex, blindId);
   },
@@ -266,6 +269,16 @@ export const CryptoService = {
     return await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.MNEMONIC);
   },
 
+  async isRecoverySaved(): Promise<boolean> {
+    const { blindId } = await this.ensureDeviceIdentity();
+    return (await SafeSecureStore.getItemAsync(SECURE_STORE_KEYS.RECOVERY_SAVED_FOR)) === blindId;
+  },
+
+  async markRecoverySaved(): Promise<void> {
+    const { blindId } = await this.ensureDeviceIdentity();
+    await SafeSecureStore.setItemAsync(SECURE_STORE_KEYS.RECOVERY_SAVED_FOR, blindId);
+  },
+
   async ensureKeyPair(): Promise<{ publicKeyHex: string }> {
     const id = await this.ensureDeviceIdentity();
     return { publicKeyHex: id.publicKeyHex };
@@ -281,6 +294,7 @@ export const CryptoService = {
       SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.IS_REGISTERED),
       SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.PRIVATE_KEY),
       SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.PUBLIC_KEY),
+      SafeSecureStore.deleteItemAsync(SECURE_STORE_KEYS.RECOVERY_SAVED_FOR),
       SafeSecureStore.deleteItemAsync('user_avatar'),
     ]);
   },
@@ -305,28 +319,8 @@ export const CryptoService = {
   },
 
   /* ------------------------------------------------------------------ */
-  /* Merkle Root & Digital Signatures (Proof of Integrity)              */
+  /* Digital Signatures                                                 */
   /* ------------------------------------------------------------------ */
-
-  calculateMerkleRoot(hashes: string[]): string {
-    if (!hashes || hashes.length === 0) {
-      return toHex(sha256(utf8ToBytes('empty_ticket')));
-    }
-    let currentLevel = hashes.map((h) => fromHex(h.replace(/^0x/i, '')));
-
-    while (currentLevel.length > 1) {
-      const nextLevel: Uint8Array[] = [];
-      for (let i = 0; i < currentLevel.length; i += 2) {
-        if (i + 1 < currentLevel.length) {
-          nextLevel.push(sha256(concatBytes(currentLevel[i], currentLevel[i + 1])));
-        } else {
-          nextLevel.push(sha256(concatBytes(currentLevel[i], currentLevel[i])));
-        }
-      }
-      currentLevel = nextLevel;
-    }
-    return toHex(currentLevel[0]);
-  },
 
   async signData(data: string): Promise<string> {
     const id = await this.ensureDeviceIdentity();
@@ -350,46 +344,6 @@ export const CryptoService = {
       return p256.verify(sigBytes, msgHash, pubBytes, { prehash: false } as any) === true;
     } catch {
       return false;
-    }
-  },
-
-  async generateProofOfIntegrityReceipt(params: {
-    ticketId: string;
-    tenantBlindId: string;
-    clientBlindId: string;
-    messageHashes: string[];
-    adminSig?: string;
-  }): Promise<{ receiptJson: string; receiptObject: any }> {
-    const merkleRoot = this.calculateMerkleRoot(params.messageHashes);
-    const resolvedAt = new Date().toISOString();
-    const clientSig = await this.signData(merkleRoot);
-    const receiptId = `rec_${params.ticketId.substring(0, 8)}_${Date.now().toString(36)}`;
-
-    const receiptObject = {
-      receiptId,
-      ticketId: params.ticketId,
-      tenantBlindId: params.tenantBlindId,
-      clientBlindId: params.clientBlindId,
-      resolvedAt,
-      merkleRoot,
-      signatures: {
-        adminSig: params.adminSig || clientSig,
-        clientSig,
-      },
-    };
-
-    return {
-      receiptJson: JSON.stringify(receiptObject, null, 2),
-      receiptObject,
-    };
-  },
-
-  async destroyTicketSessionKey(ticketId: string): Promise<void> {
-    try {
-      await SafeSecureStore.deleteItemAsync(`ticket_session_key_${ticketId}`);
-      await SafeSecureStore.deleteItemAsync(`ticket_chat_key_${ticketId}`);
-    } catch (e) {
-      console.warn('[CryptoService] destroyTicketSessionKey error:', e);
     }
   },
 };

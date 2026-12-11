@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { Alert } from 'react-native';
+import { AppAlert } from '../../../services/appAlert';
 import { 
   helpDeskService, 
   AdminEntry, 
@@ -18,7 +18,6 @@ export interface UseHelpDeskConsoleDataProps {
   setActiveEnterpriseBlindId: (id: string) => void;
   setIsFounder: (val: boolean) => void;
   setIsMasterAdmin: (val: boolean) => void;
-  setTenantStats: React.Dispatch<React.SetStateAction<{ adminCount: number; userCount: number }>>;
   setAdminsList: React.Dispatch<React.SetStateAction<AdminEntry[]>>;
   setAppsList: React.Dispatch<React.SetStateAction<AppCatEntry[]>>;
   setOrgsList: React.Dispatch<React.SetStateAction<OrgEntry[]>>;
@@ -39,7 +38,6 @@ export function useHelpDeskConsoleData({
   setActiveEnterpriseBlindId,
   setIsFounder,
   setIsMasterAdmin,
-  setTenantStats,
   setAdminsList,
   setAppsList,
   setOrgsList,
@@ -100,10 +98,6 @@ export function useHelpDeskConsoleData({
 
       if (effectiveTenant && effectiveTenant !== 'all') {
         setActiveEnterpriseBlindId(effectiveTenant);
-        try {
-          const stats = await helpDeskService.getTenantStats(effectiveTenant);
-          setTenantStats(stats);
-        } catch {}
       }
 
       let effectiveAdmins = [...admins];
@@ -116,7 +110,7 @@ export function useHelpDeskConsoleData({
           enterprise_blind_id: 'blind_11fcac28453c3eaa3a06a5db6caf4ca1',
           enterprise_name: BRAND.enterprise,
           is_active: true,
-          org_id: 'all',
+          unit_id: 'all',
           app_id: 'all',
           created_at: 0,
         };
@@ -145,7 +139,7 @@ export function useHelpDeskConsoleData({
       const sortedAdmins = [...uniqueAdmins].sort((a, b) => {
         const getRank = (adm: AdminEntry) => {
           if (adm.role === 'founder' || adm.role === 'master' || (adm.alias && adm.alias.toLowerCase().trim() === 'thewhite')) return 0;
-          if (adm.role === 'global_admin' || (adm.alias && (adm.alias.toLowerCase().includes('whitecosmos') || adm.alias.toLowerCase().includes('global admin') || adm.alias.toLowerCase().includes('küresel yönetici') || adm.alias.toLowerCase().includes('genel yönetici')))) return 1;
+          if (adm.role === 'global_admin' || (adm.alias && (adm.alias.toLowerCase().includes('global admin') || adm.alias.toLowerCase().includes('küresel yönetici') || adm.alias.toLowerCase().includes('genel yönetici')))) return 1;
           return 2;
         };
         const rankDiff = getRank(a) - getRank(b);
@@ -174,14 +168,14 @@ export function useHelpDeskConsoleData({
 
       // Auto-align org selection
       if (orgs.length > 0) {
-        setSelectedOrgId(prev => (prev === '*' || orgs.some(o => o.org_id === prev) ? prev : orgs[0].org_id));
+        setSelectedOrgId(prev => (prev === '*' || orgs.some(o => o.unit_id === prev) ? prev : orgs[0].unit_id));
       } else {
         setSelectedOrgId('*');
       }
     } catch (e) {
       console.warn('[HelpDesk] loadConsoleData error:', e);
     }
-  }, [selectedTenantBlindId, activeEnterpriseBlindId, setIsFounder, setIsMasterAdmin, setActiveEnterpriseBlindId, setTenantStats, setAdminsList, setAppsList, setOrgsList, setAllSystemOrgs, setSelectedAdminId, setSelectedAppId, setSelectedOrgId]);
+  }, [selectedTenantBlindId, activeEnterpriseBlindId, setIsFounder, setIsMasterAdmin, setActiveEnterpriseBlindId, setAdminsList, setAppsList, setOrgsList, setAllSystemOrgs, setSelectedAdminId, setSelectedAppId, setSelectedOrgId]);
 
   // Real-time Ephemeral Cloudflare Durable Object Auth & Poison Pill Listener
   useEffect(() => {
@@ -191,17 +185,20 @@ export function useHelpDeskConsoleData({
 
     const unsubscribe = ephemeralAuthService.addListener(async (action) => {
       if (action.action === 'REVOKE') {
-        Alert.alert(
+        AppAlert.alert(
           i18nService.t('helpdesk.authority_notice_title'),
           i18nService.t('helpdesk.authority_revoked_desc')
         );
         await loadData();
         await loadConsoleData();
+      } else if (action.action === 'REMOVED') {
+        setActiveEnterpriseBlindId('');
+        await loadData();
       } else if (action.action === 'PROMOTE') {
         const roleLabel = action.targetRole === 'global_admin'
           ? i18nService.t('helpdesk.role_global_admin')
           : i18nService.t('helpdesk.role_admin');
-        Alert.alert(
+        AppAlert.alert(
           i18nService.t('helpdesk.promotion_granted_title'),
           i18nService.t('helpdesk.promotion_granted_desc', { role: roleLabel })
         );

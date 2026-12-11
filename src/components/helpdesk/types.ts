@@ -31,6 +31,8 @@ export type CatalogItem = Record<string, string>;
 export type RemoteDesktopScope = 'in_app' | 'selected_window' | 'full_screen';
 
 export interface AdvancedFeaturesConfig {
+  /** Ad soyad: true = kuruluş zorunlu tutuyor, boş veya false = isteğe bağlı. */
+  allowNameEntry?: boolean;
   voiceCall: {
     enabled: boolean;
     policy: 'mutual_consent' | 'always_allow_vip' | 'disabled';
@@ -84,6 +86,7 @@ export interface AdvancedFeaturesConfig {
     maskSecrets: boolean;
   };
   buttonThemeId?: number;
+  corporateTheme?: Record<string, any>;
 }
 
 export const DEFAULT_ADVANCED_FEATURES_CONFIG: AdvancedFeaturesConfig = {
@@ -121,6 +124,14 @@ export const DEFAULT_ADVANCED_FEATURES_CONFIG: AdvancedFeaturesConfig = {
     enabled: true,
     autoDownloadReceipt: true,
     allowUserToggle: true,
+  },
+  closure: {
+    requireUserConfirmation: true,
+    autoCloseHours: 48,
+  },
+  rating: {
+    enabled: true,
+    allowInstantRating: true,
   },
   piiRedaction: {
     enabled: true,

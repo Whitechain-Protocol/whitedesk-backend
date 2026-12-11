@@ -9,8 +9,8 @@ import {
   ScrollView,
   FlatList,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { AppAlert } from '../../../../services/appAlert';
 import {
   Search,
   Database,
@@ -49,6 +49,7 @@ import {
   FDHFilterCriteria,
   FDHPostgresConfig,
 } from '../../../../services/harvest/fdhQueryService';
+import type { HarvestSummary } from '../../../../services/harvest/types';
 import { i18nService, useTranslation } from '../../../../services/i18nService';
 
 type MimeTint = { color: string; rgb: string; Icon: React.ComponentType<any> };
@@ -84,14 +85,12 @@ export interface FDHAuditModalProps {
   visible: boolean;
   onClose: () => void;
   language?: string;
-  defaultStoragePath?: string;
 }
 
 export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
   visible,
   onClose,
   language = 'tr',
-  defaultStoragePath,
 }) => {
   const { t } = useTranslation();
   const attScrollRefs = useRef<Record<string, ScrollView | null>>({});
@@ -99,8 +98,9 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
   // Source Selection
   const [sourceType, setSourceType] = useState<'sqlite' | 'postgres'>('sqlite');
 
-  // SQLite configuration
-  const [localPath, setLocalPath] = useState('');
+  // Harvests on this phone; each one is its own SQLite database
+  const [harvests, setHarvests] = useState<HarvestSummary[]>([]);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
 
   // PostgreSQL configuration
   const [pgEndpoint, setPgEndpoint] = useState('https://pg.whitex.one/api/v1');
@@ -122,33 +122,43 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
   // Active inspected ticket
   const [inspectedTicket, setInspectedTicket] = useState<FDHUnifiedTicket | null>(null);
 
-  // Initialize paths and load data on open
+  // Open the newest harvest
   useEffect(() => {
     if (visible) {
-      const p = defaultStoragePath || fdhQueryService.getDefaultLocalPath();
-      setLocalPath(p);
       setErrorMessage(null);
       setInspectedTicket(null);
       setSearchQuery('');
       setSelectedRole('all');
       setSelectedStatus('all');
       setOnlyWithAttachments(false);
-      handleLoadLocal(p);
+      setBatchInfo(null);
+      setRawTickets([]);
+      fdhQueryService
+        .listHarvests()
+        .then((list) => {
+          setHarvests(list);
+          if (list[0]) void handleLoadLocal(list[0].jobId);
+        })
+        .catch((err) => {
+          console.warn('[FDHAuditModal] Harvest list error:', err);
+          setErrorMessage(t('fdh.audit.local_load_error'));
+        });
     }
-  }, [visible, defaultStoragePath]);
+  }, [visible]);
 
-  // Load from SQLite / Local Manifest
-  const handleLoadLocal = async (path?: string) => {
+  const handleLoadLocal = async (jobId: string | null) => {
+    if (!jobId) return;
+    setActiveJobId(jobId);
     setIsLoading(true);
     setErrorMessage(null);
     setInspectedTicket(null);
     try {
-      const res = await fdhQueryService.loadLocalHarvest(path || localPath);
+      const res = await fdhQueryService.loadLocalHarvest(jobId);
       setBatchInfo(res.batch);
       setRawTickets(res.tickets);
     } catch (err: any) {
       console.warn('[FDHAuditModal] Local load error:', err);
-      setErrorMessage(err?.message || t('fdh.audit.local_load_error'));
+      setErrorMessage(t('fdh.audit.local_load_error'));
       setRawTickets([]);
       setBatchInfo(null);
     } finally {
@@ -156,10 +166,22 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
     }
   };
 
+  const handleOpenAttachment = async (attachmentId?: string) => {
+    if (!activeJobId || !attachmentId) return;
+    try {
+      if (!(await fdhQueryService.openAttachment(activeJobId, attachmentId))) {
+        AppAlert.alert(t('common.info'), t('fdh.audit.file_not_available'));
+      }
+    } catch (err) {
+      console.warn('[FDHAuditModal] Attachment error:', err);
+      AppAlert.alert(t('common.error'), t('fdh.audit.local_load_error'));
+    }
+  };
+
   // Load from PostgreSQL
   const handleLoadPostgres = async () => {
     if (!pgEndpoint.trim()) {
-      Alert.alert(t('fdh.audit.missing_info_title'), t('fdh.audit.missing_pg_url_desc'));
+      AppAlert.alert(t('fdh.audit.missing_info_title'), t('fdh.audit.missing_pg_url_desc'));
       return;
     }
     setIsLoading(true);
@@ -357,11 +379,11 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
 
                         {/* M3 MIME Tinted Ek Kutuları (Okuma Modu · Tek Satır + ... Kaydırma) */}
                         {(() => {
-                          const rawAtts: Array<{ name: string; mimeType?: string; type?: string }> = [];
+                          const rawAtts: Array<{ id?: string; name: string; mimeType?: string; type?: string }> = [];
                           const anyMsg = msg as any;
                           if (Array.isArray(anyMsg.attachments) && anyMsg.attachments.length > 0) {
                             anyMsg.attachments.forEach((a: any) => {
-                              if (a?.name) rawAtts.push({ name: a.name, mimeType: a.mimeType, type: a.type });
+                              if (a?.name) rawAtts.push({ id: a.id, name: a.name, mimeType: a.mimeType, type: a.type });
                             });
                           } else if (msg.attachmentName) {
                             rawAtts.push({ name: msg.attachmentName });
@@ -423,10 +445,7 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
                                           borderColor: `rgba(${tint.rgb}, 0.095)`,
                                         },
                                       ]}
-                                      onPress={() => {
-                                        const p = `${localPath}/attachments/${inspectedTicket.id}/${att.name}`;
-                                        fdhQueryService.openOrShareAttachment(p);
-                                      }}
+                                      onPress={() => void handleOpenAttachment(att.id)}
                                       activeOpacity={0.72}
                                     >
                                       <TintIcon size={14} color={tint.color} strokeWidth={2} />
@@ -472,7 +491,7 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
                   style={[styles.sourceTab, sourceType === 'sqlite' && styles.sourceTabActive]}
                   onPress={() => {
                     setSourceType('sqlite');
-                    handleLoadLocal();
+                    void handleLoadLocal(activeJobId);
                   }}
                   activeOpacity={0.8}
                 >
@@ -497,23 +516,23 @@ export const FDHAuditModal: React.FC<FDHAuditModalProps> = ({
               {/* Source Connection Bar */}
               <View style={styles.configBar}>
                 {sourceType === 'sqlite' ? (
-                  <View style={styles.pathInputRow}>
-                    <TextInput
-                      style={styles.pathInput}
-                      value={localPath}
-                      onChangeText={setLocalPath}
-                      placeholder={t('fdh.audit.storage_path_placeholder')}
-                      placeholderTextColor="#94A3B8"
-                    />
-                    <TouchableOpacity
-                      style={styles.refreshBtn}
-                      onPress={() => handleLoadLocal()}
-                      disabled={isLoading}
-                    >
-                      <RefreshCw size={14} color="#FFFFFF" />
-                      <Text style={styles.refreshBtnText}>{t('fdh.audit.btn_scan')}</Text>
-                    </TouchableOpacity>
-                  </View>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
+                    {harvests.map((h) => {
+                      const isSel = h.jobId === activeJobId;
+                      return (
+                        <TouchableOpacity
+                          key={h.jobId}
+                          style={[styles.chip, isSel && styles.chipActive]}
+                          onPress={() => void handleLoadLocal(h.jobId)}
+                          disabled={isLoading}
+                        >
+                          <Text style={[styles.chipText, isSel && styles.chipTextActive]}>
+                            {[formatDate(h.harvestedAt), h.personAlias].filter(Boolean).join(' · ')}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
                 ) : (
                   <View style={styles.pgConfigBox}>
                     <View style={styles.pgRow}>
@@ -831,10 +850,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     backgroundColor: '#FFFFFF',
-  },
-  pathInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   pathInput: {
     flex: 1,

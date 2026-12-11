@@ -3,6 +3,7 @@ import {
   StyleSheet,
   View,
   Text,
+  TextInput,
   ScrollView,
   TouchableOpacity,
   Platform,
@@ -16,12 +17,12 @@ import {
 } from 'react-native';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import {
-  UserCheck,
   ScanLine,
-  Radio,
-  MoreVertical,
+  Search,
 } from 'lucide-react-native';
+import { BRAND } from '../config/brand';
 import { 
   helpDeskService, 
   HelpDeskTicket, 
@@ -75,10 +76,11 @@ import { HelpDeskModalsContainer, HelpDeskModalsContainerProps } from '../compon
 import { exportOrgPubCertificate } from '../components/helpdesk/station/certUtils';
 import { voiceCallService } from '../services/voiceCallService';
 import { NotificationService } from '../services/notificationService';
+import { piiSanitizer } from '../services/piiSanitizer';
 import {
   hasLiveCapabilities,
   resolveNativePushPermissions,
-  resolveRadioBroadcastVisibility,
+  resolveEffectivePiiOptions,
   resolveTicketDetailActions,
   resolveUserPreferenceLocks,
 } from '../services/helpdesk/featurePolicyResolver';
@@ -101,6 +103,8 @@ export default function HelpDeskScreen() {
   const messagesScrollRef = useRef<ScrollView>(null);
   const listScrollRef = useRef<ScrollView>(null);
   const composeScrollRef = useRef<ScrollView>(null);
+  const searchInputRef = useRef<TextInput | null>(null);
+  const [searchBarExpanded, setSearchBarExpanded] = useState(false);
 
   // Admin & Identity States
   const [ownWhiteId, setOwnWhiteId] = useState<string>('');
@@ -128,8 +132,6 @@ export default function HelpDeskScreen() {
   const [selectedOrgId, setSelectedOrgId] = useState<string>('*');
   const [selectedAppId, setSelectedAppId] = useState<string>('all');
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>(['all']);
-  const [identityModalVisible, setIdentityModalVisible] = useState(false);
-  const [identityInput, setIdentityInput] = useState('');
   const [approvalsModalVisible, setApprovalsModalVisible] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState<ApprovalEntry[]>([]);
   const [tenantsList, setTenantsList] = useState<TenantEntry[]>([]);
@@ -168,6 +170,7 @@ export default function HelpDeskScreen() {
     try {
       const localLic = await helpDeskService.getTenantActiveLicense(entId, false);
       if (localLic) setActiveLicense(localLic);
+      // Shares its request with the background refresh started above
       const remoteLic = await helpDeskService.fetchAndCacheTenantLicenseFromD1(entId);
       if (remoteLic) setActiveLicense(remoteLic);
     } catch {}
@@ -205,6 +208,11 @@ export default function HelpDeskScreen() {
     NotificationService.setFeaturePermissions(perms);
   }, [advancedFeaturesConfig, userAdvancedPrefs, hasLiveLicense, isAdmin]);
 
+  // Before the lists are drawn: the screen masks exactly what the setting says
+  useMemo(() => {
+    piiSanitizer.setDisplayOptions(resolveEffectivePiiOptions(advancedFeaturesConfig, userAdvancedPrefs, isAdmin));
+  }, [advancedFeaturesConfig, userAdvancedPrefs, isAdmin]);
+
   // Button Theme State
   const [buttonTheme, setButtonTheme] = useState<ButtonTheme>(buttonThemeService.getDefaultTheme());
 
@@ -215,11 +223,14 @@ export default function HelpDeskScreen() {
   }, []);
 
   useEffect(() => {
-    if (advancedFeaturesConfig?.buttonThemeId) {
+    if (advancedFeaturesConfig?.corporateTheme) {
+      const theme = buttonThemeService.fromCorporateConfig(advancedFeaturesConfig.corporateTheme);
+      setButtonTheme(theme);
+    } else if (advancedFeaturesConfig?.buttonThemeId) {
       const theme = buttonThemeService.getThemeById(advancedFeaturesConfig.buttonThemeId);
       setButtonTheme(theme);
     }
-  }, [advancedFeaturesConfig?.buttonThemeId]);
+  }, [advancedFeaturesConfig?.corporateTheme, advancedFeaturesConfig?.buttonThemeId]);
 
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
@@ -278,7 +289,6 @@ export default function HelpDeskScreen() {
 
   // ─── MODULAR HELPDESK TICKET STATE HOOK ────────────────────────────────────
   const loadConsoleDataRef = useRef<() => Promise<void>>(async () => {});
-  const showDigitalCleanProposalRef = useRef<((ticket: HelpDeskTicket) => void) | undefined>(undefined);
   const pttSettersRef = useRef<{ setPttTenantId?: (id: string) => void; setPttTenantName?: (name: string) => void }>({});
   const tenantStationRef = useRef<{
     setTenantLogoUri?: (uri: string | null) => void;
@@ -296,7 +306,6 @@ export default function HelpDeskScreen() {
   const handleSetTenantCustomFields = useCallback((fields: any) => { tenantStationRef.current.setTenantCustomFields?.(fields); }, []);
   const handleSetTenantCatalog = useCallback((cat: any) => { tenantStationRef.current.setTenantCatalog?.(cat); }, []);
   const handleLoadConsoleData = useCallback(async () => { await loadConsoleDataRef.current(); }, []);
-  const handleShowDigitalCleanProposal = useCallback((ticket: any) => { showDigitalCleanProposalRef.current?.(ticket); }, []);
 
   const ticketState = useHelpDeskTicketState({
     language: (language === 'tr' ? 'tr' : 'en'),
@@ -323,7 +332,6 @@ export default function HelpDeskScreen() {
     attachedFiles, setAttachedFiles,
     formatAttachmentForSend, exportOrgPubCertificate,
     loadConsoleData: handleLoadConsoleData,
-    showDigitalCleanProposal: handleShowDigitalCleanProposal,
     setConfirmSheet, scrollY, messagesScrollRef, listScrollRef,
     routeParams: route.params,
   });
@@ -389,8 +397,6 @@ export default function HelpDeskScreen() {
     handleUserCloseTicket,
     isSendActive,
     shouldShowResolutionCheck,
-    isTicketAutoClosed,
-    isTicketSecondReminder,
   } = ticketState;
 
   // Modular Voice & PTT Hook
@@ -427,7 +433,7 @@ export default function HelpDeskScreen() {
     pttTenantName,
     setPttTenantName,
     availableOrgChannels,
-    myAdminOrgId,
+    canStartRadio,
     setAllSystemOrgs,
     currentChannelMemberCount,
     handleCallPress,
@@ -512,7 +518,6 @@ export default function HelpDeskScreen() {
     setActiveEnterpriseBlindId,
     setIsFounder,
     setIsMasterAdmin,
-    setTenantStats,
     setAdminsList,
     setAppsList,
     setOrgsList,
@@ -567,7 +572,25 @@ export default function HelpDeskScreen() {
     setTenantCustomFields,
     tenantCatalog,
     setTenantCatalog,
+    currentEnterpriseDescription,
+    setCurrentEnterpriseDescription,
   } = station;
+
+  useEffect(() => {
+    const entSub = DeviceEventEmitter.addListener('onEnterpriseProfileUpdated', (evt: any) => {
+      if (!evt) return;
+      const targetId = (activeEnterpriseBlindId || '').trim();
+      if (!targetId || targetId === 'all' || !evt.enterpriseBlindId || evt.enterpriseBlindId === targetId) {
+        if (typeof evt.name === 'string' && evt.name.trim()) {
+          setCurrentEnterpriseName(evt.name.trim());
+        }
+        if (typeof evt.description === 'string') {
+          setCurrentEnterpriseDescription(evt.description.trim());
+        }
+      }
+    });
+    return () => entSub.remove();
+  }, [activeEnterpriseBlindId, setCurrentEnterpriseDescription]);
 
   tenantStationRef.current = {
     setTenantLogoUri,
@@ -578,9 +601,24 @@ export default function HelpDeskScreen() {
   };
 
   // Modular Ticket Governance Hook
+  // Member counts are read only for the screens that show them
+  const showsMemberCounts = consoleVisible || adminScreenType === 'license';
+  useEffect(() => {
+    const ent = selectedTenantBlindId !== 'all' ? selectedTenantBlindId : activeEnterpriseBlindId;
+    if (!showsMemberCounts || !ent) return;
+    let active = true;
+    void helpDeskService.getTenantStats(ent).then((stats) => {
+      if (active && stats) setTenantStats(stats);
+    });
+    return () => {
+      active = false;
+    };
+  }, [showsMemberCounts, selectedTenantBlindId, activeEnterpriseBlindId]);
+
   const governance = useHelpDeskGovernance({
     ownWhiteId,
     adminRole,
+    adminsList,
     isAdmin,
     isMasterAdmin,
     isFounder,
@@ -611,12 +649,10 @@ export default function HelpDeskScreen() {
   const {
     handleTicketMenuPress,
     handleTicketLongPress,
-    showDigitalCleanProposal,
     handleStartSelfDestruct,
     handleCancelSelfDestruct,
   } = governance;
 
-  showDigitalCleanProposalRef.current = showDigitalCleanProposal;
 
   const isHelpCommand = composeMessage.trim().toLowerCase() === '/help';
 
@@ -746,10 +782,6 @@ export default function HelpDeskScreen() {
     pendingApprovals,
     setPendingApprovals,
     tenantsList,
-    identityModalVisible,
-    setIdentityModalVisible,
-    identityInput,
-    setIdentityInput,
     filterModalVisible,
     setFilterModalVisible,
     sdkIntegrationVisible,
@@ -790,7 +822,7 @@ export default function HelpDeskScreen() {
     },
   });
 
-  // Admin Mola / Çalışma Durumu (WorkStatusModal) D1 Roster & Foreground Senkronizasyonu (Sıfır Polling)
+  // Admin Mola / Çalışma Durumu D1 Roster & Foreground Senkronizasyonu (Sıfır Polling)
   useEffect(() => {
     if (isAdmin && ownWhiteId && activeEnterpriseBlindId && activeEnterpriseBlindId !== 'all') {
       helpDeskService.startAdminHeartbeat({
@@ -805,11 +837,6 @@ export default function HelpDeskScreen() {
       }
     };
   }, [isAdmin, ownWhiteId, activeEnterpriseBlindId, customAlias]);
-
-  const handleIdentifyPress = useCallback(() => {
-    setIdentityInput(customAlias || '');
-    setIdentityModalVisible(true);
-  }, [customAlias]);
 
   const handleNewTicketPress = useCallback(() => {
     setIsCreatingDiscussion(false);
@@ -843,32 +870,51 @@ export default function HelpDeskScreen() {
     setFilterModalVisible(true);
   }, []);
 
+  const isTheWhiteEnterprise = Boolean(
+    currentEnterpriseName &&
+      (currentEnterpriseName.toLowerCase().includes('thewhite') ||
+        currentEnterpriseName.toLowerCase().includes('the white'))
+  );
+  const isTicketBtnVisibleOnScreen =
+    !isFounder && !isTheWhiteEnterprise && (!isMasterAdmin || adminRole === 'global_admin');
+  const isDiscussionBtnVisibleOnScreen = Boolean(
+    isAdmin || isFounder || isMasterAdmin || isTheWhiteEnterprise
+  );
+  const showDualComposeTabs = Boolean(
+    isAdmin &&
+      escalationTarget === 'none' &&
+      isTicketBtnVisibleOnScreen &&
+      isDiscussionBtnVisibleOnScreen
+  );
+
+  const handleSwitchComposeMode = useCallback(
+    (toDiscussion: boolean) => {
+      if (toDiscussion) {
+        handleNewDiscussionPress();
+      } else {
+        handleNewTicketPress();
+      }
+    },
+    [handleNewDiscussionPress, handleNewTicketPress]
+  );
+
+  const primaryHex = buttonTheme?.primaryHex || '#1F6CE7';
+
   // ─────────────────────────────────────────────────────────────────────────────
   // RENDER VIEWS WITH CLEAN SHARED CONTAINER (0ms INSTANT BACK NAVIGATION)
   // ─────────────────────────────────────────────────────────────────────────────
   return (
-    <View style={styles.screenContainer}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent={true} />
+    <View style={[styles.screenContainer, { backgroundColor: primaryHex }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
 
-      {/* LIST LAYER — KEPT MOUNTED FOR 0ms INSTANT BACK NAVIGATION */}
+      {/* LIST LAYER — KEPT MOUNTED & VISIBLE BEHIND COMPOSE BOTTOM SHEET */}
       <View
-        style={[StyleSheet.absoluteFill, currentView !== 'list' && { opacity: 0 }]}
+        style={[StyleSheet.absoluteFill, currentView === 'detail' && { opacity: 0 }]}
         pointerEvents={currentView === 'list' ? 'auto' : 'none'}
         importantForAccessibility={currentView === 'list' ? 'auto' : 'no-hide-descendants'}
       >
-        {/* 50% SEMI-TRANSPARENT STATUS BAR OVERLAY (HELPDESK EXCLUSIVE) */}
-        <View 
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: safeTop,
-            backgroundColor: 'rgba(244, 247, 250, 0.5)',
-            zIndex: 50,
-          }}
-          pointerEvents="none"
-        />
+        {/* Bottom white backdrop so bottom overscroll stays crisp #FFFFFF */}
+        <View style={styles.bottomWhiteBackdrop} pointerEvents="none" />
 
         {/* FLUID LIST CONTENT */}
         <Animated.ScrollView
@@ -881,11 +927,11 @@ export default function HelpDeskScreen() {
           contentContainerStyle={[
             styles.scrollContainerFluid,
             {
-              paddingTop: isSearchActive ? safeTop + 6 : safeTop + 10,
-              paddingBottom: isSearchActive ? 8 : 40 + Math.max(insets.bottom, 16),
-              flexGrow: isSearchActive ? 1 : undefined,
+              paddingTop: isSearchActive ? safeTop + 6 : safeTop + 8,
+              paddingBottom: 0,
+              flexGrow: 1,
               justifyContent: isSearchActive ? 'flex-end' : undefined,
-            }
+            },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -900,92 +946,78 @@ export default function HelpDeskScreen() {
           )}
           scrollEventThrottle={16}
           refreshControl={
-            <RefreshControl 
-              refreshing={loading} 
-              onRefresh={loadData} 
-              tintColor="#3B82F6" 
-              colors={['#3B82F6']} 
-              progressViewOffset={safeTop + 40}
+            <RefreshControl
+              refreshing={loading}
+              onRefresh={loadData}
+              tintColor="#FFFFFF"
+              colors={[primaryHex]}
+              progressViewOffset={safeTop + 28}
             />
           }
         >
-          {/* WHITEDESK LOGO (SOLA YANAŞIK - BİLET DETAY EKRANI İLE BİREBİR AYNI) */}
+          {/* COLORED CORPORATE TOP HEADER: 42x42 White Logo Capsule + Company Name & Description + Right QR Only */}
           {!isSearchActive && (
-            <View style={[styles.scrollLogoRow, { alignItems: 'flex-start' }]}>
-              {tenantLogoUri ? (
-                <TenantLogo
-                  uri={tenantLogoUri}
-                  autoSize={true}
-                  maxHeight={76}
-                  align="left"
-                />
-              ) : (
-                <Text
-                  style={[
-                    styles.logoText,
-                    { textAlign: 'left' },
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  WhiteDesk
-                </Text>
-              )}
-            </View>
-          )}
+            <View style={styles.corporateTopHeader}>
+              <View style={styles.corporateBrandLeft}>
+                <View style={styles.corporateLogoCapsule}>
+                  {tenantLogoUri ? (
+                    <TenantLogo
+                      uri={tenantLogoUri}
+                      maxHeight={30}
+                      maxWidth={30}
+                      align="center"
+                    />
+                  ) : (
+                    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                      <Path
+                        d="M12 2L2 7l10 5 10-5-10-5z"
+                        stroke={primaryHex}
+                        strokeWidth={2.1}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <Path
+                        d="M2 17l10 5 10-5"
+                        stroke={primaryHex}
+                        strokeWidth={2.1}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <Path
+                        d="M2 12l10 5 10-5"
+                        stroke={primaryHex}
+                        strokeWidth={2.1}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </Svg>
+                  )}
+                </View>
 
-          {/* TOP ACTION BUTTONS ROW (Samsung geri oku ve kapı çıkış ikonu kaldırıldı; çıkış 3 nokta menüsünde) */}
-          {!isSearchActive && (
-            <View style={[styles.topBackHeaderRow, { justifyContent: 'flex-end' }]}>
-              {/* Right action buttons: Approvals Badge + Admin Guide (?) + Refresh icon + Scanner + 3-Dot Menu */}
-              <View style={styles.headerButtonlessActions}>
-                {isAdmin && pendingApprovals.length > 0 && (
-                  <TouchableOpacity
-                    style={[
-                      styles.refreshRoundBtn,
-                      { marginRight: 8, backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }
-                    ]}
-                    onPress={() => setApprovalsModalVisible(true)}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <UserCheck size={16} color="#D97706" strokeWidth={2} />
-                    <View style={styles.pendingBadgeCircle}>
-                      <Text style={styles.pendingBadgeCircleText}>{pendingApprovals.length}</Text>
-                    </View>
-                  </TouchableOpacity>
-                )}
-
-                <TouchableOpacity
-                  style={styles.refreshRoundBtn}
-                  onPress={() => (navigation as any).navigate('WhiteDeskScanner')}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <ScanLine size={16} color="#475569" strokeWidth={2} />
-                </TouchableOpacity>
-
-                {/* 3 NOKTA MENÜSÜ: TÜM KULLANICILAR VE YÖNETİCİLER İÇİN */}
-                <TouchableOpacity
-                  style={[
-                    styles.refreshRoundBtn,
-                    {
-                      marginLeft: 8,
-                      backgroundColor: isAdmin ? '#EFF6FF' : '#F8FAFC',
-                      borderColor: isAdmin ? '#BFDBFE' : '#E2E8F0',
-                    },
-                  ]}
-                  onPress={() => setAdminMenuVisible(true)}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <MoreVertical size={16} color={isAdmin ? '#2563EB' : '#475569'} strokeWidth={2.2} />
-                </TouchableOpacity>
+                <View style={styles.corporateTitleCol}>
+                  <Text style={styles.corporateNameText} numberOfLines={1}>
+                    {currentEnterpriseName || BRAND.whitedesk}
+                  </Text>
+                  {Boolean(currentEnterpriseDescription?.trim()) && (
+                    <Text style={styles.corporateDescText} numberOfLines={1}>
+                      {currentEnterpriseDescription.trim()}
+                    </Text>
+                  )}
+                </View>
               </View>
+
+              <TouchableOpacity
+                style={styles.corporateQrCircleBtn}
+                onPress={() => (navigation as any).navigate('WhiteDeskScanner')}
+                activeOpacity={0.75}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <ScanLine size={17} color="#FFFFFF" strokeWidth={2.1} />
+              </TouchableOpacity>
             </View>
           )}
 
-          {/* WHITE PANEL CONTAINER (MODULAR TICKET LIST VIEW) */}
+          {/* ROUNDED 26PX WHITE PANEL CONTAINER (MODULAR TICKET LIST VIEW) */}
           <TicketListView
             isSearchActive={isSearchActive}
             onSearchFocusChange={setSearchFocused}
@@ -995,7 +1027,6 @@ export default function HelpDeskScreen() {
             isGlobalAdmin={adminRole === 'global_admin'}
             currentEnterpriseName={currentEnterpriseName || ''}
             customAlias={customAlias}
-            onIdentifyPress={handleIdentifyPress}
             onNewTicketPress={handleNewTicketPress}
             onNewDiscussionPress={handleNewDiscussionPress}
             ticketSearchQuery={ticketSearchQuery}
@@ -1027,22 +1058,54 @@ export default function HelpDeskScreen() {
             orgsList={orgsList}
             appsList={appsList}
             onResetHierarchyFilters={handleResetHierarchyFilters}
-            showRadioBroadcastBar={resolveRadioBroadcastVisibility({
-              config: advancedFeaturesConfig,
-              hasLive: hasLiveLicense,
-              isAdmin,
-              ownPrefs: userAdvancedPrefs,
-              userOrgId: myAdminOrgId,
-            })}
+            showRadioBroadcastBar={canStartRadio}
             onRadioBroadcastPress={handleOrgGroupPttPress}
             buttonTheme={buttonTheme}
+            pendingApprovalsCount={pendingApprovals.length}
+            onOpenApprovals={() => setApprovalsModalVisible(true)}
+            onOpenMenu={() => setAdminMenuVisible(true)}
+            searchBarExpanded={searchBarExpanded}
+            onCloseSearchBar={() => setSearchBarExpanded(false)}
+            searchInputRef={searchInputRef}
+            onRefresh={loadData}
+            refreshing={loading}
           />
         </Animated.ScrollView>
+
+        {/* FLOATING BOTTOM-RIGHT 50x50 SEARCH FAB (ZERO GLOW) */}
+        {currentView === 'list' && !isSearchActive && (
+          <TouchableOpacity
+            style={[
+              styles.floatingSearchFab,
+              {
+                backgroundColor: primaryHex,
+                bottom: Math.max(insets.bottom, 16) + 6,
+              },
+            ]}
+            onPress={() => {
+              setSearchBarExpanded((prev) => {
+                const next = !prev;
+                if (next) {
+                  setTimeout(() => {
+                    searchInputRef.current?.focus();
+                  }, 80);
+                } else {
+                  setTicketSearchQuery('');
+                  Keyboard.dismiss();
+                }
+                return next;
+              });
+            }}
+            activeOpacity={0.85}
+          >
+            <Search size={21} color="#FFFFFF" strokeWidth={2.3} />
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* COMPOSE OVERLAY LAYER */}
+      {/* COMPOSE OVERLAY LAYER (FLOATING BOTTOM SHEET OVER LIVE LIST) */}
       {currentView === 'compose' && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F4F7FA', zIndex: 60 }]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'transparent', zIndex: 60 }]}>
           <TicketComposeView
             safeTop={safeTop}
             insetsBottom={insets.bottom}
@@ -1078,6 +1141,8 @@ export default function HelpDeskScreen() {
             isFounder={isFounder}
             enterpriseName={currentEnterpriseName}
             isCreatingDiscussion={isCreatingDiscussion}
+            showDualComposeTabs={showDualComposeTabs}
+            onSwitchComposeMode={handleSwitchComposeMode}
             attachDiagnostics={attachDiagnostics}
             setAttachDiagnostics={setAttachDiagnostics}
             tenantLogoUri={tenantLogoUri}
@@ -1085,13 +1150,14 @@ export default function HelpDeskScreen() {
             onOpenApprovals={() => setApprovalsModalVisible(true)}
             onOpenScanner={() => (navigation as any).navigate('WhiteDeskScanner')}
             onOpenMainMenu={() => setAdminMenuVisible(true)}
+            buttonTheme={buttonTheme}
           />
         </View>
       )}
 
       {/* DETAIL OVERLAY LAYER (THREAD MESSAGES) — FLUID & RESPONSIVE */}
       {currentView === 'detail' && selectedTicket && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F4F7FA', zIndex: 60 }]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: primaryHex, zIndex: 60 }]}>
           <TicketDetailView
             safeTop={safeTop}
             keyboardHeight={keyboardHeight}
@@ -1122,8 +1188,6 @@ export default function HelpDeskScreen() {
             formatTicketDate={formatTicketDate}
             getCategoryLabel={getCategoryLabel}
             showResolutionCheck={shouldShowResolutionCheck}
-            isAutoClosed={isTicketAutoClosed}
-            isSecondReminder={isTicketSecondReminder}
             onResolutionClose={handleUserCloseTicket}
             onResolutionAsk={handleUserAskQuestion}
             onBack={handleBackToList}
@@ -1185,6 +1249,7 @@ export default function HelpDeskScreen() {
             onTakeOverTicket={ticketState.handleTakeOverTicket}
             tenantLogoUri={tenantLogoUri}
             orgsList={orgsList}
+            buttonTheme={buttonTheme}
           />
         </View>
       )}
@@ -1209,75 +1274,86 @@ export default function HelpDeskScreen() {
 const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
-    backgroundColor: '#F4F7FA',
+    backgroundColor: '#1F6CE7',
   },
-  logoText: {
-    fontSize: 58,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -1.8,
-    fontFamily: 'Arial Black',
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.18)',
-    textShadowOffset: { width: 0, height: 2.5 },
-    textShadowRadius: 4.5,
+  bottomWhiteBackdrop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '46%',
+    backgroundColor: '#FFFFFF',
   },
   scrollContainerFluid: {
-    paddingHorizontal: 4,
+    paddingHorizontal: 0,
     width: '100%',
     alignSelf: 'stretch',
   },
-  scrollLogoRow: {
-    paddingHorizontal: 4,
-    paddingTop: 4,
-    paddingBottom: 8,
+  corporateTopHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 14,
     width: '100%',
   },
-  topBackHeaderRow: {
+  corporateBrandLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingHorizontal: 4,
-    marginBottom: 8,
+    flex: 1,
+    minWidth: 0,
+    marginRight: 12,
   },
-  headerButtonlessActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  refreshRoundBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  corporateLogoCapsule: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  pendingBadgeCircle: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    backgroundColor: '#EF4444',
-    borderRadius: 9,
-    minWidth: 18,
-    height: 18,
     justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    marginRight: 11,
+    flexShrink: 0,
+    overflow: 'hidden',
   },
-  pendingBadgeCircleText: {
+  corporateTitleCol: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+  },
+  corporateNameText: {
+    fontSize: 17,
+    fontWeight: '700',
     color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  corporateDescText: {
+    fontSize: 12,
+    fontWeight: '400',
+    color: 'rgba(255, 255, 255, 0.85)',
+    marginTop: 1.5,
+  },
+  corporateQrCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  floatingSearchFab: {
+    position: 'absolute',
+    right: 16,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 0,
+    shadowOpacity: 0,
+    zIndex: 40,
   },
   slaToastContainer: {
     position: 'absolute',

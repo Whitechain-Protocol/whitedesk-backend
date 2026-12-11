@@ -29,12 +29,12 @@ export interface AdminItem {
   white_id: string;
   alias?: string;
   role?: string;
-  org_id?: string;
+  unit_id?: string;
   enterprise_blind_id?: string;
 }
 
 export interface OrgItem {
-  org_id: string;
+  unit_id: string;
   name?: string;
   enterprise_blind_id?: string;
 }
@@ -50,7 +50,7 @@ export interface CategoryItem {
   key?: string;
   labelTr?: string;
   labelEn?: string;
-  org_id?: string;
+  unit_id?: string;
   app_id?: string;
   enterprise_blind_id?: string;
 }
@@ -189,7 +189,7 @@ export const ProvisioningStationModal: React.FC<ProvisioningStationModalProps> =
   // 2. Organizasyonlar: Yalnızca mevcut kiracıya bağlı birimler
   const filteredOrgs = orgsList.filter((org) => {
     if (!defaultTenantId || defaultTenantId === 'all') return true;
-    if (org.org_id === 'default' || org.org_id === '*' || org.org_id === 'thewhite') return true;
+    if (org.unit_id === 'default' || org.unit_id === '*' || org.unit_id === 'thewhite') return true;
     if (org.enterprise_blind_id && org.enterprise_blind_id !== defaultTenantId) return false;
     return true;
   });
@@ -209,11 +209,11 @@ export const ProvisioningStationModal: React.FC<ProvisioningStationModalProps> =
     }
     if (selectedStationOrg !== 'all') {
       if (
-        cat.org_id &&
-        cat.org_id !== 'all' &&
-        cat.org_id !== 'default' &&
-        cat.org_id !== '*' &&
-        cat.org_id !== selectedStationOrg
+        cat.unit_id &&
+        cat.unit_id !== 'all' &&
+        cat.unit_id !== 'default' &&
+        cat.unit_id !== '*' &&
+        cat.unit_id !== selectedStationOrg
       ) {
         return false;
       }
@@ -503,18 +503,18 @@ export const ProvisioningStationModal: React.FC<ProvisioningStationModalProps> =
                     </TouchableOpacity>
 
                     {filteredOrgs.map((org) => {
-                      const isSelected = selectedStationOrg === org.org_id;
-                      const isProtected = org.org_id === 'default' || org.org_id === 'thewhite' || org.org_id === '*';
+                      const isSelected = selectedStationOrg === org.unit_id;
+                      const isProtected = org.unit_id === 'default' || org.unit_id === 'thewhite' || org.unit_id === '*';
                       return (
                         <TouchableOpacity
-                          key={`org_${org.org_id}`}
+                          key={`org_${org.unit_id}`}
                           style={[styles.chipItem, isSelected && styles.chipItemActive]}
-                          onPress={() => setSelectedStationOrg(isSelected ? 'all' : org.org_id)}
+                          onPress={() => setSelectedStationOrg(isSelected ? 'all' : org.unit_id)}
                           activeOpacity={0.75}
                         >
                           <Layers size={12} color={isSelected ? '#FFFFFF' : '#3B82F6'} style={{ marginRight: 5 }} />
                           <Text style={[styles.chipItemText, isSelected && styles.chipItemTextActive]}>
-                            {org.name || org.org_id}
+                            {org.name || org.unit_id}
                           </Text>
                           {isSelected && (
                             <Check size={13} color="#FFFFFF" strokeWidth={3} style={{ marginLeft: 5 }} />
@@ -524,8 +524,8 @@ export const ProvisioningStationModal: React.FC<ProvisioningStationModalProps> =
                               onPress={() => setDeleteConfirm({
                                 visible: true,
                                 type: 'org',
-                                id: org.org_id,
-                                name: org.name || org.org_id,
+                                id: org.unit_id,
+                                name: org.name || org.unit_id,
                               })}
                               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                               style={styles.chipDeleteBtn}
@@ -762,9 +762,9 @@ export const ProvisioningStationModal: React.FC<ProvisioningStationModalProps> =
           ownWhiteId={ownWhiteId || ''}
           initialRole={hashModalInitialRole}
           tenants={tenantsList.map((t) => ({ enterprise_blind_id: t.enterprise_blind_id, name: t.name || t.enterprise_blind_id }))}
-          orgs={orgsList.map((o) => ({ org_id: o.org_id, name: o.name || o.org_id }))}
+          orgs={orgsList.map((o) => ({ unit_id: o.unit_id, name: o.name || o.unit_id }))}
           apps={appsList.map((a) => ({ app_id: a.app_id, name: a.name || a.app_id }))}
-          availableCategories={availableCategories.map((c) => ({ id: c.id, labelTr: c.labelTr, labelEn: c.labelEn, org_id: c.org_id }))}
+          availableCategories={availableCategories.map((c) => ({ id: c.id, labelTr: c.labelTr, labelEn: c.labelEn, unit_id: c.unit_id }))}
         />
       )}
 
@@ -981,22 +981,22 @@ export const ProvisioningStationModal: React.FC<ProvisioningStationModalProps> =
                   {orgsList
                     .filter((org) => {
                       if (!selectedCatTenant || selectedCatTenant === 'all') return true;
-                      if (org.org_id === 'default' || org.org_id === '*' || org.org_id === 'thewhite') return true;
+                      if (org.unit_id === 'default' || org.unit_id === '*' || org.unit_id === 'thewhite') return true;
                       if (org.enterprise_blind_id && org.enterprise_blind_id !== selectedCatTenant) return false;
                       return true;
                     })
                     .map((org) => {
-                    const isSelected = selectedCatOrg === org.org_id;
+                    const isSelected = selectedCatOrg === org.unit_id;
                     return (
                       <TouchableOpacity
-                        key={`cat_org_${org.org_id}`}
+                        key={`cat_org_${org.unit_id}`}
                         style={[styles.entryChip, isSelected && styles.entryChipActive]}
-                        onPress={() => setSelectedCatOrg(org.org_id)}
+                        onPress={() => setSelectedCatOrg(org.unit_id)}
                         activeOpacity={0.75}
                       >
                         <Layers size={12} color={isSelected ? '#FFFFFF' : '#3B82F6'} style={{ marginRight: 5 }} />
                         <Text style={[styles.entryChipText, isSelected && styles.entryChipTextActive]}>
-                          {org.name || org.org_id}
+                          {org.name || org.unit_id}
                         </Text>
                         {isSelected && <Check size={12} color="#FFFFFF" strokeWidth={3} style={{ marginLeft: 4 }} />}
                       </TouchableOpacity>

@@ -15,11 +15,14 @@
    - Yapılan her veritabanı veya veri modeli güncellemesinde `whitedesk_schema.sql` ve `cloudflare-worker/schema.sql` dosyaları istisnasız güncellenmelidir.
    - Neon PostgreSQL ve ayrı `admin_roster` tablosu tamamen tasfiye edilmiştir; tüm kalıcı kurumsal tablolar (`whitedesk_enterprises`, birleşik `whitedesk_admins`, `whitedesk_orgs` vb.) ve buharlaşma havuzu tabloları (`transient_messages`, `ephemeral_signals`) tekil **Cloudflare D1 (`whitedesk_d1_relay`)** üzerinde çalışır ve **`https://api.whitedesk.one`** kapısından sunulur. Eski ve kullanılmayan tablolar şemada bırakılamaz.
 
-5. **Bilet Kartı Oluşturan ve Temsilci Satırları Tasarım Kuralı (KİLİTLİ KURAL):**
-   - **1. Satır (Başlık Satırı):** Bilet numarası (`TKT-XXXXXX` veya tartışma ise `DSC-XXXXXX`) ve sağında ` · ` ile **Birim / Departman adı (ORG: Saha, Muhasebe vb.)** yer alır; kategori adı yazılmaz.
-   - **2. Satır (Konu Satırı):** Bilet konusu (`ticket.subject`).
-   - **3. Satır (Oluşturan Satırı — Pill Yok, Yalın):** Atanan satırından bir önceki satırda, satırın en başında **kesinlikle pill (kutu) olmadan** yer alır. En solda **profil (`User`)** ikonu, yanında oluşturanın Adı Soyadı (veya Blind ID'si), ` · ` ayracı ve sabit **oluşturma tarihi-saati (`ticket.created_at`)** yazılır.
-   - **4. Satır (Temsilci / Havuz Satırı — Pill Yok, Mavi `#2563EB`):** Sol tarafta **kesinlikle pill (kutu) olmadan** mavi (`#2563EB`) içi boş güvenlik rozeti (`ShieldCheck`) ikonu ve mavi temsilci adı (veya Blind ID'si; atanmamışsa `Havuzda`) yer alır. Hemen sağında ` · ` ayracı ve **o satırdaki durumun tarihi-saati (`ticket.assigned_at`: havuza giriş, ilk atama veya yeniden atama/devir saati)** yazılır. Mesajlaşma saatleri (`ticket_reply`) kart üzerindeki bu tarihleri değiştirmez; mesaj tarihleri yalnızca bilet detayındaki sohbet balonlarında yer alır.
+5. **Bilet Kartı, Detay Açılır Başlık ve Konuşma Balonu Tasarım Kuralı (KİLİTLİ KURAL):**
+   - **Ana Bilet Kartı (`TicketCard`):**
+     - **1. Satır:** Bilet numarası (`TKT-XXXXXX` / `DSC-XXXXXX`) · **Birim / Departman adı (ORG)** ve sağda Durum rozeti + `⋮` menüsü.
+     - **2. Satır:** Bilet konusu (`Inter-SemiBold`).
+     - **3. Satır:** Son herkese açık mesajın PII maskeli ilk 2 satırı (`Inter-Regular`, `#64748B`, `numberOfLines={2}`).
+     - **4. Satır:** Sola yanaşık sabit **oluşturma tarihi-saati (`ticket.created_at`)** ve sağda ek/bulut/imha simgeleri.
+   - **Bilet Detayı Açılır Başlık (`TicketDetailView`):** Oluşturan + oluşturma tarihi ile Temsilci + atanma tarihi, renkli üst başlıkta bilet numarasının sağındaki `⌄` butonuna basılınca açılır (varsayılan kapalı).
+   - **Konuşma Balonları:** Gönderen adı (`Kullanıcı` / adı veya `Yönetici` / adı; `Siz` yazılmaz) ve saat balonun iç üst satırında yer alır. Sağdaki balonların **sağ üst köşesi (`4px`)**, soldaki balonların **sol üst köşesi (`4px`)** keskindir. Yönetici balonu varsayılan kurumsal mavi (`#1F6CE7`), Kullanıcı balonu açık gri (`#F1F5F9`) olup Kuruluş Ayarları → Tema ekranından özelleştirilebilir.
    - **Blind ID Maskeleme Formatı:** İsim girilmediğinde hem Oluşturan hem de Temsilci alanında Blind ID `124495...77343` formatında (`blind_` sonrasındaki ilk 6 karakter, 7-8-9. karakterler yerine `...`, ve 10-14. karakterler) gösterilir.
 
 6. **Tasarım Bütünlüğü ve İfade Disiplini Protokolü (KESİN KURAL):**

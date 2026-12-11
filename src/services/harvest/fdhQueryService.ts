@@ -1,8 +1,16 @@
-import ReactNativeBlobUtil from 'react-native-blob-util';
 import * as Sharing from 'expo-sharing';
-import { federalHarvestService } from './federalHarvestService';
-import { keystoreTicketVault } from '../keystoreTicketVault';
 import { i18nService } from '../i18nService';
+import { bytesToBase64 } from '../vaultEngine/vaultKeys';
+import { HarvestDb } from './harvestDb';
+import type { HarvestSummary } from './types';
+
+export interface FDHUnifiedAttachment {
+  id?: string;
+  name: string;
+  type?: string;
+  mimeType?: string;
+  size?: number;
+}
 
 export interface FDHUnifiedMessage {
   id: string;
@@ -15,7 +23,7 @@ export interface FDHUnifiedMessage {
   createdAt: number;
   attachmentName?: string | null;
   attachmentType?: string | null;
-  attachments?: any[];
+  attachments?: FDHUnifiedAttachment[];
 }
 
 export interface FDHUnifiedTicket {
@@ -49,7 +57,6 @@ export interface FDHBatchSummary {
   totalMessages: number;
   totalAttachments: number;
   sourceType: 'sqlite' | 'postgres';
-  storagePath?: string;
   endpointUrl?: string;
 }
 
@@ -71,175 +78,84 @@ export interface FDHPostgresConfig {
 }
 
 class FDHQueryService {
-  /**
-   * Returns default local storage directory for harvests.
-   */
-  public getDefaultLocalPath(): string {
-    return federalHarvestService.getDefaultStoragePath();
+  /** Harvests stored on this phone, newest first. */
+  public async listHarvests(): Promise<HarvestSummary[]> {
+    const out: HarvestSummary[] = [];
+    for (const jobId of await HarvestDb.listJobIds()) {
+      const summary = (await HarvestDb.open(jobId)).summary();
+      if (summary) out.push(summary);
+    }
+    return out;
   }
 
-  /**
-   * Loads harvest dataset from local storage (whitedesk_harvest_data.json or manifest.json).
-   * Falls back to keystoreTicketVault if not yet harvested.
-   */
-  public async loadLocalHarvest(customPath?: string): Promise<{
-    batch: FDHBatchSummary;
-    tickets: FDHUnifiedTicket[];
-  }> {
-    const fs = ReactNativeBlobUtil.fs;
-    const cleanPath = (customPath || this.getDefaultLocalPath()).trim();
+  /** Reads one harvest from its SQLite database. */
+  public async loadLocalHarvest(jobId: string): Promise<{ batch: FDHBatchSummary; tickets: FDHUnifiedTicket[] }> {
+    const db = await HarvestDb.open(jobId);
+    const summary = db.summary();
+    if (!summary) throw new Error(i18nService.t('fdh.audit.local_load_error'));
 
-    const richDataPath = `${cleanPath}/whitedesk_harvest_data.json`;
-    const manifestPath = `${cleanPath}/manifest.json`;
-
-    // 1. Try reading complete rich dataset
-    if (await fs.exists(richDataPath)) {
-      try {
-        const raw = await fs.readFile(richDataPath, 'utf8');
-        const parsed = JSON.parse(raw);
-
-        const tickets: FDHUnifiedTicket[] = (parsed.tickets || []).map((t: any) => ({
-          id: t.id,
-          ticketNumber: t.ticketNumber || t.id,
-          tenantBlindId: t.tenantBlindId || '',
-          tenantName: t.tenantName || i18nService.t('fdh.default_tenant_name'),
-          organizationId: t.organizationId || i18nService.t('fdh.default_org_name'),
-          applicationId: t.applicationId || 'whitedesk',
-          title: t.title || i18nService.t('fdh.untitled'),
-          status: t.status || 'open',
-          priority: t.priority || 'medium',
-          creatorType: t.creatorType || 'user',
-          creatorBlindId: t.creatorBlindId || '',
-          creatorAlias: t.creatorAlias || '',
-          assignedAdminBlindId: t.assignedAdminBlindId,
-          assignedAdminAlias: t.assignedAdminAlias,
-          createdAt: t.createdAt || Date.now(),
-          updatedAt: t.updatedAt || Date.now(),
-          messageCount: t.messages?.length || 0,
-          attachmentCount: t.messages?.reduce((acc: number, m: any) => {
-            return acc + (m.attachmentName ? 1 : 0) + (m.attachments?.length || 0);
-          }, 0) || 0,
-          messages: t.messages || [],
-        }));
-
-        const batch: FDHBatchSummary = {
-          jobId: parsed.jobId || 'local_batch',
-          harvestedAt: parsed.harvestedAt || Date.now(),
-          harvestedByRole: parsed.harvestedByRole || i18nService.t('fdh.audit.role_admin'),
-          tenantName: parsed.scope?.tenantName || i18nService.t('fdh.local_archive'),
-          totalTickets: tickets.length,
-          totalMessages: parsed.summary?.totalMessages || tickets.reduce((s, t) => s + t.messageCount, 0),
-          totalAttachments: parsed.summary?.totalAttachments || tickets.reduce((s, t) => s + t.attachmentCount, 0),
-          sourceType: 'sqlite',
-          storagePath: cleanPath,
-        };
-
-        return { batch, tickets };
-      } catch (err) {
-        console.warn('[FDHQueryService] Error reading richDataPath:', err);
-      }
+    const filesByMessage = new Map<string, FDHUnifiedAttachment[]>();
+    const fileCount = new Map<string, number>();
+    for (const a of db.readAttachments()) {
+      const list = filesByMessage.get(a.message_id) || [];
+      list.push({ id: a.id, name: a.file_name || i18nService.t('fdh.untitled'), type: a.mime_type || '', size: a.file_size });
+      filesByMessage.set(a.message_id, list);
+      fileCount.set(a.ticket_id, (fileCount.get(a.ticket_id) || 0) + 1);
     }
-
-    // 2. Try reading manifest.json
-    if (await fs.exists(manifestPath)) {
-      try {
-        const raw = await fs.readFile(manifestPath, 'utf8');
-        const parsed = JSON.parse(raw);
-
-        const tickets: FDHUnifiedTicket[] = (parsed.tickets || []).map((t: any) => ({
-          id: t.id,
-          ticketNumber: t.ticketNumber || t.id,
-          tenantBlindId: t.tenantBlindId || '',
-          tenantName: t.tenantName || i18nService.t('fdh.default_tenant_name'),
-          organizationId: t.organizationId || i18nService.t('fdh.default_org_name'),
-          applicationId: t.applicationId || 'whitedesk',
-          title: t.title || i18nService.t('fdh.untitled'),
-          status: t.status || 'open',
-          priority: t.priority || 'medium',
-          creatorType: t.creatorType || 'user',
-          creatorBlindId: t.creatorBlindId || '',
-          creatorAlias: t.creatorAlias || '',
-          assignedAdminBlindId: t.assignedAdminBlindId,
-          assignedAdminAlias: t.assignedAdminAlias,
-          createdAt: t.createdAt || Date.now(),
-          updatedAt: t.updatedAt || Date.now(),
-          messageCount: t.messageCount || 0,
-          attachmentCount: t.attachmentCount || 0,
-          messages: [],
-        }));
-
-        const batch: FDHBatchSummary = {
-          jobId: parsed.jobId || 'manifest_batch',
-          harvestedAt: parsed.harvestedAt || Date.now(),
-          harvestedByRole: parsed.harvestedByRole || i18nService.t('fdh.audit.role_admin'),
-          tenantName: parsed.scope?.tenantName || i18nService.t('fdh.local_archive'),
-          totalTickets: parsed.summary?.totalTickets || tickets.length,
-          totalMessages: parsed.summary?.totalMessages || 0,
-          totalAttachments: parsed.summary?.totalAttachments || 0,
-          sourceType: 'sqlite',
-          storagePath: cleanPath,
-        };
-
-        return { batch, tickets };
-      } catch (mErr) {
-        console.warn('[FDHQueryService] Error reading manifestPath:', mErr);
-      }
-    }
-
-    // 3. Fallback: live tickets from keystoreTicketVault
-    const vaultTickets = await keystoreTicketVault.getTickets();
-    const tickets: FDHUnifiedTicket[] = [];
-
-    for (const vt of vaultTickets) {
-      const msgs = await keystoreTicketVault.getMessages(vt.id);
-      tickets.push({
-        id: vt.id,
-        ticketNumber: (vt as any).ticket_number || vt.id,
-        tenantBlindId: vt.enterprise_blind_id || '',
-        tenantName: i18nService.t('fdh.live_vault'),
-        organizationId: vt.org_id || i18nService.t('fdh.default_org_name'),
-        applicationId: vt.app_id || 'whitedesk',
-        title: vt.subject || i18nService.t('fdh.untitled'),
-        status: vt.status || 'open',
-        priority: (vt as any).priority || 'medium',
-        creatorType: vt.user_blind_id ? 'user' : 'admin',
-        creatorBlindId: vt.user_blind_id || vt.user_white_id || '',
-        creatorAlias: (vt as any).user_alias || '',
-        assignedAdminBlindId: vt.assigned_admin_blind_id,
-        assignedAdminAlias: vt.transfer_target_alias,
-        createdAt: vt.created_at || Date.now(),
-        updatedAt: vt.updated_at || Date.now(),
-        messageCount: msgs.length,
-        attachmentCount: msgs.reduce((acc, m) => acc + (m.attachment_name ? 1 : 0) + (m.attachments?.length || 0), 0),
-        messages: msgs.map(m => ({
-          id: m.id,
-          ticketId: vt.id,
-          senderType: m.sender_alias === 'Admin' || (m as any).is_admin ? 'admin' : 'user',
-          senderAlias: m.sender_alias || '',
-          isInternal: Boolean(m.is_internal),
-          isWhisper: Boolean((m as any).is_whisper),
-          content: m.message || (m as any).content || '',
-          createdAt: m.created_at || Date.now(),
-          attachmentName: m.attachment_name,
-          attachmentType: m.attachment_type,
-          attachments: m.attachments,
-        })),
+    const messagesByTicket = new Map<string, FDHUnifiedMessage[]>();
+    for (const m of db.readMessages()) {
+      const list = messagesByTicket.get(m.ticket_id) || [];
+      list.push({
+        id: m.id,
+        ticketId: m.ticket_id,
+        senderType: m.sender_type,
+        senderAlias: m.sender_alias,
+        isInternal: Boolean(m.is_internal),
+        isWhisper: Boolean(m.is_whisper),
+        content: m.content,
+        createdAt: m.created_at,
+        attachments: filesByMessage.get(m.id) || [],
       });
+      messagesByTicket.set(m.ticket_id, list);
     }
-
-    const batch: FDHBatchSummary = {
-      jobId: 'live_vault',
-      harvestedAt: Date.now(),
-      harvestedByRole: 'founder',
-      tenantName: i18nService.t('fdh.local_secure_vault_live'),
-      totalTickets: tickets.length,
-      totalMessages: tickets.reduce((s, t) => s + t.messageCount, 0),
-      totalAttachments: tickets.reduce((s, t) => s + t.attachmentCount, 0),
-      sourceType: 'sqlite',
-      storagePath: cleanPath,
+    const tickets: FDHUnifiedTicket[] = db.readTickets().map((t) => {
+      const messages = messagesByTicket.get(t.id) || [];
+      return {
+        id: t.id,
+        ticketNumber: t.id,
+        tenantBlindId: t.enterprise_blind_id || '',
+        tenantName: summary.enterpriseName || i18nService.t('fdh.default_tenant_name'),
+        organizationId: !t.unit_id || t.unit_id === 'default' ? i18nService.t('fdh.default_org_name') : t.unit_id,
+        applicationId: t.app_id || 'whitedesk',
+        title: t.title || i18nService.t('fdh.untitled'),
+        status: t.status,
+        priority: 'medium',
+        // A discussion is opened by an admin, every other ticket by a user or by an admin asking for support
+        creatorType: t.is_discussion || messages[0]?.senderType === 'admin' ? 'admin' : 'user',
+        creatorBlindId: t.creator_blind_id || '',
+        creatorAlias: t.creator_alias,
+        assignedAdminBlindId: t.assigned_admin_blind_id,
+        assignedAdminAlias: t.assigned_admin_alias,
+        createdAt: t.created_at,
+        updatedAt: t.updated_at,
+        messageCount: messages.length,
+        attachmentCount: fileCount.get(t.id) || 0,
+        messages,
+      };
+    });
+    return {
+      batch: {
+        jobId,
+        harvestedAt: summary.harvestedAt,
+        harvestedByRole: 'global_admin',
+        tenantName: summary.enterpriseName,
+        totalTickets: summary.totals.tickets,
+        totalMessages: summary.totals.messages,
+        totalAttachments: summary.totals.attachments,
+        sourceType: 'sqlite',
+      },
+      tickets,
     };
-
-    return { batch, tickets };
   }
 
   /**
@@ -289,10 +205,10 @@ class FDHQueryService {
             return {
               id: String(t.id || t.ticket_id),
               ticketNumber: String(t.ticket_number || t.id),
-              tenantBlindId: t.tenant_blind_id || '',
-              tenantName: t.tenant_name || i18nService.t('fdh.postgres_repository'),
-              organizationId: t.organization_id || i18nService.t('fdh.default_org_name'),
-              applicationId: t.application_id || 'whitedesk',
+              tenantBlindId: t.enterprise_blind_id || t.tenant_blind_id || '',
+              tenantName: t.enterprise_name || t.tenant_name || i18nService.t('fdh.postgres_repository'),
+              organizationId: t.unit_id || t.organization_id || t.org_id || i18nService.t('fdh.default_org_name'),
+              applicationId: t.app_id || t.application_id || 'whitedesk',
               title: t.title || i18nService.t('fdh.untitled'),
               status: t.status || 'open',
               priority: t.priority || 'medium',
@@ -411,16 +327,21 @@ class FDHQueryService {
     });
   }
 
-  /**
-   * Opens or shares an attachment file.
-   */
-  public async openOrShareAttachment(filePath: string): Promise<void> {
-    const fs = ReactNativeBlobUtil.fs;
-    if (await fs.exists(filePath)) {
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(filePath);
-      }
-    }
+  /** Returns false when no phone had a copy of the file. */
+  public async openAttachment(jobId: string, attachmentId: string): Promise<boolean> {
+    const path = await (await HarvestDb.open(jobId)).writeAttachment(attachmentId, bytesToBase64);
+    if (!path) return false;
+    await Sharing.shareAsync(`file://${path}`);
+    return true;
+  }
+
+  /** Hands a readable SQLite copy of the harvest to the share sheet of the phone. */
+  public async shareDatabase(jobId: string): Promise<void> {
+    const path = await (await HarvestDb.open(jobId)).exportCopy();
+    await Sharing.shareAsync(`file://${path}`, {
+      mimeType: 'application/vnd.sqlite3',
+      dialogTitle: i18nService.t('fdh.harvest.btn_share_database'),
+    });
   }
 }
 

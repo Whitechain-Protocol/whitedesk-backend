@@ -1,13 +1,12 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Alert } from 'react-native';
+import { AppAlert } from '../../../services/appAlert';
 import { voiceCallService, VoiceCallSession } from '../../../services/voiceCallService';
 import { remoteDesktopService } from '../../../services/remoteDesktopService';
 import { helpDeskService, HelpDeskTicket, HelpDeskMessage, OrgEntry, AdminEntry, TenantEntry } from '../../../services/helpDeskService';
 import { NotificationService } from '../../../services/notificationService';
 import { WhiteDeskCrypto } from '../../../services/cryptoService';
 import { i18nService } from '../../../services/i18nService';
-import { BRAND } from '../../../config/brand';
-import { resolveTicketDetailActions } from '../../../services/helpdesk/featurePolicyResolver';
+import { resolveRadioBroadcastVisibility, resolveTicketDetailActions } from '../../../services/helpdesk/featurePolicyResolver';
 
 export interface UseHelpDeskVoiceProps {
   ownWhiteId: string;
@@ -183,7 +182,7 @@ export function useHelpDeskVoice({
       selectedTicket.enterprise_blind_id || activeEnterpriseBlindId || undefined
     );
     if (!elig.allowed) {
-      Alert.alert(
+      AppAlert.alert(
         i18nService.t('helpdesk.voice_call_alert_title'),
         elig.reason || i18nService.t('helpdesk.voice_call_not_accepted')
       );
@@ -202,7 +201,7 @@ export function useHelpDeskVoice({
       onCancel: () => setConfirmSheet((prev: any) => ({ ...prev, visible: false })),
       onAction: async () => {
         setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
-        const ticketOrg = orgsList.find(o => o.org_id === selectedTicket.org_id);
+        const ticketOrg = orgsList.find(o => o.unit_id === selectedTicket.unit_id);
         const targetOrgName = ticketOrg ? ticketOrg.name : (selectedTicket.category || i18nService.t('helpdesk.catGeneral'));
         await voiceCallService.startDirectCall(
           selectedTicket.id,
@@ -212,7 +211,7 @@ export function useHelpDeskVoice({
           calleeAlias,
           'call',
           targetOrgName,
-          selectedTicket.org_id
+          selectedTicket.unit_id
         );
       },
     });
@@ -269,7 +268,7 @@ export function useHelpDeskVoice({
       selectedTicket.enterprise_blind_id || activeEnterpriseBlindId || undefined
     );
     if (!elig.allowed) {
-      Alert.alert(
+      AppAlert.alert(
         i18nService.t('helpdesk.ptt_alert_title'),
         elig.reason || i18nService.t('helpdesk.ptt_not_accepted')
       );
@@ -288,7 +287,7 @@ export function useHelpDeskVoice({
       onCancel: () => setConfirmSheet((prev: any) => ({ ...prev, visible: false })),
       onAction: async () => {
         setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
-        const ticketOrg = orgsList.find(o => o.org_id === selectedTicket.org_id);
+        const ticketOrg = orgsList.find(o => o.unit_id === selectedTicket.unit_id);
         const targetOrgName = ticketOrg ? ticketOrg.name : (selectedTicket.category || i18nService.t('helpdesk.catGeneral'));
         await voiceCallService.startDirectCall(
           selectedTicket.id,
@@ -298,7 +297,7 @@ export function useHelpDeskVoice({
           calleeAlias,
           'ptt',
           targetOrgName,
-          selectedTicket.org_id
+          selectedTicket.unit_id
         );
       },
     });
@@ -321,7 +320,7 @@ export function useHelpDeskVoice({
     const currentAdminEntry = adminsList.find(a =>
       WhiteDeskCrypto.generateBlindId(a.white_id || '').toLowerCase() === ownBlind
     );
-    return currentAdminEntry?.org_id || undefined;
+    return currentAdminEntry?.unit_id || undefined;
   }, [isAdmin, adminsList, ownWhiteId]);
 
   // Kırılmaz Grup / Birim İzolasyonu: voiceCallService ve native bildirim servisine aktif grubu kaydet
@@ -361,7 +360,7 @@ export function useHelpDeskVoice({
     });
     const channels = [
       { id: 'all', name: i18nService.t('helpdesk.channel_general') },
-      ...tenantOrgs.map((o) => ({ id: o.org_id, name: o.name })),
+      ...tenantOrgs.map((o) => ({ id: o.unit_id, name: o.name })),
     ];
     if (isAdmin) {
       channels.push({
@@ -417,7 +416,7 @@ export function useHelpDeskVoice({
       if (tenantId && t.enterprise_blind_id && t.enterprise_blind_id !== 'default' && t.enterprise_blind_id !== tenantId) {
         return;
       }
-      const tOrg = t.org_id || 'global';
+      const tOrg = t.unit_id || 'global';
       if (isGlobalOrg || tOrg === cleanOrgId) {
         addBlind(t.user_blind_id || t.user_white_id);
         addBlind(t.assigned_admin_blind_id);
@@ -427,7 +426,7 @@ export function useHelpDeskVoice({
     // 2. Kurumsal temsilciler (whitedesk_admins)
     adminsList.forEach(a => {
       if (!tenantId || !a.enterprise_blind_id || a.enterprise_blind_id === tenantId) {
-        if (isGlobalOrg || !a.org_id || a.org_id === 'all' || a.org_id === 'default' || a.org_id === cleanOrgId) {
+        if (isGlobalOrg || !a.unit_id || a.unit_id === 'all' || a.unit_id === 'default' || a.unit_id === cleanOrgId) {
           addBlind(a.white_id);
         }
       }
@@ -443,13 +442,23 @@ export function useHelpDeskVoice({
     return collectChannelTargetBlindIds(tenantId, cleanOrgId).length;
   }, [activeOrgChannelId, pttTenantId, activeEnterpriseBlindId, collectChannelTargetBlindIds]);
 
+  // A user belongs to the unit of his own membership; without one he counts as the default unit
+  const canStartRadio = resolveRadioBroadcastVisibility({
+    config: advancedFeaturesConfig,
+    hasLive: hasLiveLicense,
+    isAdmin,
+    ownPrefs: userAdvancedPrefs,
+    userOrgId: isAdmin ? myAdminOrgId : voiceCallService.activeOrgId || 'default',
+  });
+
   // Org Group PTT broadcast button
   const handleOrgGroupPttPress = useCallback(async () => {
+    if (!canStartRadio) return;
     try {
       const tenantId = pttTenantId || activeEnterpriseBlindId;
       if (!tenantId || tenantId === 'all' || tenantId === 'unassigned') {
         console.warn('[useHelpDeskVoice] Radio could not be started: a valid isolated enterprise tenant must be selected!');
-        Alert.alert(
+        AppAlert.alert(
           i18nService.t('helpdesk.err_enterprise_required_title'),
           i18nService.t('helpdesk.err_enterprise_required_ptt_desc')
         );
@@ -464,7 +473,7 @@ export function useHelpDeskVoice({
       const validOrgItem = availableOrgChannels.find(c => c.id !== 'all' && c.id === rawOrgId);
       const cleanOrgId = validOrgItem ? validOrgItem.id : (rawOrgId !== 'global' ? rawOrgId : 'global');
       const orgName = validOrgItem?.name || (rawOrgId !== 'global' ? rawOrgId : i18nService.t('helpdesk.channel_general'));
-      const callerAlias = customAlias || (isAdmin ? (isFounder ? BRAND.thewhite : i18nService.t('helpdesk.tierAdmin')) : i18nService.t('helpdesk.user'));
+      const callerAlias = customAlias || (isAdmin ? (isFounder ? i18nService.t('provisioning.role_founder') : i18nService.t('helpdesk.tierAdmin')) : i18nService.t('helpdesk.user'));
       const callerBlindId = WhiteDeskCrypto.generateBlindId(ownWhiteId || 'default');
 
       if (!pttTenantId || pttTenantId !== tenantId) {
@@ -487,7 +496,7 @@ export function useHelpDeskVoice({
       );
     } catch (e) {
       console.warn('[useHelpDeskVoice] handleOrgGroupPttPress error:', e);
-      Alert.alert(
+      AppAlert.alert(
         i18nService.t('helpdesk.ptt_alert_title'),
         i18nService.t('helpdesk.err_ptt_console_open')
       );
@@ -506,7 +515,12 @@ export function useHelpDeskVoice({
     myAdminOrgId,
     language,
     collectChannelTargetBlindIds,
+    canStartRadio,
   ]);
+
+  useEffect(() => {
+    voiceCallService.pttBurstSeconds = Number(advancedFeaturesConfig?.pushToTalk?.maxBurstSeconds) || 15;
+  }, [advancedFeaturesConfig]);
 
   const handleChangeOrgChannel = useCallback((newOrgId: string) => {
     setActiveOrgChannelId(newOrgId);
@@ -529,7 +543,7 @@ export function useHelpDeskVoice({
       const orgName = validOrgItem?.name || (cleanOrgId !== 'global' ? cleanOrgId : i18nService.t('helpdesk.channel_general'));
 
       const targetMembers = collectChannelTargetBlindIds(tenantId, cleanOrgId);
-      const callerAlias = customAlias || (isAdmin ? (isFounder ? BRAND.thewhite : i18nService.t('helpdesk.tierAdmin')) : i18nService.t('helpdesk.user'));
+      const callerAlias = customAlias || (isAdmin ? (isFounder ? i18nService.t('provisioning.role_founder') : i18nService.t('helpdesk.tierAdmin')) : i18nService.t('helpdesk.user'));
       const callerBlindId = WhiteDeskCrypto.generateBlindId(ownWhiteId || 'default');
 
       await voiceCallService.startOrgGroupPttCall(
@@ -578,7 +592,7 @@ export function useHelpDeskVoice({
           ? i18nService.t('helpdesk.call_unavailable_user_msg')
           : i18nService.t('helpdesk.call_unavailable_admin_msg');
       }
-      Alert.alert(i18nService.t('helpdesk.call_notice_title'), rejectMsg);
+      AppAlert.alert(i18nService.t('helpdesk.call_notice_title'), rejectMsg);
     }
   }, [callSession?.state, callSession?.role, callSession?.failureReason, isAdmin, language]);
 
@@ -615,6 +629,7 @@ export function useHelpDeskVoice({
     handlePttPress,
     handleChangePttTenant,
     handleOrgGroupPttPress,
+    canStartRadio,
     handleChangeOrgChannel,
     handleBroadcastChannelInvite,
     effectiveVoiceCall,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { StatusBar } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
@@ -6,11 +6,22 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { I18nProvider, i18nService } from './src/services/i18nService';
 import { CryptoService } from './src/services/cryptoService';
 import HelpDeskScreen from './src/screens/HelpDeskScreen';
-import WhiteDeskScannerScreen from './src/screens/WhiteDeskScannerScreen';
 import UnifiedAuthScreen from './src/screens/auth/UnifiedAuthScreen';
 import { NotificationService } from './src/services/notificationService';
 import { voiceCallService } from './src/services/voiceCallService';
 import { remoteDesktopService } from './src/services/remoteDesktopService';
+import { AppAlertHost } from './src/components/AppAlertHost';
+import { GlobalCrashBoundary } from './src/components/GlobalCrashBoundary';
+import { initCoreServices } from './src/services/coreInitService';
+
+const LazyWhiteDeskScannerScreen = React.lazy(() => import('./src/screens/WhiteDeskScannerScreen'));
+function WhiteDeskScannerRoute(props: any) {
+  return (
+    <Suspense fallback={null}>
+      <LazyWhiteDeskScannerScreen {...props} />
+    </Suspense>
+  );
+}
 
 const Stack = createStackNavigator();
 export const navigationRef = createNavigationContainerRef<any>();
@@ -19,6 +30,7 @@ function AppContent() {
   useEffect(() => {
     async function checkAuth() {
       try {
+        await initCoreServices();
         const [initialCall, isRegistered, storedId] = await Promise.all([
           NotificationService.getInitialCallIntent().catch(() => null),
           CryptoService.checkRegistrationStatus().catch(() => false),
@@ -126,7 +138,7 @@ function AppContent() {
         <Stack.Screen name="Register" component={UnifiedAuthScreen} />
         <Stack.Screen 
           name="WhiteDeskScanner" 
-          component={WhiteDeskScannerScreen} 
+          component={WhiteDeskScannerRoute} 
           options={{ presentation: 'modal' }} 
         />
       </Stack.Navigator>
@@ -139,7 +151,10 @@ export default function App() {
     <SafeAreaProvider>
       <I18nProvider>
         <StatusBar barStyle="dark-content" backgroundColor="#F4F7FA" translucent />
-        <AppContent />
+        <GlobalCrashBoundary>
+          <AppContent />
+          <AppAlertHost />
+        </GlobalCrashBoundary>
       </I18nProvider>
     </SafeAreaProvider>
   );

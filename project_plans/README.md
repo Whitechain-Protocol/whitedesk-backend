@@ -36,7 +36,7 @@ Bu klasör, WhiteDesk mimarisinin tüm çekirdek süreçlerini, sıfır-bilgi (Z
 
 ## ☁️ 3. Bulut Altyapısı, Ağ ve İletişim
 
-- **[cloudflare.md](./cloudflare.md):** Cloudflare Workers, Durable Objects, D1 Database ve R2 Object Storage entegrasyon kuralları.
+- **[cloudflare_migration_plan.md](./General/cloudflare_migration_plan.md):** Cloudflare Workers, D1 Database, R2 Object Storage ve Ephemeral Relay (Burn-on-ACK) entegrasyon kuralları.
 - **[communication_and_push_plan.md](./communication_and_push_plan.md):** Google FCM Push bildirimleri, VoIP PushKit, WebRTC sinyalleşmesi ve Telsiz (PTT) firma izolasyonu mimarisi.
 - **[CALLSCREEN_STANDARD.md](./CALLSCREEN_STANDARD.md):** Canlı sesli arama ve Bas-Konuş telsiz ekran standartları.
 
@@ -48,14 +48,21 @@ Bu klasör, WhiteDesk mimarisinin tüm çekirdek süreçlerini, sıfır-bilgi (Z
 - **[profile_modal_and_menu_plan.md](./profile_modal_and_menu_plan.md):** 3 nokta yönetici menüsü, `IdentityModal` ve Aktif/Molada durum yönetimi.
 - **[provisioning_long_press_actions_plan.md](./provisioning_long_press_actions_plan.md):** Provizyon konsolu, uzun basma aksiyonları ve operatör yetkilendirme akışları.
 - **[advanced_architecture_and_ui_plan.md](./advanced_architecture_and_ui_plan.md):** Gelişmiş istasyon mimarisi ve bileşen hiyerarşisi.
-- **[advanced_features_plan.md](./advanced_features_plan.md):** İleri düzey kurumsal tercihler ve yapılandırma planı.
-- **[compose_header_plan.md](./compose_header_plan.md):** Bilet yazma ve mesajlaşma başlık bileşeni planı.
+- **[advanced_features_coordination_plan.md](./General/advanced_features_coordination_plan.md):** İleri düzey kurumsal tercihler, admin–kullanıcı–lisans koordinasyonu ve yapılandırma planı.
+- **[whitepdf_detail_compose_refactor_plan.md](./General/whitepdf_detail_compose_refactor_plan.md):** Bilet detay, yazma ve mesajlaşma başlık bileşeni planı.
 
 ---
 
 ## 💼 5. Lisanslama, İş Akışları ve Ajan İlkeleri
 
+- **[4. MASAUSTU_LISANS_VE_OZELLIK_KURALLARI.md](./4.%20MASAUSTU_LISANS_VE_OZELLIK_KURALLARI.md):** Masaüstünde lisansa göre sunulan özellikler; çağrı, bas-konuş ve telsizin masaüstünde olmaması, Uzak Masaüstünün yalnızca Live lisansta bulunması.
 - **[pricing.md](./pricing.md):** WhiteDesk lisans planları, operatör/müşteri eklenti paketleri ve kriptografik yükseltme karmaları.
 - **[workflow.md](./workflow.md):** Genel sistem iş akışları ve operasyonel döngüler.
 - **[AGENT_MANDATES.md](./AGENT_MANDATES.md):** Kod tabanı geliştirme prensipleri, sıfır-bilgi kırmızı çizgileri ve mimari kurallar.
 - **[prompt.md](./prompt.md):** Çekirdek sistem master tanımları.
+
+---
+
+## 🤖 Agent Planları ve Raporları (`agent/`)
+
+- **[agent/README.md](./agent/README.md):** Claude Code oturumlarında hazırlanan plan, denetim ve raporların dizini (kuruluş izolasyonu, isim standardı, yetki kodu uyumu).

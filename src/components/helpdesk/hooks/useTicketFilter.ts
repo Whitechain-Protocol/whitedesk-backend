@@ -68,7 +68,7 @@ export function useTicketFilter({ tickets, isFounder = false }: UseTicketFilterP
       }
       // 3.2 Org Filter (Founder, Global Admin, Multi-Category Admin)
       if (filterOrgId !== 'all') {
-        const tOrg = ticket.org_id || 'merkez';
+        const tOrg = ticket.unit_id || 'merkez';
         if (tOrg.toLowerCase() !== filterOrgId.toLowerCase()) return false;
       }
       // 3.3 App Filter

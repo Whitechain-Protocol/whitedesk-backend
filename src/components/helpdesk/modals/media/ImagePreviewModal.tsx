@@ -10,8 +10,8 @@ import {
   StatusBar,
   ActivityIndicator,
   Animated,
-  Alert,
 } from 'react-native';
+import { AppAlert } from '../../../../services/appAlert';
 import {
   GestureHandlerRootView,
   PinchGestureHandler,
@@ -165,11 +165,11 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
           dialogTitle: fileName || (isPdf ? t('helpdesk.media_preview.share_document') : t('helpdesk.media_preview.share_image')),
         });
       } else {
-        Alert.alert(t('helpdesk.media_preview.info_title'), t('helpdesk.media_preview.share_unsupported'));
+        AppAlert.alert(t('helpdesk.media_preview.info_title'), t('helpdesk.media_preview.share_unsupported'));
       }
     } catch (e: any) {
       console.warn('[ImagePreviewModal] Share failed:', e);
-      Alert.alert(
+      AppAlert.alert(
         t('common.error'),
         t('helpdesk.media_preview.share_failed', {
           error: e?.message || t('helpdesk.media_preview.unknown_error'),
@@ -206,7 +206,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
           mediaType,
           cleanPath
         );
-        Alert.alert(
+        AppAlert.alert(
           t('common.success'),
           isPdf
             ? t('helpdesk.media_preview.saved_pdf_android')
@@ -222,7 +222,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
       }
     } catch (e: any) {
       console.warn('[ImagePreviewModal] Save media failed:', e);
-      Alert.alert(t('common.error'), t('helpdesk.media_preview.save_failed'));
+      AppAlert.alert(t('common.error'), t('helpdesk.media_preview.save_failed'));
     } finally {
       setIsSaving(false);
     }

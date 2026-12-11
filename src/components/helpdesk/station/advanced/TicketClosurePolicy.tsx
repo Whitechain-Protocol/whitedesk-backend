@@ -17,14 +17,14 @@ export const TicketClosurePolicy: React.FC<TicketClosurePolicyProps> = ({
 }) => {
   const { t } = useTranslation();
   const requireUserConfirmation = config.closure?.requireUserConfirmation ?? true;
-  const autoCloseHours = config.closure?.autoCloseHours ?? 24;
+  const autoCloseHours = config.closure?.autoCloseHours ?? 48;
 
   const handleToggleRequireUser = (val: boolean) => {
     onChange(prev => ({
       ...prev,
       closure: {
         requireUserConfirmation: val,
-        autoCloseHours: prev.closure?.autoCloseHours ?? 24,
+        autoCloseHours: prev.closure?.autoCloseHours ?? 48,
       },
     }));
   };
@@ -88,7 +88,8 @@ export const TicketClosurePolicy: React.FC<TicketClosurePolicyProps> = ({
             <TextInput
               style={styles.numericInput}
               keyboardType="numeric"
-              value={String(autoCloseHours)}
+              maxLength={3}
+              value={autoCloseHours ? String(autoCloseHours) : ''}
               onChangeText={txt => {
                 const num = parseInt(txt.replace(/[^0-9]/g, ''), 10) || 0;
                 handleChangeAutoCloseHours(num);

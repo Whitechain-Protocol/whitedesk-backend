@@ -15,12 +15,10 @@ import {
   Sparkles,
   ShieldCheck,
   BookOpen,
-  UserCheck,
   LogOut,
   Database,
   SearchCheck,
   CreditCard,
-  Clock,
 } from 'lucide-react-native';
 import { useTranslation } from '../../../../services/i18nService';
 
@@ -34,7 +32,6 @@ export interface AdminNavigationMenuModalProps {
   adminRole?: string;
   language?: string;
   onOpenProfile: () => void;
-  onOpenWorkStatus?: () => void;
   onOpenProvisioning: () => void;
   onOpenLicense?: () => void;
   onOpenSettings: () => void;
@@ -47,7 +44,6 @@ export interface AdminNavigationMenuModalProps {
   onOpenAdminGuide: () => void;
   onOpenUserGuide: () => void;
   onOpenUserPrefs: () => void;
-  onOpenIdentityModal: () => void;
   onSignOut: () => void;
 }
 
@@ -61,7 +57,6 @@ export const AdminNavigationMenuModal: React.FC<AdminNavigationMenuModalProps> =
   adminRole = 'none',
   language = 'tr',
   onOpenProfile,
-  onOpenWorkStatus,
   onOpenProvisioning,
   onOpenLicense,
   onOpenSettings,
@@ -74,7 +69,6 @@ export const AdminNavigationMenuModal: React.FC<AdminNavigationMenuModalProps> =
   onOpenAdminGuide,
   onOpenUserGuide,
   onOpenUserPrefs,
-  onOpenIdentityModal,
   onSignOut,
 }) => {
   const { t } = useTranslation();
@@ -106,23 +100,6 @@ export const AdminNavigationMenuModal: React.FC<AdminNavigationMenuModalProps> =
             <Text style={styles.menuText}>{t('admin.nav_menu.profile')}</Text>
           </TouchableOpacity>
 
-          {/* 1.1 Çalışma Durumu (Profil adımının hemen altında yeni bir modal) */}
-          {isAdmin && onOpenWorkStatus && (
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => {
-                onClose();
-                onOpenWorkStatus();
-              }}
-              activeOpacity={0.65}
-            >
-              <Clock size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
-              <Text style={styles.menuText}>
-                {t('admin.nav_menu.work_status')}
-              </Text>
-            </TouchableOpacity>
-          )}
-
           {/* 1.2 Lisans & Abonelik (YALNIZCA GLOBAL ADMIN GÖRÜR - Kullanıcı ve normal adminlerde ASLA listelenmez) */}
           {(isMasterAdmin || isFounder || adminRole === 'global_admin' || adminRole === 'founder') && onOpenLicense && (
             <TouchableOpacity
@@ -145,18 +122,20 @@ export const AdminNavigationMenuModal: React.FC<AdminNavigationMenuModalProps> =
 
           {isAdmin ? (
             <>
-              {/* 2. Provizyon Masası (ShieldCheck Secure Badge İkonlu) */}
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  onClose();
-                  onOpenProvisioning();
-                }}
-                activeOpacity={0.65}
-              >
-                <ShieldCheck size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
-                <Text style={styles.menuText}>{t('admin.nav_menu.provisioning')}</Text>
-              </TouchableOpacity>
+              {/* 2. Provizyon Konsolu: yetki veren yer, yalnızca Küresel Yönetici ve Kurucu görür */}
+              {(isMasterAdmin || isFounder || adminRole === 'global_admin' || adminRole === 'founder') && (
+                <TouchableOpacity
+                  style={styles.menuItem}
+                  onPress={() => {
+                    onClose();
+                    onOpenProvisioning();
+                  }}
+                  activeOpacity={0.65}
+                >
+                  <ShieldCheck size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
+                  <Text style={styles.menuText}>{t('admin.nav_menu.provisioning')}</Text>
+                </TouchableOpacity>
+              )}
 
               {/* 3. Kuruluş Ayarları */}
               <TouchableOpacity
@@ -309,22 +288,7 @@ export const AdminNavigationMenuModal: React.FC<AdminNavigationMenuModalProps> =
                 </Text>
               </TouchableOpacity>
 
-              {/* 2. Kendinizi Tanımlayın */}
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  onClose();
-                  onOpenIdentityModal();
-                }}
-                activeOpacity={0.65}
-              >
-                <UserCheck size={16} color="#4A5568" strokeWidth={2} style={styles.menuIcon} />
-                <Text style={styles.menuText}>
-                  {t('admin.nav_menu.identify_self')}
-                </Text>
-              </TouchableOpacity>
-
-              {/* 3. Gizlilik & Güvenlik */}
+              {/* 2. Gizlilik & Güvenlik */}
               <TouchableOpacity
                 style={styles.menuItem}
                 onPress={() => {

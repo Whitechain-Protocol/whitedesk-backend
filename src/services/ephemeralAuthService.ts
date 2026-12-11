@@ -1,19 +1,18 @@
+import { DeviceEventEmitter } from 'react-native';
 import { SafeSecureStore } from './storageService';
-import { CryptoService } from './cryptoService';
 import { WhiteDeskCrypto } from '../whitedesk-sdk';
 import { invalidateHelpDeskRoleCache } from './helpDeskService';
-import { signedApiFetch } from './helpdesk/db';
+import { onAuthorityChange, AuthorityChangeEvent } from './helpdesk/authorityCheckPolicy';
+import { resumeHarvestWork } from './harvest/harvestWork';
 import { helpDeskAuthService } from './helpdesk/helpDeskAuthService';
 
 export interface AuthActionPayload {
-  action: 'PROMOTE' | 'REVOKE';
+  /** REMOVED: the enterprise deleted this user and its data was erased from the phone */
+  action: 'PROMOTE' | 'REVOKE' | 'REMOVED';
   targetWhiteId: string;
   targetRole?: 'admin' | 'global_admin' | 'none';
   tenantBlindId: string;
   enterpriseName?: string;
-  initiatorWhiteId: string;
-  initiatorRole: 'founder' | 'global_admin' | 'admin';
-  signature?: string;
   timestamp: number;
 }
 
@@ -40,6 +39,7 @@ class EphemeralAuthService {
   private listeners: Set<AuthActionListener> = new Set();
   private reconnectTimer: any = null;
   private isDestroyed: boolean = false;
+  private isListening: boolean = false;
 
   /**
    * Initializes real-time Durable Object listener for this client enclave.
@@ -52,6 +52,13 @@ class EphemeralAuthService {
 
     if (!this.ownWhiteId) return;
 
+    if (!this.isListening) {
+      this.isListening = true;
+      onAuthorityChange((e) => void this.handleAuthorityChange(e));
+      // Silent push while the app is running; a closed app finds the stored flag at its next start
+      DeviceEventEmitter.addListener('onAuthorityRefresh', () => void this.refreshAuthority());
+      void resumeHarvestWork();
+    }
     this.connectWebSocket();
   }
 
@@ -97,9 +104,7 @@ class EphemeralAuthService {
       this.ws.onmessage = async (event) => {
         try {
           const data = JSON.parse(event.data);
-          if (data?.type === 'AUTH_ACTION' && data?.payload) {
-            await this.handleIncomingAction(data.payload as AuthActionPayload);
-          }
+          if (data?.type === 'AUTH_ACTION' || data?.type === 'AUTH_REFRESH') await this.refreshAuthority();
         } catch (err) {
           console.warn('[EphemeralAuth] Message parse error:', err);
         }
@@ -131,139 +136,31 @@ class EphemeralAuthService {
   }
 
   /**
-   * Dispatches a promotion action (User -> Admin OR Admin -> Global Admin).
+   * Security Rule (Y2/Y3): a WebSocket message or a push is only a wakeup. The role is always re-read from
+   * `GET /api/auth/me`; listeners hear about it only when something really changed.
    */
-  public async dispatchPromotion(params: {
-    targetWhiteId: string;
-    targetRole: 'admin' | 'global_admin';
-    tenantBlindId: string;
-    enterpriseName?: string;
-    initiatorWhiteId: string;
-    initiatorRole: 'founder' | 'global_admin' | 'admin';
-  }): Promise<{ success: boolean; deliveredOnline?: boolean }> {
-    const payload: AuthActionPayload = {
-      action: 'PROMOTE',
-      targetWhiteId: WhiteDeskCrypto.generateBlindId(params.targetWhiteId).toLowerCase(),
-      targetRole: params.targetRole,
-      tenantBlindId: params.tenantBlindId,
-      enterpriseName: params.enterpriseName,
-      initiatorWhiteId: WhiteDeskCrypto.generateBlindId(params.initiatorWhiteId).toLowerCase(),
-      initiatorRole: params.initiatorRole,
+  public async refreshAuthority(): Promise<void> {
+    await helpDeskAuthService.syncAuthoritativeRoleFromServer();
+  }
+
+  private async handleAuthorityChange(e: AuthorityChangeEvent): Promise<void> {
+    if (!this.ownWhiteId) return;
+    if (e.role === 'none' && e.previousRole !== 'none') await this.wipeLocalAdminVault();
+    this.ownRole = e.role === 'none' ? 'user' : e.role;
+    invalidateHelpDeskRoleCache();
+    const action: AuthActionPayload = {
+      action: e.removedFromEnterprise ? 'REMOVED' : e.role === 'none' ? 'REVOKE' : 'PROMOTE',
+      targetWhiteId: this.ownWhiteId,
+      targetRole: e.role === 'founder' ? 'global_admin' : e.role,
+      tenantBlindId: e.enterpriseBlindId || this.tenantBlindId,
+      enterpriseName: e.enterpriseName || undefined,
       timestamp: Date.now(),
     };
-
-    // Sign payload using P-256
-    try {
-      const dataToSign = `${payload.action}:${payload.targetWhiteId}:${payload.targetRole}:${payload.tenantBlindId}:${payload.timestamp}`;
-      payload.signature = await CryptoService.signData(dataToSign);
-    } catch {}
-
-    return await this.sendActionToRelay(payload);
-  }
-
-  /**
-   * Dispatches a revocation action ("Poison Pill" remote vault wipe).
-   */
-  public async dispatchRevocation(params: {
-    targetWhiteId: string;
-    tenantBlindId: string;
-    initiatorWhiteId: string;
-    initiatorRole: 'founder' | 'global_admin' | 'admin';
-  }): Promise<{ success: boolean; deliveredOnline?: boolean }> {
-    const payload: AuthActionPayload = {
-      action: 'REVOKE',
-      targetWhiteId: WhiteDeskCrypto.generateBlindId(params.targetWhiteId).toLowerCase(),
-      targetRole: 'none',
-      tenantBlindId: params.tenantBlindId,
-      initiatorWhiteId: WhiteDeskCrypto.generateBlindId(params.initiatorWhiteId).toLowerCase(),
-      initiatorRole: params.initiatorRole,
-      timestamp: Date.now(),
-    };
-
-    // Sign revocation command
-    try {
-      const dataToSign = `${payload.action}:${payload.targetWhiteId}:${payload.tenantBlindId}:${payload.timestamp}`;
-      payload.signature = await CryptoService.signData(dataToSign);
-    } catch {}
-
-    return await this.sendActionToRelay(payload);
-  }
-
-  /**
-   * Sends action payload to Cloudflare Durable Object via HTTP POST relay.
-   */
-  private async sendActionToRelay(
-    payload: AuthActionPayload
-  ): Promise<{ success: boolean; deliveredOnline?: boolean }> {
-    try {
-      const path = `/dispatch-action?tenant=${encodeURIComponent(payload.tenantBlindId || 'default')}`;
-      const res = await signedApiFetch<{ success?: boolean; deliveredOnline?: boolean }>(path, {
-        method: 'POST',
-        body: payload,
-      });
-      if (res.ok) {
-        return { success: true, deliveredOnline: Boolean(res.data?.deliveredOnline) };
-      }
-      return { success: false };
-    } catch {
-      return { success: false };
-    }
-  }
-
-  /**
-   * Security Rule (Y2/Y3): NEVER blindly trust a WebSocket AUTH_ACTION payload!
-   * Treat the signal solely as a lightweight wakeup trigger and re-verify authoritative
-   * role state against D1 (`GET /api/auth/me`) via P-256 signed request.
-   */
-  public async handleIncomingAction(payload: AuthActionPayload) {
-    if (!payload || !payload.targetWhiteId) return;
-
-    const myId = WhiteDeskCrypto.generateBlindId(this.ownWhiteId).toLowerCase();
-    const targetId = WhiteDeskCrypto.generateBlindId(payload.targetWhiteId).toLowerCase();
-
-    if (myId !== targetId) return;
-
-    const authoritative = await helpDeskAuthService.syncAuthoritativeRoleFromServer();
-    if (!authoritative) {
-      // Offline or transient network failure — do not apply unverified WS mutation
-      return;
-    }
-
-    if (authoritative.role === 'none') {
-      await this.wipeLocalAdminVault();
-      const verifiedRevoke: AuthActionPayload = {
-        ...payload,
-        action: 'REVOKE',
-        targetRole: 'none',
-      };
-      for (const listener of this.listeners) {
-        try {
-          listener(verifiedRevoke);
-        } catch (err) {
-          console.warn('[EphemeralAuth] Listener error:', err);
-        }
-      }
-    } else {
-      this.ownRole = authoritative.role;
-      const verifiedPromote: AuthActionPayload = {
-        ...payload,
-        action: 'PROMOTE',
-        targetRole: authoritative.role === 'global_admin' ? 'global_admin' : 'admin',
-        tenantBlindId:
-          authoritative.adminEnterpriseBlindId ||
-          authoritative.userEnterpriseBlindId ||
-          payload.tenantBlindId,
-        enterpriseName:
-          authoritative.adminEnterpriseName ||
-          authoritative.userEnterpriseName ||
-          payload.enterpriseName,
-      };
-      for (const listener of this.listeners) {
-        try {
-          listener(verifiedPromote);
-        } catch (err) {
-          console.warn('[EphemeralAuth] Listener error:', err);
-        }
+    for (const listener of this.listeners) {
+      try {
+        listener(action);
+      } catch (err) {
+        console.warn('[EphemeralAuth] Listener error:', err);
       }
     }
   }
@@ -283,30 +180,6 @@ class EphemeralAuthService {
 
     await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, 'none');
     this.ownRole = 'user';
-    invalidateHelpDeskRoleCache();
-  }
-
-  /**
-   * Elevates local vault credentials upon receiving promotion.
-   */
-  private async elevateLocalVault(payload: AuthActionPayload) {
-    const role = payload.targetRole || 'admin';
-    await SafeSecureStore.setItemAsync(STORAGE_KEYS.ADMIN_ROLE, role);
-    this.ownRole = role;
-
-    if (payload.tenantBlindId) {
-      await SafeSecureStore.setItemAsync(
-        STORAGE_KEYS.ADMIN_ENTERPRISE_BLIND_ID,
-        payload.tenantBlindId
-      );
-    }
-    if (payload.enterpriseName) {
-      await SafeSecureStore.setItemAsync(
-        STORAGE_KEYS.ADMIN_ENTERPRISE_NAME,
-        payload.enterpriseName
-      );
-    }
-
     invalidateHelpDeskRoleCache();
   }
 

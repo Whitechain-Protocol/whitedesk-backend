@@ -154,14 +154,17 @@ export function useHelpDeskAttachments() {
     }
   }, []);
 
-  // Pick from Gallery
+  // Pick from Gallery (Android 13+ native Photo Picker needs zero storage permission)
   const handlePickGallery = useCallback(async () => {
     setAttachMenuVisible(false);
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') return;
+      const isAndroid13Plus = Platform.OS === 'android' && Number(Platform.Version) >= 33;
+      if (!isAndroid13Plus) {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') return;
+      }
       const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: false,
         allowsMultipleSelection: true,
         quality: 0.7,

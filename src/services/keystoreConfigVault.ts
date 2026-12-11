@@ -14,6 +14,7 @@ import { ensureLegacyVaultsMigrated } from './vaultEngine/vaultMigration';
 
 export interface TenantMetaVault {
   name?: string;
+  description?: string;
   enterpriseBlindId?: string;
   logoUri?: string | null;
   logoAlign?: 'left' | 'center' | 'right';

@@ -17,6 +17,8 @@ interface BottomConfirmationSheetProps {
   actionColor?: string;
   onAction: () => void;
   onCancel?: () => void;
+  /** Back button of the phone; same as cancel when not given. */
+  onDismiss?: () => void;
   cancelText?: string;
 }
 
@@ -28,12 +30,13 @@ export function BottomConfirmationSheet({
   actionColor = '#EF4444',
   onAction,
   onCancel,
+  onDismiss,
   cancelText
 }: BottomConfirmationSheetProps) {
   const { t } = useTranslation();
   const resolvedCancelText = cancelText || t('common.cancel');
   return (
-    <Modal visible={visible} transparent={true} animationType="fade" statusBarTranslucent>
+    <Modal visible={visible} transparent={true} animationType="fade" statusBarTranslucent onRequestClose={onDismiss ?? onCancel}>
       <View style={styles.bottomSheetOverlay}>
         <View style={styles.bottomSheetContainer}>
           <Text style={styles.bottomSheetTitle}>{title}</Text>

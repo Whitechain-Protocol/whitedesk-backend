@@ -14,7 +14,8 @@ import { useTranslation } from '../services/i18nService';
 export interface TicketFeedbackDialogProps {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (score: number, comment: string) => Promise<void>;
+  /** false: the server did not accept it */
+  onSubmit: (score: number, comment: string) => Promise<boolean>;
 }
 
 export function TicketFeedbackDialog({
@@ -27,11 +28,16 @@ export function TicketFeedbackDialog({
   const [selectedScore, setSelectedScore] = useState<number>(5);
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
+    setFailed(false);
     try {
-      await onSubmit(selectedScore, comment.trim());
+      if (!(await onSubmit(selectedScore, comment.trim()))) {
+        setFailed(true);
+        return;
+      }
       setComment('');
       setSelectedScore(5);
       onClose();
@@ -80,8 +86,8 @@ export function TicketFeedbackDialog({
             </View>
 
             <View style={styles.scaleLabelsRow}>
-              <Text style={styles.scaleSubLabel}>1: {t('ticket.feedback.scale_1_label')}</Text>
-              <Text style={styles.scaleSubLabel}>5: {t('ticket.feedback.scale_5_label')}</Text>
+              <Text style={styles.scaleSubLabel}>{t('ticket.feedback.scale_1_label')}</Text>
+              <Text style={styles.scaleSubLabel}>{t('ticket.feedback.scale_5_label')}</Text>
             </View>
           </View>
 
@@ -106,6 +112,8 @@ export function TicketFeedbackDialog({
               {t('ticket.feedback.e2ee_notice')}
             </Text>
           </View>
+
+          {failed && <Text style={styles.errorText}>{t('helpdesk.action_failed')}</Text>}
 
           {/* Eylem Butonu */}
           <TouchableOpacity
@@ -132,6 +140,11 @@ export function TicketFeedbackDialog({
 }
 
 const styles = StyleSheet.create({
+  errorText: {
+    fontSize: 12.5,
+    color: '#B91C1C',
+    marginBottom: 10,
+  },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',

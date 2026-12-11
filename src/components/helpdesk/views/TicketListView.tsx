@@ -6,15 +6,12 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
+  Animated,
+  Easing,
 } from 'react-native';
 import {
-  Headphones,
-  Edit3,
   Plus,
-  ArrowDown,
-  ArrowLeftRight,
   ArrowUp,
-  ArrowRight,
   Search,
   X,
   MessageSquare,
@@ -23,6 +20,9 @@ import {
   Smartphone,
   Tag,
   Radio,
+  UserCheck,
+  MoreVertical,
+  RefreshCw,
 } from 'lucide-react-native';
 import { HelpDeskTicket, TenantEntry, OrgEntry, AppCatEntry } from '../../../services/helpDeskService';
 import { TicketFilterStatus } from '../types';
@@ -30,6 +30,7 @@ import { TicketCard } from './TicketCard';
 import { FilterSlidersIcon } from '../icons/FilterSlidersIcon';
 import { HeadphoneChatIcon } from '../icons/HeadphoneChatIcon';
 import { buttonThemeService, ButtonTheme } from '../../../services/helpdesk/buttonThemeService';
+import { BRAND } from '../../../config/brand';
 
 interface TicketListViewProps {
   isAdmin: boolean;
@@ -37,7 +38,6 @@ interface TicketListViewProps {
   isMasterAdmin?: boolean;
   currentEnterpriseName: string;
   customAlias: string | null;
-  onIdentifyPress: () => void;
   onNewTicketPress: () => void;
   onNewDiscussionPress?: () => void;
   ticketSearchQuery: string;
@@ -47,7 +47,12 @@ interface TicketListViewProps {
   filteredTickets: HelpDeskTicket[];
   openTicketDetail: (ticket: HelpDeskTicket) => void;
   handleTicketLongPress: (ticket: HelpDeskTicket) => void;
-  getLabel: (key: string, trOrParams?: string | Record<string, string | number>, en?: string, maybeParams?: Record<string, string | number>) => string;
+  getLabel: (
+    key: string,
+    trOrParams?: string | Record<string, string | number>,
+    en?: string,
+    maybeParams?: Record<string, string | number>
+  ) => string;
   formatWhiteId: (id: string) => string;
   formatAppId: (id?: string) => string;
   formatTicketDate: (ts: number, showTime?: boolean) => string;
@@ -58,7 +63,6 @@ interface TicketListViewProps {
   onTicketMenuPress?: (ticket: HelpDeskTicket, pageY?: number) => void;
   onFilterPress?: () => void;
   hasActiveFilters?: boolean;
-  // Hierarchy chips & filters
   filterTenantBlindId?: string;
   setFilterTenantBlindId?: (id: string) => void;
   filterOrgId?: string;
@@ -76,6 +80,14 @@ interface TicketListViewProps {
   isSearchActive?: boolean;
   onSearchFocusChange?: (focused: boolean) => void;
   buttonTheme?: ButtonTheme;
+  pendingApprovalsCount?: number;
+  onOpenApprovals?: () => void;
+  onOpenMenu?: () => void;
+  searchBarExpanded?: boolean;
+  onCloseSearchBar?: () => void;
+  searchInputRef?: React.RefObject<TextInput | null>;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
 const TicketListViewComponent: React.FC<TicketListViewProps> = ({
@@ -85,7 +97,6 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
   isGlobalAdmin = false,
   currentEnterpriseName,
   customAlias,
-  onIdentifyPress,
   onNewTicketPress,
   onNewDiscussionPress,
   ticketSearchQuery,
@@ -100,8 +111,6 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
   formatAppId,
   formatTicketDate,
   getCategoryLabel,
-  language,
-  onAdminSupportTicketPress,
   onTicketMenuPress,
   onFilterPress,
   hasActiveFilters = false,
@@ -122,165 +131,301 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
   isSearchActive = false,
   onSearchFocusChange,
   buttonTheme,
+  pendingApprovalsCount = 0,
+  onOpenApprovals,
+  onOpenMenu,
+  searchBarExpanded = false,
+  onCloseSearchBar,
+  searchInputRef,
+  onRefresh,
+  refreshing = false,
 }) => {
   const theme = buttonTheme || buttonThemeService.getDefaultTheme();
+  const primaryHex = theme.primaryHex || '#1F6CE7';
+  const spinAnim = React.useRef(new Animated.Value(0)).current;
+
+  React.useEffect(() => {
+    if (refreshing) {
+      spinAnim.setValue(0);
+      const loop = Animated.loop(
+        Animated.timing(spinAnim, {
+          toValue: 1,
+          duration: 750,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        })
+      );
+      loop.start();
+      return () => loop.stop();
+    } else {
+      spinAnim.stopAnimation();
+      spinAnim.setValue(0);
+    }
+  }, [refreshing, spinAnim]);
+
+  const spinInterpolate = spinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+  const primaryTintHex = theme.primaryTintHex || '#DBEAFE';
+
   const isTheWhite = Boolean(
     currentEnterpriseName &&
-    (currentEnterpriseName.toLowerCase().includes('thewhite') ||
-     currentEnterpriseName.toLowerCase().includes('the white'))
+      (currentEnterpriseName.toLowerCase().includes('thewhite') ||
+        currentEnterpriseName.toLowerCase().includes('the white'))
   );
+
+  // Rol eki yalnızca yöneticilerde: WhiteDesk Kurucu / Küresel Yönetici / Yönetici; kullanıcıda yalnızca WhiteDesk
+  const adminRoleSuffix = isFounder
+    ? getLabel('profile.modal.role_founder')
+    : isMasterAdmin
+      ? getLabel('profile.modal.role_global_admin')
+      : isAdmin
+        ? getLabel('profile.modal.role_admin')
+        : '';
+
+  const showSearchRow = Boolean(searchBarExpanded || ticketSearchQuery.length > 0 || isSearchActive);
 
   return (
     <View style={styles.mainWhitePanel}>
-      {/* SECTION HEADER ROW INSIDE PANEL */}
+      {/* KİMLİK SATIRI: Başta Butonsuz Net Kulaklık İkonu + WhiteDesk · Rol + (Varsa İsim) | Sağda [Varsa Mesajlı Profil] + [3 Nokta Menüsü] */}
       <View style={[styles.panelHeaderRow, isSearchActive && { display: 'none' }]}>
         <View style={styles.sectionTitleContainer}>
-          <View style={styles.titleIconBox}>
-            <HeadphoneChatIcon size={28} />
+          <View style={styles.leadingIconSlot}>
+            <HeadphoneChatIcon size={36} color={primaryHex} />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sectionTitleText}>
-              {isAdmin ? getLabel('helpdesk.titleAdmin') : getLabel('helpdesk.titleUser')}
-            </Text>
-            <Text style={styles.sectionSubtitleText}>
-              {isAdmin
-                ? (isFounder ? getLabel('helpdesk.founder_root_subtitle') : (currentEnterpriseName || getLabel('helpdesk.enterprise_support_desk')))
-                : (currentEnterpriseName || getLabel('helpdesk.support_and_ops_center'))}
-            </Text>
-
-            {/* "Kendinizi tanımlayın" with grey pencil icon */}
-            <TouchableOpacity
-              style={styles.identifyRow}
-              onPress={onIdentifyPress}
-              activeOpacity={0.7}
-            >
-              <Edit3 size={12} color="#94A3B8" strokeWidth={2} style={{ marginRight: 4 }} />
-              <Text style={styles.identifyText}>
-                {customAlias ? customAlias : getLabel('helpdesk.identify_yourself')}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.identityTopLine}>
+              <Text style={styles.sectionTitleText} numberOfLines={1}>
+                {adminRoleSuffix ? `${BRAND.whitedesk} ${adminRoleSuffix}` : BRAND.whitedesk}
               </Text>
-            </TouchableOpacity>
+            </View>
+
+            {customAlias ? (
+              <Text
+                style={[styles.identityAliasText, { color: primaryHex }]}
+                numberOfLines={1}
+              >
+                {customAlias}
+              </Text>
+            ) : null}
           </View>
+        </View>
+
+        {/* Sağ Üst: Yalnızca mesaj/onay olduğunda görünen Bildirimli Profil İkonu (3 noktanın solunda) + 3 Nokta Menüsü */}
+        <View style={styles.panelRightActions}>
+          {isAdmin && pendingApprovalsCount > 0 && onOpenApprovals && (
+            <TouchableOpacity
+              style={[
+                styles.panelActionCircleBtn,
+                { backgroundColor: primaryTintHex },
+              ]}
+              onPress={onOpenApprovals}
+              activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <UserCheck size={16} color={primaryHex} strokeWidth={2.2} />
+              <View style={styles.pendingCountBadge}>
+                <Text style={styles.pendingCountBadgeText}>{pendingApprovalsCount}</Text>
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {onOpenMenu && (
+            <TouchableOpacity
+              style={styles.panelMenuCircleBtn}
+              onPress={onOpenMenu}
+              activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <MoreVertical size={16} color="#475569" strokeWidth={2.2} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
-      {/* 1. TEMA: Yeni bir bilet oluştur */}
-      {!isFounder && !isTheWhite && (!isMasterAdmin || isGlobalAdmin) && (
-        <TouchableOpacity
-          style={[
-            styles.fluidNewTicketBtn,
-            {
-              backgroundColor: theme.ticket.bg,
-              borderColor: theme.ticket.border !== 'transparent' ? theme.ticket.border : 'transparent',
-              borderWidth: theme.ticket.border !== 'transparent' ? 1 : 0,
-              shadowColor: theme.ticket.bg !== '#FFFFFF' ? theme.ticket.bg : '#000000',
-            },
-            isSearchActive && { display: 'none' },
-          ]}
-          onPress={onNewTicketPress}
-          activeOpacity={0.85}
-        >
-          <Plus size={18} color={theme.ticket.text} strokeWidth={2.5} style={{ marginRight: 6 }} />
-          <Text style={[styles.fluidNewTicketBtnText, { color: theme.ticket.text }]}>
-            {getLabel('helpdesk.create_new_ticket_btn')}
-          </Text>
-          <ArrowUp size={16} color={theme.ticket.text} strokeWidth={2.5} style={{ marginLeft: 6 }} />
-        </TouchableOpacity>
-      )}
+      {/* SADELEŞTİRİLMİŞ CTA BUTONLARI (Yönetici: Tek "Bir etkileşim başlat" + Aktifse Telsiz | Kullanıcı: "Yeni bir bilet oluştur" + Aktifse Telsiz) */}
+      <View style={[styles.ctaButtonsStack, isSearchActive && { display: 'none' }]}>
+        {!(isAdmin || isFounder || isMasterAdmin || isTheWhite) ? (
+          <TouchableOpacity
+            style={[
+              styles.fluidNewTicketBtn,
+              {
+                backgroundColor: theme.ticket.bg,
+                borderColor:
+                  theme.ticket.border !== 'transparent' ? theme.ticket.border : 'transparent',
+                borderWidth: theme.ticket.border !== 'transparent' ? 1 : 0,
+              },
+            ]}
+            onPress={onNewTicketPress}
+            activeOpacity={0.85}
+          >
+            <Plus size={18} color={theme.ticket.text} strokeWidth={2.5} style={{ marginRight: 6 }} />
+            <Text style={[styles.fluidNewTicketBtnText, { color: theme.ticket.text }]}>
+              {getLabel('helpdesk.create_new_ticket_btn')}
+            </Text>
+            <ArrowUp
+              size={16}
+              color={theme.ticket.text}
+              strokeWidth={2.5}
+              style={{ marginLeft: 6 }}
+            />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={[
+              styles.fluidNewTicketBtn,
+              {
+                backgroundColor: theme.ticket.bg,
+                borderColor:
+                  theme.ticket.border !== 'transparent' ? theme.ticket.border : 'transparent',
+                borderWidth: theme.ticket.border !== 'transparent' ? 1 : 0,
+              },
+            ]}
+            onPress={onNewDiscussionPress || onNewTicketPress}
+            activeOpacity={0.85}
+          >
+            <Plus size={18} color={theme.ticket.text} strokeWidth={2.5} style={{ marginRight: 7 }} />
+            <Text style={[styles.fluidNewTicketBtnText, { color: theme.ticket.text }]}>
+              {getLabel('helpdesk.start_interaction_btn')}
+            </Text>
+          </TouchableOpacity>
+        )}
 
-      {/* 2. TEMA (TURUNCU): Bir Tartışma Başlat (Admin, Global Admin, Kurucu) */}
-      {(isAdmin || isFounder || isMasterAdmin || isTheWhite) && (
-        <TouchableOpacity
-          style={[
-            styles.fluidNewTicketBtn,
-            styles.fluidDiscussionPurpleBtn,
-            {
-              backgroundColor: theme.disc.bg,
-              borderColor: theme.disc.border !== 'transparent' ? theme.disc.border : 'transparent',
-              borderWidth: theme.disc.border !== 'transparent' ? 1 : 0,
-              shadowColor: theme.disc.bg !== '#FFFFFF' ? theme.disc.bg : '#000000',
-            },
-            isSearchActive && { display: 'none' },
-          ]}
-          onPress={onNewDiscussionPress || onNewTicketPress}
-          activeOpacity={0.85}
-        >
-          <MessageSquare size={18} color={theme.disc.text} strokeWidth={2.2} style={{ marginRight: 6 }} />
-          <Text style={[styles.fluidNewTicketBtnText, { color: theme.disc.text }]}>
-            {getLabel('helpdesk.start_discussion_btn')}
-          </Text>
-          {isMasterAdmin || isFounder || isTheWhite || isGlobalAdmin ? (
-            <ArrowDown size={16} color={theme.disc.text} strokeWidth={2.5} style={{ marginLeft: 6 }} />
-          ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 6 }}>
-              <ArrowRight size={15} color={theme.disc.text} strokeWidth={2.5} />
-              <ArrowUp size={15} color={theme.disc.text} strokeWidth={2.5} style={{ marginLeft: 2 }} />
-            </View>
-          )}
-        </TouchableOpacity>
-      )}
-
-      {/* 3. TEMA: Bir telsiz yayını başlat */}
-      {showRadioBroadcastBar && onRadioBroadcastPress && (
-        <TouchableOpacity
-          style={[
-            styles.fluidNewTicketBtn,
-            styles.fluidRadioBroadcastBtn,
-            {
-              backgroundColor: theme.radio.bg,
-              borderColor: theme.radio.border !== 'transparent' ? theme.radio.border : 'transparent',
-              borderWidth: theme.radio.border !== 'transparent' ? 1 : 0,
-              shadowColor: theme.radio.bg !== '#FFFFFF' ? theme.radio.bg : '#000000',
-            },
-            isSearchActive && { display: 'none' },
-          ]}
-          onPress={onRadioBroadcastPress}
-          activeOpacity={0.85}
-        >
-          <Radio size={18} color={theme.radio.text} strokeWidth={2.2} style={{ marginRight: 8 }} />
-          <Text style={[styles.fluidNewTicketBtnText, { color: theme.radio.text }]}>
-            {getLabel('helpdesk.start_radio_broadcast_btn')}
-          </Text>
-        </TouchableOpacity>
-      )}
+        {/* Bir telsiz yayını başlat (Aktif olduğunda bağımsız sesli yayın butonu) */}
+        {showRadioBroadcastBar && onRadioBroadcastPress && (
+          <TouchableOpacity
+            style={[
+              styles.fluidNewTicketBtn,
+              {
+                backgroundColor: theme.radio.bg,
+                borderColor:
+                  theme.radio.border !== 'transparent' ? theme.radio.border : 'transparent',
+                borderWidth: theme.radio.border !== 'transparent' ? 1 : 0,
+              },
+            ]}
+            onPress={onRadioBroadcastPress}
+            activeOpacity={0.85}
+          >
+            <Radio size={17} color={theme.radio.text} strokeWidth={2.2} style={{ marginRight: 7 }} />
+            <Text style={[styles.fluidNewTicketBtnText, { color: theme.radio.text }]}>
+              {getLabel('helpdesk.start_radio_broadcast_btn')}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       <View style={{ flexDirection: isSearchActive ? 'column-reverse' : 'column' }}>
         <View style={isSearchActive ? { marginTop: 8 } : undefined}>
-          {/* FLUID SEARCH BAR */}
-          <View style={styles.fluidSearchBar}>
-            <Search size={17} color="#94A3B8" strokeWidth={2} style={{ marginRight: 8 }} />
-            <TextInput
-              style={styles.fluidSearchInput}
-              placeholder={getLabel('helpdesk.searchPlaceholder')}
-              placeholderTextColor="#94A3B8"
-              value={ticketSearchQuery}
-              onChangeText={setTicketSearchQuery}
-              onFocus={() => onSearchFocusChange?.(true)}
-              onBlur={() => onSearchFocusChange?.(false)}
-              returnKeyType="search"
-            />
-            {ticketSearchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setTicketSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ marginRight: 6 }}>
-                <X size={15} color="#94A3B8" />
-              </TouchableOpacity>
-            )}
-            {onFilterPress && (
+          {/* AÇILIR ARAMA VE YETKİ KODU ÇUBUĞU (Sağ Alt Arama FAB'ı ile Tetiklenir) */}
+          {showSearchRow && (
+            <View style={styles.fluidSearchBar}>
+              <Search size={16} color="#94A3B8" strokeWidth={2.2} style={{ marginRight: 8 }} />
+              <TextInput
+                ref={searchInputRef}
+                style={styles.fluidSearchInput}
+                placeholder={getLabel('helpdesk.searchPlaceholder')}
+                placeholderTextColor="#94A3B8"
+                value={ticketSearchQuery}
+                onChangeText={setTicketSearchQuery}
+                onFocus={() => onSearchFocusChange?.(true)}
+                onBlur={() => onSearchFocusChange?.(false)}
+                returnKeyType="search"
+              />
               <TouchableOpacity
-                onPress={onFilterPress}
+                onPress={() => {
+                  setTicketSearchQuery('');
+                  onSearchFocusChange?.(false);
+                  onCloseSearchBar?.();
+                }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={styles.searchFilterBtn}
-                activeOpacity={0.7}
               >
-                <FilterSlidersIcon
-                  size={17}
-                  color={hasActiveFilters ? '#16A34A' : '#94A3B8'}
-                  strokeWidth={2}
-                />
-                {hasActiveFilters && <View style={styles.filterBadgeDot} />}
+                <X size={16} color="#94A3B8" />
               </TouchableOpacity>
-            )}
+            </View>
+          )}
+
+          {/* DURUM FİLTRE HAPLARI + SAĞDA HİYERARŞİ FİLTRESİ */}
+          <View style={[styles.filterBarRow, isSearchActive && { marginBottom: 4 }]}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.fluidFilterRow}
+            >
+              {(['all', 'open', 'answered', 'closed'] as const).map((filterKey) => {
+                const isSelected = statusFilter === filterKey;
+                const label =
+                  filterKey === 'all'
+                    ? getLabel('helpdesk.filterAll')
+                    : filterKey === 'open'
+                      ? getLabel('helpdesk.filterOpen')
+                      : filterKey === 'answered'
+                        ? getLabel('helpdesk.filterAnswered')
+                        : getLabel('helpdesk.filterClosed');
+
+                return (
+                  <TouchableOpacity
+                    key={filterKey}
+                    style={[
+                      styles.fluidFilterPill,
+                      isSelected && { backgroundColor: primaryTintHex },
+                    ]}
+                    onPress={() => setStatusFilter(filterKey)}
+                    activeOpacity={0.75}
+                  >
+                    <Text
+                      style={[
+                        styles.fluidFilterPillText,
+                        isSelected && { color: primaryHex, fontWeight: '700' },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.filterRightIconsGroup}>
+              {onRefresh && (
+                <TouchableOpacity
+                  onPress={onRefresh}
+                  disabled={refreshing}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 6 }}
+                  style={styles.inlineGroundIconBtn}
+                  activeOpacity={0.55}
+                >
+                  <Animated.View
+                    style={refreshing ? { transform: [{ rotate: spinInterpolate }] } : undefined}
+                  >
+                    <RefreshCw
+                      size={15}
+                      color={refreshing ? primaryHex : '#64748B'}
+                      strokeWidth={2.1}
+                    />
+                  </Animated.View>
+                </TouchableOpacity>
+              )}
+
+              {onFilterPress && (
+                <TouchableOpacity
+                  onPress={onFilterPress}
+                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+                  style={styles.hierarchyFilterRoundBtn}
+                  activeOpacity={0.75}
+                >
+                  <FilterSlidersIcon
+                    size={16}
+                    color={hasActiveFilters ? '#16A34A' : '#64748B'}
+                    strokeWidth={2.2}
+                  />
+                  {hasActiveFilters && <View style={styles.filterBadgeDot} />}
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
 
-          {/* ACTIVE FILTER CHIPS STRIP */}
+          {/* AKTİF HİYERARŞİ FİLTRE ÇİPLERİ */}
           {hasActiveFilters && (
             <View style={styles.activeFilterChipsContainer}>
               <ScrollView
@@ -296,8 +441,8 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
                   >
                     <Building2 size={11} color="#0D9488" style={{ marginRight: 4 }} />
                     <Text style={styles.activeFilterChipText}>
-                      {tenantsList.find((t) => t.enterprise_blind_id === filterTenantBlindId)?.name ||
-                        filterTenantBlindId.slice(0, 8)}
+                      {tenantsList.find((t) => t.enterprise_blind_id === filterTenantBlindId)
+                        ?.name || filterTenantBlindId.slice(0, 8)}
                     </Text>
                     <X size={11} color="#166534" style={{ marginLeft: 4 }} />
                   </TouchableOpacity>
@@ -311,7 +456,8 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
                   >
                     <Users size={11} color="#059669" style={{ marginRight: 4 }} />
                     <Text style={styles.activeFilterChipText}>
-                      {orgsList.find((o) => o.org_id.toLowerCase() === filterOrgId.toLowerCase())?.name || filterOrgId}
+                      {orgsList.find((o) => o.unit_id.toLowerCase() === filterOrgId.toLowerCase())
+                        ?.name || filterOrgId}
                     </Text>
                     <X size={11} color="#166534" style={{ marginLeft: 4 }} />
                   </TouchableOpacity>
@@ -325,7 +471,8 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
                   >
                     <Smartphone size={11} color="#0D9488" style={{ marginRight: 4 }} />
                     <Text style={styles.activeFilterChipText}>
-                      {appsList.find((a) => a.app_id.toLowerCase() === filterAppId.toLowerCase())?.name || filterAppId}
+                      {appsList.find((a) => a.app_id.toLowerCase() === filterAppId.toLowerCase())
+                        ?.name || filterAppId}
                     </Text>
                     <X size={11} color="#166534" style={{ marginLeft: 4 }} />
                   </TouchableOpacity>
@@ -359,36 +506,9 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
               </ScrollView>
             </View>
           )}
-
-          {/* FILTER PILLS ROW */}
-          <View style={[styles.fluidFilterRow, isSearchActive && { marginBottom: 4 }]}>
-            {(['all', 'open', 'answered', 'closed'] as const).map((filterKey) => {
-              const isSelected = statusFilter === filterKey;
-              const label = filterKey === 'all'
-                ? getLabel('helpdesk.filterAll')
-                : filterKey === 'open'
-                  ? getLabel('helpdesk.filterOpen')
-                  : filterKey === 'answered'
-                    ? getLabel('helpdesk.filterAnswered')
-                    : getLabel('helpdesk.filterClosed');
-
-              return (
-                <TouchableOpacity
-                  key={filterKey}
-                  style={[styles.fluidFilterPill, isSelected && styles.fluidFilterPillActive]}
-                  onPress={() => setStatusFilter(filterKey)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.fluidFilterPillText, isSelected && styles.fluidFilterPillTextActive]}>
-                    {label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
         </View>
 
-        {/* TICKETS LIST */}
+        {/* BİLET KARTLARI LİSTESİ (gap: 10) */}
         {filteredTickets.length === 0 ? (
           <View style={styles.emptyContainerFluid}>
             <MessageSquare size={36} color="#CBD5E1" strokeWidth={1.5} style={{ marginBottom: 10 }} />
@@ -414,6 +534,8 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
                 formatTicketDate={formatTicketDate}
                 getCategoryLabel={getCategoryLabel}
                 orgsList={orgsList}
+                primaryHex={primaryHex}
+                primaryTintHex={primaryTintHex}
               />
             ))}
           </View>
@@ -425,102 +547,120 @@ const TicketListViewComponent: React.FC<TicketListViewProps> = ({
 
 export const TicketListView = React.memo(TicketListViewComponent);
 
-// 🔒 KİLİTLİ TASARIM: Ana ekran panel, buton, arama çubuğu ve filtre haplarının durumları tespit edilip kilitlenmiştir. Asla değiştirilmemelidir.
-const styles = Object.freeze(StyleSheet.create({
+const styles = StyleSheet.create({
   mainWhitePanel: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 16,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    elevation: 2,
-    marginBottom: 20,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 92,
   },
   panelHeaderRow: {
-    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
   sectionTitleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10,
   },
-  titleIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
+  leadingIconSlot: {
+    width: 36,
+    height: 36,
     alignItems: 'center',
-    marginRight: 12,
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  identityTopLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
   },
   sectionTitleText: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
-  sectionSubtitleText: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
+  identityAliasText: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 1,
   },
-  identifyRow: {
+  panelRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
+    gap: 8,
   },
-  identifyText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '500',
+  panelActionCircleBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pendingCountBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 3,
+    borderRadius: 8,
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pendingCountBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  panelMenuCircleBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaButtonsStack: {
+    gap: 8,
+    marginBottom: 12,
   },
   fluidNewTicketBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#3B82F6',
     borderRadius: 14,
-    paddingVertical: 12,
-    marginBottom: 14,
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
+    paddingVertical: 12.5,
+    paddingHorizontal: 16,
+    elevation: 0,
+    shadowOpacity: 0,
   },
   fluidNewTicketBtnText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#FFFFFF',
-  },
-  fluidDiscussionPurpleBtn: {
-    backgroundColor: '#EA580C',
-    shadowColor: '#EA580C',
-    marginTop: -4,
-    marginBottom: 14,
-  },
-  fluidAdminGreenBtn: {
-    backgroundColor: '#16A34A',
-    marginTop: -4,
-    marginBottom: 14,
-  },
-  fluidRadioBroadcastBtn: {
-    backgroundColor: '#059669',
-    shadowColor: '#059669',
-    marginTop: -4,
-    marginBottom: 14,
   },
   fluidSearchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    borderRadius: 12,
+    borderRadius: 13,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   fluidSearchInput: {
     flex: 1,
@@ -528,18 +668,57 @@ const styles = Object.freeze(StyleSheet.create({
     color: '#0F172A',
     padding: 0,
   },
-  searchFilterBtn: {
-    paddingLeft: 8,
-    paddingVertical: 2,
+  filterBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 6,
+  },
+  fluidFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  fluidFilterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6.5,
+    borderRadius: 999,
+    backgroundColor: 'transparent',
+  },
+  fluidFilterPillText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  filterRightIconsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
+  },
+  inlineGroundIconBtn: {
+    width: 28,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  hierarchyFilterRoundBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
   },
   filterBadgeDot: {
     position: 'absolute',
-    top: 0,
-    right: -2,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    top: 4,
+    right: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
     backgroundColor: '#16A34A',
   },
   activeFilterChipsContainer: {
@@ -556,9 +735,9 @@ const styles = Object.freeze(StyleSheet.create({
     backgroundColor: '#F0FDF4',
     borderWidth: 1,
     borderColor: '#BBF7D0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
+    borderRadius: 999,
   },
   activeFilterChipText: {
     fontSize: 11,
@@ -566,48 +745,18 @@ const styles = Object.freeze(StyleSheet.create({
     color: '#166534',
   },
   clearAllFilterChip: {
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
+    borderRadius: 999,
   },
   clearAllFilterChipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#DC2626',
-  },
-  fluidFilterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 16,
-  },
-  fluidFilterPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  fluidFilterPillActive: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#86EFAC',
-    borderWidth: 1.5,
-  },
-  fluidFilterPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  fluidFilterPillTextActive: {
-    color: '#166534',
-    fontWeight: '700',
+    color: '#475569',
   },
   emptyContainerFluid: {
-    paddingVertical: 40,
+    paddingVertical: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -618,5 +767,6 @@ const styles = Object.freeze(StyleSheet.create({
   },
   ticketsListWrapper: {
     width: '100%',
+    gap: 10,
   },
-}));
+});

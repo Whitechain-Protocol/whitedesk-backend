@@ -230,9 +230,9 @@ export const TicketFilterModal: React.FC<TicketFilterModalProps> = ({
                     </Text>
                   </TouchableOpacity>
 
-                  {Array.from(new Set(['merkez', ...orgsList.map((o) => o.org_id)])).map((orgId) => {
+                  {Array.from(new Set(['merkez', ...orgsList.map((o) => o.unit_id)])).map((orgId) => {
                     const isSelected = selectedOrgId.toLowerCase() === orgId.toLowerCase();
-                    const matchedOrg = orgsList.find((o) => o.org_id.toLowerCase() === orgId.toLowerCase());
+                    const matchedOrg = orgsList.find((o) => o.unit_id.toLowerCase() === orgId.toLowerCase());
                     const label = matchedOrg?.name || orgId;
                     return (
                       <TouchableOpacity

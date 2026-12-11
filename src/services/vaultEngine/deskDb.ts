@@ -10,6 +10,7 @@ import {
   type PackSegmentRef,
 } from './packfileStore';
 import type { HelpDeskTicket, HelpDeskMessage } from '../helpDeskService';
+import { normalizeLegacyUnitFields } from '../helpdesk/legacyUnitNaming';
 
 function getDeskVaultDir(): string {
   return `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/vaults/desk`;
@@ -74,11 +75,25 @@ class DeskVaultDb {
       database.execSync('PRAGMA synchronous = NORMAL;');
       database.execSync('PRAGMA temp_store = MEMORY;');
 
+      const verRow = database.getFirstSync<{ user_version: number }>('PRAGMA user_version;');
+      const currentVersion = Number(verRow?.user_version || 0);
+
+      // Naming integrity: a sub-division of an enterprise is a `unit` (never `org`). Idempotent, runs before CREATE.
+      try {
+        const ticketCols = database.getAllSync<{ name: string }>('PRAGMA table_info(tickets);').map(c => c.name);
+        if (ticketCols.includes('org_id') && !ticketCols.includes('unit_id')) {
+          database.execSync('ALTER TABLE tickets RENAME COLUMN org_id TO unit_id;');
+        }
+        database.execSync('DROP INDEX IF EXISTS idx_tickets_enterprise_org;');
+      } catch (e) {
+        console.warn('[deskDb] unit naming migration failed:', e);
+      }
+
       database.execSync(`
         CREATE TABLE IF NOT EXISTS tickets (
           id TEXT PRIMARY KEY NOT NULL,
           enterprise_blind_id TEXT,
-          org_id TEXT,
+          unit_id TEXT,
           app_id TEXT,
           user_blind_id TEXT,
           assigned_admin_blind_id TEXT,
@@ -94,7 +109,12 @@ class DeskVaultDb {
           meta_enc TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_tickets_updated ON tickets(updated_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_tickets_tenant_org ON tickets(enterprise_blind_id, org_id, status);
+        CREATE INDEX IF NOT EXISTS idx_tickets_updated_created ON tickets(updated_at DESC, created_at DESC);
+        DROP INDEX IF EXISTS idx_tickets_tenant_org;
+        CREATE INDEX IF NOT EXISTS idx_tickets_enterprise_unit ON tickets(enterprise_blind_id, unit_id, status);
+        CREATE INDEX IF NOT EXISTS idx_tickets_user_updated ON tickets(user_blind_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_tickets_assigned_updated ON tickets(assigned_admin_blind_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_tickets_status_updated ON tickets(status, updated_at DESC);
 
         CREATE TABLE IF NOT EXISTS messages (
           id TEXT PRIMARY KEY NOT NULL,
@@ -141,6 +161,10 @@ class DeskVaultDb {
         CREATE INDEX IF NOT EXISTS idx_att_segments_att ON attachment_segments(att_id, segment_index ASC);
         CREATE INDEX IF NOT EXISTS idx_att_segments_pack ON attachment_segments(pack_id, is_deleted);
       `);
+
+      if (currentVersion < 2) {
+        database.execSync('PRAGMA user_version = 2;');
+      }
 
       // Zero-Knowledge TEMP FTS5: Lives strictly in RAM (PRAGMA temp_store = MEMORY), zero plaintext on disk.
       try {
@@ -194,12 +218,14 @@ class DeskVaultDb {
         }>(`SELECT id, app_id, user_blind_id, subject_enc FROM tickets`);
 
         for (const t of ticketRows) {
-          const subject = vaultKeyManager.decryptTextSync(t.subject_enc, 'whitedesk-desk') || '';
-          const meta = `${t.id} ${t.app_id || ''} ${t.user_blind_id || ''}`;
-          db.runSync(
-            `INSERT INTO temp.messages_fts (ticket_id, msg_id, subject_text, body_text, meta_text) VALUES (?, ?, ?, ?, ?)`,
-            [t.id, '__ticket__', subject, '', meta]
-          );
+          try {
+            const subject = vaultKeyManager.decryptTextSync(t.subject_enc, 'whitedesk-desk') || '';
+            const meta = `${t.id} ${t.app_id || ''} ${t.user_blind_id || ''}`;
+            db.runSync(
+              `INSERT INTO temp.messages_fts (ticket_id, msg_id, subject_text, body_text, meta_text) VALUES (?, ?, ?, ?, ?)`,
+              [t.id, '__ticket__', subject, '', meta]
+            );
+          } catch {}
         }
 
         const msgRows = db.getAllSync<{
@@ -210,12 +236,14 @@ class DeskVaultDb {
         }>(`SELECT id, ticket_id, sender_alias, message_enc FROM messages`);
 
         for (const m of msgRows) {
-          const body = vaultKeyManager.decryptTextSync(m.message_enc, 'whitedesk-desk') || '';
-          if (!body && !m.sender_alias) continue;
-          db.runSync(
-            `INSERT INTO temp.messages_fts (ticket_id, msg_id, subject_text, body_text, meta_text) VALUES (?, ?, ?, ?, ?)`,
-            [m.ticket_id, m.id, '', body, m.sender_alias || '']
-          );
+          try {
+            const body = vaultKeyManager.decryptTextSync(m.message_enc, 'whitedesk-desk') || '';
+            if (!body && !m.sender_alias) continue;
+            db.runSync(
+              `INSERT INTO temp.messages_fts (ticket_id, msg_id, subject_text, body_text, meta_text) VALUES (?, ?, ?, ?, ?)`,
+              [m.ticket_id, m.id, '', body, m.sender_alias || '']
+            );
+          } catch {}
         }
         db.runSync(`UPDATE messages SET fts_indexed = 1 WHERE fts_indexed = 0`);
       });
@@ -306,7 +334,7 @@ class DeskVaultDb {
   private deserializeTicketRow(row: {
     id: string;
     enterprise_blind_id: string | null;
-    org_id: string | null;
+    unit_id: string | null;
     app_id: string | null;
     user_blind_id: string | null;
     assigned_admin_blind_id: string | null;
@@ -320,23 +348,38 @@ class DeskVaultDb {
     created_at: number;
     updated_at: number;
     meta_enc: string;
+    last_message_enc?: string | null;
   }): HelpDeskTicket {
     let metaObj: Record<string, any> = {};
     try {
       const metaJson = vaultKeyManager.decryptTextSync(row.meta_enc, 'whitedesk-desk');
-      if (metaJson) metaObj = JSON.parse(metaJson);
+      if (metaJson) metaObj = normalizeLegacyUnitFields(JSON.parse(metaJson));
     } catch {}
     const subject = vaultKeyManager.decryptTextSync(row.subject_enc, 'whitedesk-desk') || metaObj.subject || '';
+
+    let lastMessagePreview: string | null = metaObj.last_message_preview ?? null;
+    if (row.last_message_enc) {
+      try {
+        const plainMsg = vaultKeyManager.decryptTextSync(row.last_message_enc, 'whitedesk-desk');
+        if (plainMsg) {
+          const stripped = plainMsg.split('--- 📋')[0].replace(/\s+/g, ' ').trim();
+          if (stripped) {
+            lastMessagePreview = stripped.slice(0, 180);
+          }
+        }
+      } catch {}
+    }
 
     return {
       ...metaObj,
       id: row.id,
       enterprise_blind_id: row.enterprise_blind_id ?? metaObj.enterprise_blind_id,
-      org_id: row.org_id ?? metaObj.org_id,
+      unit_id: row.unit_id ?? metaObj.unit_id,
       app_id: row.app_id ?? metaObj.app_id ?? '',
       user_white_id: row.user_blind_id ?? metaObj.user_white_id ?? '',
       assigned_admin_id: row.assigned_admin_blind_id ?? metaObj.assigned_admin_id,
       subject,
+      last_message_preview: lastMessagePreview,
       category: row.category ?? metaObj.category ?? 'general',
       status: (row.status || metaObj.status || 'open') as HelpDeskTicket['status'],
       is_discussion: Boolean(row.is_discussion ?? metaObj.is_discussion),
@@ -352,9 +395,36 @@ class DeskVaultDb {
     const db = await this.ensureOpen();
     this.syncBackgroundUnindexedFtsSync();
     const rows = db.getAllSync<any>(
-      `SELECT * FROM tickets ORDER BY updated_at DESC, created_at DESC`
+      `SELECT t.*, (
+         SELECT m.message_enc
+         FROM messages m
+         WHERE m.ticket_id = t.id
+           AND (m.visibility_level IS NULL OR m.visibility_level = 'public')
+         ORDER BY m.created_at DESC
+         LIMIT 1
+       ) AS last_message_enc
+       FROM tickets t
+       ORDER BY t.updated_at DESC, t.created_at DESC`
     );
-    return rows.map((r) => this.deserializeTicketRow(r));
+    const out: HelpDeskTicket[] = [];
+    for (const r of rows) {
+      try {
+        if (!r || !r.id) continue;
+        const decryptedSubject = vaultKeyManager.decryptTextSync(
+          r.subject_enc,
+          'whitedesk-desk'
+        );
+        const decryptedMeta = vaultKeyManager.decryptTextSync(r.meta_enc, 'whitedesk-desk');
+        if (decryptedSubject === null && decryptedMeta === null) {
+          // Corrupted encrypted row isolated cleanly without crashing the ticket list
+          continue;
+        }
+        out.push(this.deserializeTicketRow(r));
+      } catch (rowErr) {
+        console.warn('[DeskVaultDb] Isolated corrupted ticket row:', r?.id, rowErr);
+      }
+    }
+    return out;
   }
 
   async upsertTicket(ticket: HelpDeskTicket): Promise<void> {
@@ -367,14 +437,14 @@ class DeskVaultDb {
     db.withTransactionSync(() => {
       db.runSync(
         `INSERT OR REPLACE INTO tickets (
-          id, enterprise_blind_id, org_id, app_id, user_blind_id, assigned_admin_blind_id,
+          id, enterprise_blind_id, unit_id, app_id, user_blind_id, assigned_admin_blind_id,
           subject_enc, category, status, is_discussion, sla_limit_minutes, escalation_stage,
           auto_delete_at, created_at, updated_at, meta_enc
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           ticket.id,
           ticket.enterprise_blind_id ?? null,
-          ticket.org_id ?? null,
+          ticket.unit_id ?? null,
           ticket.app_id ?? null,
           ticket.user_white_id ?? null,
           (ticket as any).assigned_admin_id ?? (ticket as any).assigned_admin_blind_id ?? null,
@@ -404,14 +474,14 @@ class DeskVaultDb {
         const updatedAt = Math.max(createdAt, Number(ticket.updated_at || Date.now()));
         db.runSync(
           `INSERT OR REPLACE INTO tickets (
-            id, enterprise_blind_id, org_id, app_id, user_blind_id, assigned_admin_blind_id,
+            id, enterprise_blind_id, unit_id, app_id, user_blind_id, assigned_admin_blind_id,
             subject_enc, category, status, is_discussion, sla_limit_minutes, escalation_stage,
             auto_delete_at, created_at, updated_at, meta_enc
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             ticket.id,
             ticket.enterprise_blind_id ?? null,
-            ticket.org_id ?? null,
+            ticket.unit_id ?? null,
             ticket.app_id ?? null,
             ticket.user_white_id ?? null,
             (ticket as any).assigned_admin_id ?? (ticket as any).assigned_admin_blind_id ?? null,
@@ -519,7 +589,20 @@ class DeskVaultDb {
         [cleanId]
       );
     }
-    return rows.map((r) => this.deserializeMessageRow(r));
+    const out: HelpDeskMessage[] = [];
+    for (const r of rows) {
+      try {
+        if (!r || !r.id) continue;
+        const plainMsg = vaultKeyManager.decryptTextSync(r.message_enc, 'whitedesk-desk');
+        if (plainMsg === null && !r.attachments_meta_enc) {
+          continue;
+        }
+        out.push(this.deserializeMessageRow(r));
+      } catch (rowErr) {
+        console.warn('[DeskVaultDb] Isolated corrupted message row:', r?.id, rowErr);
+      }
+    }
+    return out;
   }
 
   async upsertMessages(

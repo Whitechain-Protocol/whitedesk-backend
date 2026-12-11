@@ -1,14 +1,17 @@
 import { useState, useCallback } from 'react';
-import { Alert } from 'react-native';
+import { AppAlert } from '../../../services/appAlert';
 import { helpDeskService, HelpDeskTicket, HelpDeskMessage } from '../../../services/helpDeskService';
 import { WhiteDeskCrypto } from '../../../whitedesk-sdk';
-import { ephemeralAuthService } from '../../../services/ephemeralAuthService';
 import { i18nService } from '../../../services/i18nService';
+import { TicketViewerRole as ViewerRole } from '../../../services/helpdesk/ticketActionRules';
+import { getTicketOwnerBlindId } from '../../../services/helpdesk/ticketLifecycleSync';
+import type { AdminEntry } from '../../../services/helpdesk/types';
 import { AdvancedFeaturesConfig } from '../types';
 
 export interface UseHelpDeskGovernanceProps {
   ownWhiteId: string;
   adminRole: 'founder' | 'global_admin' | 'admin' | 'none';
+  adminsList: AdminEntry[];
   isAdmin: boolean;
   isMasterAdmin: boolean;
   isFounder: boolean;
@@ -37,9 +40,29 @@ export interface UseHelpDeskGovernanceProps {
   setAddAdminModalVisible: (vis: boolean) => void;
 }
 
+/** Role of the person who opened the ticket. When the admin list cannot be read, the menu offers no authority action. */
+async function resolveTicketOwnerRole(
+  ticket: HelpDeskTicket,
+  adminsList: AdminEntry[],
+  viewerRole: ViewerRole
+): Promise<ViewerRole> {
+  if (ticket.category === 'root_support') return 'global_admin'; // only a Global Admin can ask TheWhite
+  const owner = getTicketOwnerBlindId(ticket);
+  if (!owner) return viewerRole;
+  let admins = adminsList;
+  if (!admins.some((a) => a.enterprise_blind_id === ticket.enterprise_blind_id)) {
+    admins = await helpDeskService.getAdminsList(ticket.enterprise_blind_id || undefined);
+    if (admins.length === 0) return viewerRole;
+  }
+  const role = admins.find((a) => a.white_id.toLowerCase() === owner)?.role;
+  if (!role) return 'none';
+  return role === 'master' ? 'founder' : role === 'founder' || role === 'global_admin' ? role : 'admin';
+}
+
 export function useHelpDeskGovernance({
   ownWhiteId,
   adminRole,
+  adminsList,
   isAdmin,
   isMasterAdmin,
   isFounder,
@@ -76,11 +99,7 @@ export function useHelpDeskGovernance({
   // 1. Ticket Action Sheet trigger
   const handleTicketMenuPress = useCallback(async (ticket: HelpDeskTicket, pageY?: number) => {
     setTicketMenuAnchorY(pageY !== undefined ? pageY : null);
-    const targetId = ticket.user_white_id || ticket.user_blind_id || '';
-    let targetRole: 'founder' | 'global_admin' | 'admin' | 'none' = 'none';
-    if (targetId) {
-      targetRole = await helpDeskService.getAdminRole(targetId);
-    }
+    const targetRole = isAdmin ? await resolveTicketOwnerRole(ticket, adminsList, adminRole) : 'none';
     try {
       const msgs = await helpDeskService.getLocalTicketMessages(ticket.id);
       setTargetActionMessages(msgs || []);
@@ -90,7 +109,7 @@ export function useHelpDeskGovernance({
     setTargetActionTicket(ticket);
     setTargetActionRole(targetRole);
     setTicketActionModalVisible(true);
-  }, []);
+  }, [isAdmin, adminRole, adminsList]);
 
   const handleTicketLongPress = handleTicketMenuPress;
 
@@ -116,12 +135,12 @@ export function useHelpDeskGovernance({
 
     if (success) {
       if (selectedTicket && selectedTicket.id === tkt.id) {
-        setSelectedTicket(prev => prev ? { ...prev, org_id: orgId, app_id: appId } : prev);
+        setSelectedTicket(prev => prev ? { ...prev, unit_id: orgId, app_id: appId } : prev);
       }
-      setTickets(prev => prev.map(t => t.id === tkt.id ? { ...t, org_id: orgId, app_id: appId } : t));
+      setTickets(prev => prev.map(t => t.id === tkt.id ? { ...t, unit_id: orgId, app_id: appId } : t));
       setTicketOrgAssignModalVisible(false);
 
-      Alert.alert(
+      AppAlert.alert(
         getLabel('helpdesk.org_app_assign_title'),
         getLabel('helpdesk.org_app_assign_updated_desc')
       );
@@ -170,13 +189,6 @@ export function useHelpDeskGovernance({
       onAction: async () => {
         setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
         await helpDeskService.removeAdmin(targetId);
-        const ticketTenant = targetActionTicket.enterprise_blind_id || selectedTenantBlindId || activeEnterpriseBlindId || 'default';
-        void ephemeralAuthService.dispatchRevocation({
-          targetWhiteId: targetId,
-          tenantBlindId: ticketTenant,
-          initiatorWhiteId: ownWhiteId,
-          initiatorRole: adminRole as any,
-        });
         await loadData();
         await loadConsoleData();
       },
@@ -192,13 +204,13 @@ export function useHelpDeskGovernance({
     setNewAdminIdInput(targetId);
     setSuggestPrefixIndex(0);
     setSuggestCount(1);
-    setNewAdminAliasInput('Planet-1');
+    setNewAdminAliasInput('');
     setAssignAppId(targetActionTicket.app_id || '*');
     setAssignCatId(targetActionTicket.category && targetActionTicket.category !== 'general' ? targetActionTicket.category : '*');
     setAddAdminModalVisible(true);
   }, [targetActionTicket, setAssigningTicket, setNewAdminIdInput, setSuggestPrefixIndex, setSuggestCount, setNewAdminAliasInput, setAssignAppId, setAssignCatId, setAddAdminModalVisible]);
 
-  // 6. Promote user to WhiteCosmos (Global Admin)
+  // 6. Promote user to Global Admin
   const handlePromoteTicketUserToCosmos = useCallback(() => {
     if (!targetActionTicket) return;
     const targetId = targetActionTicket.user_white_id || targetActionTicket.user_blind_id || '';
@@ -207,7 +219,7 @@ export function useHelpDeskGovernance({
     setConfirmSheet({
       visible: true,
       title: getLabel('helpdesk.makeCosmosTitle'),
-      description: `${formatWhiteId(targetId)} ${getLabel('helpdesk.makeCosmosConfirm')}`,
+      description: `${formatWhiteId(targetId)}\n${getLabel('helpdesk.makeCosmosConfirm')}`,
       actionText: getLabel('helpdesk.makeCosmosAction'),
       actionColor: '#7C3AED',
       cancelText: getLabel('common.cancel'),
@@ -215,14 +227,6 @@ export function useHelpDeskGovernance({
       onAction: async () => {
         setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
         await helpDeskService.promoteUserToAdmin(targetId, ticketTenant, 'global_admin');
-        void ephemeralAuthService.dispatchPromotion({
-          targetWhiteId: targetId,
-          targetRole: 'global_admin',
-          tenantBlindId: ticketTenant,
-          enterpriseName: currentEnterpriseName || undefined,
-          initiatorWhiteId: ownWhiteId,
-          initiatorRole: adminRole as any,
-        });
         await loadData();
         await loadConsoleData();
       },
@@ -259,15 +263,16 @@ export function useHelpDeskGovernance({
     setTicketActionModalVisible(false);
     setConfirmSheet({
       visible: true,
-      title: getLabel('helpdesk.deleteTicketUserTitle'),
-      description: `${formatWhiteId(targetId)} ${getLabel('helpdesk.deleteTicketUserConfirm')}`,
+      title: getLabel('helpdesk.ticket_action.delete_user'),
+      description: `${formatWhiteId(targetId)}\n\n${getLabel('helpdesk.delete_user_confirm')}`,
       actionText: getLabel('common.delete'),
       actionColor: '#EF4444',
       cancelText: getLabel('common.cancel'),
       onCancel: () => setConfirmSheet((prev: any) => ({ ...prev, visible: false })),
       onAction: async () => {
         setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
-        await helpDeskService.blockOrDeleteUser(targetId, ticketTenant, 'delete');
+        const deleted = await helpDeskService.blockOrDeleteUser(targetId, ticketTenant, 'delete');
+        if (!deleted) AppAlert.alert(getLabel('common.error'), getLabel('helpdesk.delete_user_failed'));
         await loadData();
       },
     });
@@ -289,7 +294,8 @@ export function useHelpDeskGovernance({
       actionColor: '#10B981',
       onAction: async () => {
         setConfirmSheet((prev: any) => ({ ...prev, visible: false }));
-        await helpDeskService.scheduleTicketAutoDelete(ticket.id, retentionHours);
+        const started = await helpDeskService.scheduleTicketAutoDelete(ticket.id, retentionHours);
+        if (!started) return;
         const autoDelAt = Date.now() + retentionHours * 60 * 60 * 1000;
         const note = `TTL_${Math.max(1, Math.round(retentionHours / 24))}D_${autoDelAt}`;
         setSelectedTicket(prev => prev?.id === ticket.id ? { ...prev, auto_delete_at: autoDelAt, resolution_note: note, status: 'closed' } : prev);
@@ -386,7 +392,6 @@ export function useHelpDeskGovernance({
     handlePromoteTicketUserToCosmos,
     handleBlockTicketUser,
     handleDeleteTicketAndUser,
-    showDigitalCleanProposal,
     handleStopAutoDelete,
     handleStartSelfDestruct,
     handleCancelSelfDestruct,

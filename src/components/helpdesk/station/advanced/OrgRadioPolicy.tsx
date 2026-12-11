@@ -8,7 +8,7 @@ interface OrgRadioPolicyProps {
   config: AdvancedFeaturesConfig;
   onChange: (updater: (prev: AdvancedFeaturesConfig) => AdvancedFeaturesConfig) => void;
   getLabel?: (a: string, b?: string, c?: string) => string;
-  orgList: Array<{ org_id: string; name: string }>;
+  orgList: Array<{ unit_id: string; name: string }>;
   language?: string;
   hasLiveLicense?: boolean;
   onRequireLiveLicense?: () => void;
@@ -152,16 +152,16 @@ export const OrgRadioPolicy: React.FC<OrgRadioPolicyProps> = ({
               </Text>
               <View style={styles.pillWrap}>
                 {orgList.map((org) => {
-                  const isSelected = (config.pushToTalk.allowedOrgs || []).includes(org.org_id);
+                  const isSelected = (config.pushToTalk.allowedOrgs || []).includes(org.unit_id);
                   const orgDisplayName =
-                    org.org_id === 'default' || org.name === 'default'
+                    org.unit_id === 'default' || org.name === 'default'
                       ? t('settings.advanced_features.radio.default_org_name')
                       : org.name || t('settings.advanced_features.radio.department_fallback');
                   return (
                     <TouchableOpacity
-                      key={`radio_${org.org_id}`}
+                      key={`radio_${org.unit_id}`}
                       style={[styles.orgPill, isSelected && styles.orgPillActive]}
-                      onPress={() => handleToggleRadioOrg(org.org_id)}
+                      onPress={() => handleToggleRadioOrg(org.unit_id)}
                       activeOpacity={0.7}
                     >
                       {isSelected && <Check size={12} color="#16A34A" style={{ marginRight: 4 }} />}

@@ -21,7 +21,7 @@ export interface AdvancedStationModalProps {
   currentEnterpriseName: string;
   language?: string;
   config: AdvancedFeaturesConfig;
-  onSave: (cfg: AdvancedFeaturesConfig) => Promise<void>;
+  onSave: (cfg: AdvancedFeaturesConfig) => Promise<'saved' | 'forbidden' | 'failed'>;
   saving: boolean;
   getLabel?: (key: string, tr?: string, en?: string) => string;
   availableOrgs: OrgEntry[];

@@ -67,9 +67,9 @@ export const DestructionPolicy: React.FC<DestructionPolicyProps> = ({
 
           <View style={styles.radioList}>
             {[
-              { h: 24, label: t('settings.advanced_features.self_destruct.opt_24h') },
-              { h: 72, label: t('settings.advanced_features.self_destruct.opt_72h') },
-              { h: 168, label: t('settings.advanced_features.self_destruct.opt_7d') },
+              { h: 24, label: t('helpdesk.duration_hours', { count: 24 }) },
+              { h: 72, label: t('helpdesk.duration_hours', { count: 72 }) },
+              { h: 168, label: t('helpdesk.duration_days', { count: 7 }) },
             ].map(item => {
               const isSelected = config.selfDestruct.retentionAfterResolvedHours === item.h;
               return (

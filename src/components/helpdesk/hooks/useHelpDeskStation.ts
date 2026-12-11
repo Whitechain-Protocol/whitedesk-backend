@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
-import { Alert, NativeModules } from 'react-native';
+import { NativeModules } from 'react-native';
+import { AppAlert } from '../../../services/appAlert';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
@@ -75,11 +76,12 @@ export function useHelpDeskStation({
   const [tenantLogoUri, setTenantLogoUri] = useState<string | null>(null);
   const [tenantLogoAlign, setTenantLogoAlign] = useState<'left' | 'center' | 'right'>('left');
   const [editTenantNameInput, setEditTenantNameInput] = useState<string>('');
+  const [editTenantDescInput, setEditTenantDescInput] = useState<string>('');
+  const [currentEnterpriseDescription, setCurrentEnterpriseDescription] = useState<string>('');
   const [cropModalVisible, setCropModalVisible] = useState(false);
   const [cropSourceImageUri, setCropSourceImageUri] = useState<string | null>(null);
 
   // 1.1 Tenant Login & Security Policy Settings
-  const [allowNameEntry, setAllowNameEntry] = useState<boolean>(true);
   const [loginIssueEnabled, setLoginIssueEnabled] = useState<boolean>(false);
 
   // 2. Custom Fields & Dynamic Chips
@@ -124,10 +126,14 @@ export function useHelpDeskStation({
     let isMounted = true;
     (async () => {
       try {
-        const settings = await helpDeskService.getTenantLoginSettings(activeEnterpriseBlindId);
+        const [settings, desc] = await Promise.all([
+          helpDeskService.getTenantLoginSettings(activeEnterpriseBlindId),
+          helpDeskService.getEnterpriseDescription(activeEnterpriseBlindId),
+        ]);
         if (isMounted) {
-          setAllowNameEntry(settings.allowNameEntry);
           setLoginIssueEnabled(settings.loginIssueEnabled);
+          setCurrentEnterpriseDescription(desc || '');
+          setEditTenantDescInput(desc || '');
         }
       } catch {}
     })();
@@ -135,14 +141,26 @@ export function useHelpDeskStation({
   }, [activeEnterpriseBlindId]);
 
   const handleToggleAllowNameEntry = useCallback(async (val: boolean) => {
-    setAllowNameEntry(val);
-    await helpDeskService.setTenantLoginSettings(activeEnterpriseBlindId, val, loginIssueEnabled);
-  }, [activeEnterpriseBlindId, loginIssueEnabled]);
+    // The saved setting reaches this screen and every phone of the enterprise with its other settings
+    const id = activeEnterpriseBlindId || 'default';
+    const config = await helpDeskService.getAdvancedFeaturesConfig(id, true);
+    const result = await helpDeskService.saveAdvancedFeaturesConfig(id, { ...config, allowNameEntry: val });
+    if (result !== 'saved') {
+      AppAlert.alert(
+        i18nService.t('common.error'),
+        i18nService.t(
+          result === 'forbidden'
+            ? 'settings.advanced_features.actions.save_forbidden'
+            : 'profile.modal.save_failed'
+        )
+      );
+    }
+  }, [activeEnterpriseBlindId]);
 
   const handleToggleLoginIssue = useCallback(async (val: boolean) => {
     setLoginIssueEnabled(val);
-    await helpDeskService.setTenantLoginSettings(activeEnterpriseBlindId, allowNameEntry, val);
-  }, [activeEnterpriseBlindId, allowNameEntry]);
+    await helpDeskService.setTenantLoginSettings(activeEnterpriseBlindId, val);
+  }, [activeEnterpriseBlindId]);
 
   const handleSaveLogoAlign = useCallback(async (newAlign: 'left' | 'center' | 'right') => {
     setTenantLogoAlign(newAlign);
@@ -163,9 +181,11 @@ export function useHelpDeskStation({
       return;
     }
     const blindId = activeEnterpriseBlindId || 'default';
-    const ok = await helpDeskService.updateEnterpriseName(blindId, trimmed);
+    const trimmedDesc = editTenantDescInput.trim();
+    const ok = await helpDeskService.updateEnterpriseName(blindId, trimmed, trimmedDesc);
     if (ok) {
       setCurrentEnterpriseName(trimmed);
+      setCurrentEnterpriseDescription(trimmedDesc);
       setConfirmSheet({
         visible: true,
         title: getLabel('common.success'),
@@ -174,7 +194,7 @@ export function useHelpDeskStation({
         onAction: () => setConfirmSheet((p: any) => ({ ...p, visible: false })),
       });
     }
-  }, [editTenantNameInput, activeEnterpriseBlindId, getLabel, setCurrentEnterpriseName, setConfirmSheet]);
+  }, [editTenantNameInput, editTenantDescInput, activeEnterpriseBlindId, getLabel, setCurrentEnterpriseName, setConfirmSheet]);
 
   const processTransparentLogo = useCallback(async (uri: string): Promise<string> => {
     try {
@@ -216,7 +236,7 @@ export function useHelpDeskStation({
           mimeType.includes('jpg');
 
         if (!isSvg && !isRaster) {
-          Alert.alert(getLabel('helpdesk.err_invalid_logo_format_title'), getLabel('helpdesk.err_invalid_logo_format_desc'));
+          AppAlert.alert(getLabel('helpdesk.err_invalid_logo_format_title'), getLabel('helpdesk.err_invalid_logo_format_desc'));
           return;
         }
 
@@ -251,7 +271,7 @@ export function useHelpDeskStation({
       }
     } catch (err) {
       console.warn('[useHelpDeskStation] Pick logo error:', err);
-      Alert.alert(getLabel('common.error'), getLabel('helpdesk.err_logo_upload'));
+      AppAlert.alert(getLabel('common.error'), getLabel('helpdesk.err_logo_upload'));
     }
   }, [activeEnterpriseBlindId, getLabel, processTransparentLogo]);
 
@@ -286,7 +306,7 @@ export function useHelpDeskStation({
         const asset = res.assets[0];
         const isPdf = (asset.name || '').toLowerCase().endsWith('.pdf') || (asset.mimeType || '').includes('pdf');
         if (isPdf) {
-          Alert.alert(
+          AppAlert.alert(
             getLabel('helpdesk.pdf_logo_notice_title'),
             getLabel('helpdesk.pdf_logo_notice_desc')
           );
@@ -297,7 +317,7 @@ export function useHelpDeskStation({
       }
     } catch (err) {
       console.warn('[useHelpDeskStation] Pick document for crop error:', err);
-      Alert.alert(getLabel('common.error'), getLabel('helpdesk.err_document_pick'));
+      AppAlert.alert(getLabel('common.error'), getLabel('helpdesk.err_document_pick'));
     }
   }, [getLabel]);
 
@@ -340,7 +360,7 @@ export function useHelpDeskStation({
       setCropSourceImageUri(null);
     } catch (err) {
       console.warn('[useHelpDeskStation] Crop & transparent logo error:', err);
-      Alert.alert(getLabel('common.error'), getLabel('helpdesk.err_logo_crop'));
+      AppAlert.alert(getLabel('common.error'), getLabel('helpdesk.err_logo_crop'));
       setCropModalVisible(false);
       setCropSourceImageUri(null);
     }
@@ -350,7 +370,7 @@ export function useHelpDeskStation({
     if (!tenantLogoUri) return;
     const cleanUri = tenantLogoUri.split('?')[0];
     if (cleanUri.toLowerCase().endsWith('.svg')) {
-      Alert.alert(
+      AppAlert.alert(
         getLabel('helpdesk.svg_logo_notice_title'),
         getLabel('helpdesk.svg_logo_notice_desc')
       );
@@ -400,7 +420,7 @@ export function useHelpDeskStation({
       const blindId = activeEnterpriseBlindId || 'default';
       const res = await helpDeskService.generateNewAdminHash(blindId, 1);
       if (!res.success || !res.hash) {
-        Alert.alert(getLabel('common.error'), getLabel('helpdesk.err_operator_license_gen'));
+        AppAlert.alert(getLabel('common.error'), getLabel('helpdesk.err_operator_license_gen'));
         return;
       }
       const filename = `whitedesk_operator_license_${Date.now()}.txt`;
@@ -433,7 +453,8 @@ export function useHelpDeskStation({
       }
       await loadConsoleData();
     } catch (err: any) {
-      Alert.alert(getLabel('common.error'), err?.message || getLabel('helpdesk.err_license_file_create'));
+      console.warn('[useHelpDeskStation] action failed:', err);
+      AppAlert.alert(getLabel('common.error'), getLabel('helpdesk.err_license_file_create'));
     }
   }, [activeEnterpriseBlindId, currentEnterpriseName, getLabel, loadConsoleData]);
 
@@ -446,7 +467,7 @@ export function useHelpDeskStation({
       const blindId = activeEnterpriseBlindId || 'default';
       const res = await helpDeskService.generateNewUserHash(blindId, 25);
       if (!res.success || !res.hash) {
-        Alert.alert(getLabel('common.error'), getLabel('helpdesk.err_customer_license_gen'));
+        AppAlert.alert(getLabel('common.error'), getLabel('helpdesk.err_customer_license_gen'));
         return;
       }
       const filename = `whitedesk_customer_quota_${Date.now()}.txt`;
@@ -479,7 +500,8 @@ export function useHelpDeskStation({
       }
       await loadConsoleData();
     } catch (err: any) {
-      Alert.alert(getLabel('common.error'), err?.message || getLabel('helpdesk.err_license_file_create'));
+      console.warn('[useHelpDeskStation] action failed:', err);
+      AppAlert.alert(getLabel('common.error'), getLabel('helpdesk.err_license_file_create'));
     }
   }, [activeEnterpriseBlindId, currentEnterpriseName, getLabel, loadConsoleData]);
 
@@ -734,7 +756,7 @@ export function useHelpDeskStation({
 
     if (assigningTicket) {
       const targetTicket = assigningTicket;
-      const targetAlias = newAdminAliasInput.trim() || `${COSMIC_PREFIXES[suggestPrefixIndex % COSMIC_PREFIXES.length]}-${suggestCount}`;
+      const targetAlias = newAdminAliasInput.trim();
       const targetApp = assignAppId;
       const targetCat = assignCatId;
       setAddAdminModalVisible(false);
@@ -871,14 +893,16 @@ export function useHelpDeskStation({
     setTenantLogoUri,
     tenantLogoAlign,
     setTenantLogoAlign,
-    allowNameEntry,
-    setAllowNameEntry,
     loginIssueEnabled,
     setLoginIssueEnabled,
     handleToggleAllowNameEntry,
     handleToggleLoginIssue,
     editTenantNameInput,
     setEditTenantNameInput,
+    editTenantDescInput,
+    setEditTenantDescInput,
+    currentEnterpriseDescription,
+    setCurrentEnterpriseDescription,
     cropModalVisible,
     setCropModalVisible,
     cropSourceImageUri,

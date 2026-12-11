@@ -8,13 +8,13 @@ import {
   StatusBar,
   TextInput,
   Platform,
-  Alert,
   Share,
   Image,
   ActivityIndicator,
   Modal,
   SafeAreaView,
 } from 'react-native';
+import { AppAlert } from '../../services/appAlert';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -204,7 +204,7 @@ export default function UnifiedAuthScreen({ navigation }: any) {
     try {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permissionResult.granted) {
-        Alert.alert(
+        AppAlert.alert(
           t('auth.customization.permission_required_title'),
           t('auth.customization.permission_required_desc')
         );
@@ -227,7 +227,7 @@ export default function UnifiedAuthScreen({ navigation }: any) {
       }
     } catch (err: any) {
       console.warn('ImagePicker error:', err);
-      Alert.alert(t('common.error'), t('auth.customization.logo_pick_error', { error: String(err?.message || err) }));
+      AppAlert.alert(t('common.error'), t('auth.customization.logo_pick_error', { error: String(err?.message || err) }));
     }
   };
 

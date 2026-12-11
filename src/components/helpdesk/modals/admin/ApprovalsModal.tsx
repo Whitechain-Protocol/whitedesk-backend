@@ -81,7 +81,7 @@ export const ApprovalsModal: React.FC<ApprovalsModalProps> = ({
                   : t('admin.approvals.role_divisional_user');
 
                 const candidateId = appr.candidate_white_id || appr.candidate_blind_id;
-                const tenantDisplay = appr.tenant_name || appr.tenant_blind_id;
+                const tenantDisplay = appr.enterprise_name || appr.enterprise_blind_id;
 
                 return (
                   <View key={appr.id} style={styles.approvalItemCard}>
@@ -98,7 +98,7 @@ export const ApprovalsModal: React.FC<ApprovalsModalProps> = ({
                         <Text style={[styles.approvalCandidateText, { fontWeight: '700', color: '#DC2626' }]}>
                           {appr.type === 'delete_app' 
                             ? `${t('admin.approvals.target_app')}: ${formatAppId(appr.target_app_id || '')}`
-                            : `${t('admin.approvals.target_org')}: ${appr.target_org_id || ''}`
+                            : `${t('admin.approvals.target_org')}: ${appr.target_unit_id || ''}`
                           }
                         </Text>
                         <Text style={[styles.approvalEnterpriseText, { color: '#64748B' }]}>

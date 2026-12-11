@@ -16,6 +16,24 @@ import { i18nService } from './i18nService';
 
 export type DiagnosticEventType = 'navigation' | 'action' | 'network' | 'warning' | 'error' | 'lifecycle' | 'sdk';
 
+/**
+ * Zero-Knowledge Secret & Mnemonic Redactor for crash/diagnostic logs:
+ * Strips 64-hex private keys, unified auth/invite/profile codes, Bearer tokens,
+ * and 12/24-word BIP-39 mnemonic phrases before PII sanitization.
+ */
+export function redactCryptographicSecrets(raw: string): string {
+  if (!raw) return '';
+  let out = String(raw);
+  out = out.replace(
+    /\b(?:tw_founder_|ga_cosmos_|adm_oper_|usr_div_|wd_prof_|wd_sdk_)[0-9a-fA-F]{12,128}\b/g,
+    '[REDACTED_CODE]'
+  );
+  out = out.replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}\b/gi, 'Bearer [REDACTED_TOKEN]');
+  out = out.replace(/\b[0-9a-fA-F]{64,130}\b/g, '[REDACTED_HEX]');
+  out = out.replace(/(?:\b[a-z]{3,8}\b[\s,]+){11,23}\b[a-z]{3,8}\b/g, '[REDACTED_MNEMONIC]');
+  return piiSanitizer.sanitize(out).sanitizedText;
+}
+
 export interface DiagnosticEvent {
   id: string;
   type: DiagnosticEventType;
@@ -71,6 +89,7 @@ class DiagnosticRecorderService {
   private totalNetworkDurationMs = 0;
   private isRecordingError = false;
   private isRecordingWarning = false;
+  private fatalCrashListeners: Set<(error: any) => void> = new Set();
   private permissionsCache: DevicePermissionsSnapshot = {
     microphone: i18nService.t('diagnostics.permission_unknown'),
     camera: i18nService.t('diagnostics.permission_unknown'),
@@ -306,14 +325,18 @@ class DiagnosticRecorderService {
   }
 
   /**
-   * Sistem veya JavaScript hatalarını kaydet
+   * Sistem veya JavaScript hatalarını kaydet (BIP-39, özel anahtar, token ve PII maskeli)
    */
   public recordError(message: string, stack?: string): void {
     if (this.isRecordingError) return;
     this.isRecordingError = true;
     try {
-      const cleanMsg = piiSanitizer.sanitize(String(message || i18nService.t('diagnostics.unknown_error'))).sanitizedText;
-      const cleanStack = stack ? piiSanitizer.sanitize(String(stack).slice(0, 600)).sanitizedText : undefined;
+      const cleanMsg = redactCryptographicSecrets(
+        String(message || i18nService.t('diagnostics.unknown_error'))
+      );
+      const cleanStack = stack
+        ? redactCryptographicSecrets(String(stack).slice(0, 600))
+        : undefined;
 
       this.pushEvent({
         id: `ev_${this.eventIdCounter++}`,
@@ -328,6 +351,13 @@ class DiagnosticRecorderService {
     } finally {
       this.isRecordingError = false;
     }
+  }
+
+  public onFatalJsCrash(listener: (error: any) => void): () => void {
+    this.fatalCrashListeners.add(listener);
+    return () => {
+      this.fatalCrashListeners.delete(listener);
+    };
   }
 
   /**
@@ -490,13 +520,55 @@ class DiagnosticRecorderService {
    */
   private setupGlobalErrorHandler(): void {
     try {
-      const g = global as any;
+      const g = globalThis as any;
       if (g.ErrorUtils && typeof g.ErrorUtils.setGlobalHandler === 'function') {
         const defaultHandler = g.ErrorUtils.getGlobalHandler();
         g.ErrorUtils.setGlobalHandler((error: any, isFatal?: boolean) => {
-          this.recordError(error?.message || i18nService.t('diagnostics.global_system_error'), error?.stack);
+          this.recordError(
+            error?.message || i18nService.t('diagnostics.global_system_error'),
+            error?.stack
+          );
+          if (isFatal && this.fatalCrashListeners.size > 0) {
+            this.fatalCrashListeners.forEach((cb) => {
+              try {
+                cb(error);
+              } catch {}
+            });
+            return;
+          }
           if (defaultHandler) defaultHandler(error, isFatal);
         });
+      }
+
+      if (typeof g.addEventListener === 'function') {
+        g.addEventListener('error', (ev: any) => {
+          const err = ev?.error || ev;
+          this.recordError(err?.message || 'WindowError', err?.stack);
+        });
+        g.addEventListener('unhandledrejection', (ev: any) => {
+          const reason = ev?.reason;
+          this.recordError(
+            reason?.message || String(reason || 'UnhandledPromiseRejection'),
+            reason?.stack
+          );
+          if (typeof ev?.preventDefault === 'function') {
+            ev.preventDefault();
+          }
+        });
+      } else {
+        const prevOnUnhandled = g.onunhandledrejection;
+        g.onunhandledrejection = (ev: any) => {
+          const reason = ev?.reason ?? ev;
+          this.recordError(
+            reason?.message || String(reason || 'UnhandledPromiseRejection'),
+            reason?.stack
+          );
+          if (typeof prevOnUnhandled === 'function') {
+            try {
+              prevOnUnhandled(ev);
+            } catch {}
+          }
+        };
       }
 
       if (typeof console !== 'undefined' && typeof console.error === 'function' && !(console as any).__whitedeskErrorHooked) {

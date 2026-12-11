@@ -37,3 +37,12 @@
    - **Mesaj Kutusu:** `minHeight: 96`, `borderRadius: 14`, `#E2E8F0` kenarlık (`/help` komut rehberi korunur).
    - **Eklenen Dosyalar Satırı + Yuvarlak Ek İkonları (Başlıksız, 2–3 Ek Yan Yana):** `Ek` metin başlığı hiç yer almaz; eklenen dosya pill'leri (`m3StagedPill`) dosya sayısına göre dinamik kompakt genişlikle (`1 ek: 150px`, `2 ek: 110px`, `3+ ek: 68px` metin sınırı + dosya türü ikonu + `×`) aynı satırda **2–3 ek yan yana tam görünecek şekilde** doğrudan `36x36` yuvarlak ek ikonlarının üstündeki satırda sıralanır (4+ ekte yatay kayar ve sağda `...` göstergesi çıkar).
    - **Gönder Butonu:** Tam genişlik `height: 40`, `borderRadius: 14` — Yeni Bilet aktifken **`#2563EB`** mavi, Tartışma aktifken **`#EA6A15`** turuncu.
+
+
+---
+
+## Ek: Bilet Oluşturma Ekranı (Compose View) Başlık Kuralları
+
+1. Gri üst alanda yalnızca geri oku (`<`) ve başlık yer alır (`paddingTop: safeTop + 6`).
+2. Yeşil destek butonu (`supportTicketTarget === 'thewhite'`) açıldığında başlık kısa olarak **"Destek Bileti"** (`Support Ticket`) gösterilir.
+3. Beyaz kart içi üst başlıkta kulaklık ikonu, rol başlığı (`WhiteDesk` / `WhiteDesk Admin`) ve organizasyon alt başlığı yer alır; ana liste ekranı düzeni korunur.

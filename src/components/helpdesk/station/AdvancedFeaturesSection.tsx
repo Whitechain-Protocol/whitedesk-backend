@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import {
+  AlertCircle,
   CheckCircle2,
   ShieldCheck,
 } from 'lucide-react-native';
@@ -27,11 +28,11 @@ import {
 
 interface AdvancedFeaturesSectionProps {
   config: AdvancedFeaturesConfig;
-  onSave: (newConfig: AdvancedFeaturesConfig) => Promise<void>;
+  onSave: (newConfig: AdvancedFeaturesConfig) => Promise<'saved' | 'forbidden' | 'failed'>;
   saving: boolean;
   language: string;
   getLabel?: (key: string, tr?: string, en?: string) => string;
-  availableOrgs?: Array<{ org_id: string; name: string }>;
+  availableOrgs?: Array<{ unit_id: string; name: string }>;
   hasLiveLicense?: boolean;
   onRequireLiveLicense?: () => void;
 }
@@ -47,38 +48,29 @@ export const AdvancedFeaturesSection: React.FC<AdvancedFeaturesSectionProps> = (
 }) => {
   const { t } = useTranslation();
   const [config, setConfig] = useState<AdvancedFeaturesConfig>(initialConfig);
-  const [savedBanner, setSavedBanner] = useState(false);
+  const [result, setResult] = useState<'saved' | 'forbidden' | 'failed' | null>(null);
 
   useEffect(() => {
     setConfig(initialConfig);
   }, [initialConfig]);
 
   const orgList = availableOrgs.length > 0 ? availableOrgs : [
-    { org_id: 'default', name: t('settings.advanced_features.default_orgs.general') },
-    { org_id: 'support', name: t('settings.advanced_features.default_orgs.support') },
-    { org_id: 'field', name: t('settings.advanced_features.default_orgs.field') },
-    { org_id: 'logistics', name: t('settings.advanced_features.default_orgs.logistics') },
-    { org_id: 'it', name: t('settings.advanced_features.default_orgs.it') },
+    { unit_id: 'default', name: t('settings.advanced_features.default_orgs.general') },
+    { unit_id: 'support', name: t('settings.advanced_features.default_orgs.support') },
+    { unit_id: 'field', name: t('settings.advanced_features.default_orgs.field') },
+    { unit_id: 'logistics', name: t('settings.advanced_features.default_orgs.logistics') },
+    { unit_id: 'it', name: t('settings.advanced_features.default_orgs.it') },
   ];
 
   const handleSavePress = async () => {
-    await onSave(config);
-    setSavedBanner(true);
-    setTimeout(() => setSavedBanner(false), 3500);
+    setResult(null);
+    const next = await onSave(config);
+    setResult(next);
+    if (next === 'saved') setTimeout(() => setResult(null), 3500);
   };
 
   return (
     <View style={styles.container}>
-      {/* BAŞARILI BİLDİRİMİ */}
-      {savedBanner && (
-        <View style={styles.successBanner}>
-          <CheckCircle2 size={16} color="#3B82F6" style={{ marginRight: 8 }} />
-          <Text style={styles.successBannerText}>
-            {t('settings.advanced_features.actions.saved_success')}
-          </Text>
-        </View>
-      )}
-
       {/* SAYFA AÇIKLAMASI */}
       <Text style={styles.pageDescription}>
         {t('settings.advanced_features.page_description')}
@@ -181,6 +173,24 @@ export const AdvancedFeaturesSection: React.FC<AdvancedFeaturesSectionProps> = (
         language={language}
       />
 
+      {/* KAYIT SONUCU: düğmenin hemen üstünde, sayfa aşağıdayken de görünür */}
+      {result && (
+        <View style={[styles.resultBanner, result !== 'saved' && styles.resultBannerError]}>
+          {result === 'saved' ? (
+            <CheckCircle2 size={16} color="#3B82F6" style={{ marginRight: 8 }} />
+          ) : (
+            <AlertCircle size={16} color="#DC2626" style={{ marginRight: 8 }} />
+          )}
+          <Text style={[styles.resultBannerText, result !== 'saved' && { color: '#B91C1C' }]}>
+            {result === 'saved'
+              ? t('settings.advanced_features.actions.saved_success')
+              : result === 'forbidden'
+                ? t('settings.advanced_features.actions.save_forbidden')
+                : t('helpdesk.action_failed')}
+          </Text>
+        </View>
+      )}
+
       {/* KAYDET BUTONU */}
       <TouchableOpacity
         style={[styles.saveButton, saving && styles.saveButtonDisabled]}
@@ -213,7 +223,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     lineHeight: 18,
   },
-  successBanner: {
+  resultBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#EFF6FF',
@@ -224,7 +234,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 12,
   },
-  successBannerText: {
+  resultBannerError: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  resultBannerText: {
     fontSize: 12.5,
     fontWeight: '700',
     color: '#1E40AF',

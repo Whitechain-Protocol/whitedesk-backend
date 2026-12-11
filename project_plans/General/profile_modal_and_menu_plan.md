@@ -125,7 +125,9 @@ flowchart TD
 
 ---
 
-## 🔐 5. Profil QR (`wd_prof_...`) ve `wdrun` Yönetici Anahtarları Oturum Kurtarma Kuralı (KİLİTLİ SÜREÇ)
+## 🔐 5. Profil QR (`wd_prof_...`) ve `wdrun` Yönetici Anahtarları Oturum Kurtarma Kuralı
+
+> **Geçersiz (2026-12-11):** Profil QR kodu kaldırıldı. Yeni telefonda hesap ve yetki 12 kurtarma kelimesiyle geri gelir; kelimeler Profil'den ekran kilidiyle açılır. 12 kelimeyi de kaybeden kişiye yetkiyi Küresel Yönetici veya Kurucu yeniden verir.
 
 1. **Profil QR Kodu (`wd_prof_...`) ile Birebir Aynı Oturum Kurtarma:**
    * Profil modalında üretilen `wd_prof_<32hex>` kodu ([`getOrCreateProfilePasskey`](file:///c:/whitedesk/src/services/helpdesk/helpDeskAuthService.ts)), `whitedesk_recovery_hashes` tablosuna yalnızca firma ve rol bazında değil, doğrudan o yöneticinin/kullanıcının **`used_by_blind_id = myBlindId`**, `org_id` ve `app_id` değerleriyle kişiye özel olarak mühürlenir.

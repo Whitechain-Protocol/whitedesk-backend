@@ -29,6 +29,7 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
         private var pendingCallIntent: Intent? = null
         const val PREFS_NAME = "WhiteDeskPushPrefs"
         const val KEY_OWN_WHITE_ID = "own_white_id"
+        const val KEY_AUTHORITY_REFRESH_AT = "authority_refresh_at"
         const val KEY_OWN_TENANT_ID = "own_tenant_id"
         const val KEY_OWN_ORG_ID = "own_org_id"
         const val KEY_ALLOW_VOICE = "allow_voice_call"
@@ -148,6 +149,18 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
             }
         }
 
+        /** Kept in storage, so a push that arrives while the app is closed is handled at the next start. */
+        fun markAuthorityRefresh(context: Context) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putLong(KEY_AUTHORITY_REFRESH_AT, System.currentTimeMillis()).apply()
+            try {
+                instance?.reactContext
+                    ?.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                    ?.emit("onAuthorityRefresh", null)
+            } catch (_: Exception) {
+            }
+        }
+
         fun sendTicketPushEvent(ticketId: String, title: String, body: String) {
             try {
                 instance?.let { module ->
@@ -242,12 +255,42 @@ class WhiteDeskNotificationModule(private val reactContext: ReactApplicationCont
     }
 
     @ReactMethod
+    fun getAuthorityRefreshAt(promise: Promise) {
+        val prefs = reactContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        promise.resolve(prefs.getLong(KEY_AUTHORITY_REFRESH_AT, 0L).toDouble())
+    }
+
+    /** Clears only the push that was handled; a newer one stays. */
+    @ReactMethod
+    fun clearAuthorityRefresh(handledAt: Double) {
+        val prefs = reactContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getLong(KEY_AUTHORITY_REFRESH_AT, 0L) <= handledAt.toLong()) {
+            prefs.edit().remove(KEY_AUTHORITY_REFRESH_AT).apply()
+        }
+    }
+
+    @ReactMethod
     fun setOwnTenantId(tenantId: String, promise: Promise) {
         try {
             saveTenantId(reactContext, tenantId)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("SAVE_TENANT_ERROR", e.message)
+        }
+    }
+
+    /** While on, windows opened from this screen cannot be captured or shown in the recent apps list. */
+    @ReactMethod
+    fun setScreenProtected(on: Boolean, promise: Promise) {
+        val activity = reactApplicationContext.currentActivity
+        if (activity == null) {
+            promise.resolve(false)
+            return
+        }
+        activity.runOnUiThread {
+            val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE
+            if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+            promise.resolve(true)
         }
     }
 

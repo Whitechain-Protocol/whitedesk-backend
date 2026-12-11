@@ -8,8 +8,8 @@ import {
   TextInput,
   Modal,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { AppAlert } from '../../../services/appAlert';
 import {
   Star,
   X,
@@ -111,7 +111,7 @@ export const LicenseStationModal: React.FC<LicenseStationModalProps> = ({
       setShowUpgradeModal(true);
     } catch (e) {
       console.warn('[LicenseStationModal] handleOpenUpgrade error:', e);
-      Alert.alert(t('common.error'), t('license.station.upgrade_load_error'));
+      AppAlert.alert(t('common.error'), t('license.station.upgrade_load_error'));
     } finally {
       setUpgrading(false);
     }
@@ -139,18 +139,19 @@ export const LicenseStationModal: React.FC<LicenseStationModalProps> = ({
         setActiveLicense(res.license);
         setCheckoutStep(false);
         setShowUpgradeModal(false);
-        Alert.alert(
+        AppAlert.alert(
           t('license.station.payment_success_title'),
           t('license.station.payment_success_desc', { planName: selectedPlanForCheckout.name })
         );
       } else {
-        Alert.alert(
+        AppAlert.alert(
           t('license.station.payment_failed_title'),
           res.message || t('license.station.payment_failed_fallback')
         );
       }
     } catch (e: any) {
-      Alert.alert(t('common.error'), e?.message || t('license.station.payment_error_fallback'));
+      console.warn('[LicenseStationModal] action failed:', e);
+      AppAlert.alert(t('common.error'), t('license.station.payment_error_fallback'));
     } finally {
       setProcessingPayment(false);
     }

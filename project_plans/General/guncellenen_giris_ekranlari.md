@@ -72,6 +72,9 @@
    - `whitedesk_admins` tablosunda önceden kayıtlı bir `blind_...` kimliği doğrudan girildiğinde (ilk giriş kutusuna `blind_...` veya bilet kutusuna `admin blind_...`), sistem bu değeri tekrar hashlemez ve onay (`pending`) kuyruğuna düşürmez; doğrudan ilgili `blind_...` değerini cihazın `OWN_WHITE_ID` kimliği olarak atayıp yönetici oturumunu anında açar.
 
 ### B. Profil QR Kodu (`wd_prof_...`) ile Cihaz Kaybı Sonrası Aynı Oturumu Açma Süreci
+
+> **Geçersiz (2026-12-11):** Profil QR kodu kaldırıldı. Yeni telefonda hesap ve yetki 12 kurtarma kelimesiyle geri gelir; kelimeler Profil'den ekran kilidiyle açılır. 12 kelimeyi de kaybeden kişiye yetkiyi Küresel Yönetici veya Kurucu yeniden verir.
+
 1. **Kişiye Özel Profil Passkey Mühürleme (`getOrCreateProfilePasskey`):**
    - Yönetici kendi cihazındaki **Profil** bölümünde yer alan QR kodunu (`wd_prof_<32hex>`) oluşturduğunda/görüntülediğinde, `whitedesk_recovery_hashes` tablosuna `tenant_blind_id`, `type` (`role`), `org_id`, `app_id` bilgileriyle birlikte yöneticinin **gerçek `blind_id` kimliği (`used_by_blind_id = myBlindId`)** kaydedilir ve sorgusu kişiye özel (`used_by_blind_id = myBlindId`) yapılır.
 2. **Yeni Cihazda Orijinal Kimlik ve Oturumun Geri Yüklenmesi (`handleProfilePasskeyClaim` & `claimUnifiedHash`):**

@@ -1,0 +1,2760 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhiteDesk Desktop — Tenant & Logo/Slogan Yönetimi</title>
+<style>
+  :root {
+    --primary: #1B439E;
+    --btn-bg: #1A5CD4;
+    --discussion-orange: #EA580C;
+    --primary-tint: #E0E7FF;
+    --surface: #FFFFFF;
+    --bg-canvas: #EEF2F6;
+    --bg-muted: #F8FAFC;
+    --border-subtle: #E2E8F0;
+    --text-main: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #94A3B8;
+    --sidebar-w: 350px;
+    --board-w: 400px;
+    --win-w: 1360px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  body {
+    background-color: #CBD5E1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    gap: 10px;
+  }
+
+  body.resizing {
+    cursor: col-resize;
+    user-select: none;
+  }
+
+  .sim-panel {
+    width: 100%;
+    max-width: 1360px;
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 9px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-main);
+    position: relative;
+  }
+
+  .sim-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    position: relative;
+  }
+
+  .sim-btn {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted);
+    color: var(--text-main);
+    padding: 5px 11px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .sim-btn.active {
+    background: var(--primary-tint);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .hex-readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    background: #F1F5F9;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    color: #1E293B;
+  }
+
+  /* ==================== TENANT POPOVER ==================== */
+  .tenant-popover {
+    position: absolute;
+    top: 38px;
+    left: 0;
+    width: 340px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18);
+    padding: 14px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 60;
+  }
+
+  .tenant-popover.open {
+    display: flex;
+  }
+
+  .tenant-pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1B439E;
+  }
+
+  .tenant-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tenant-field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .tenant-input {
+    width: 100%;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted);
+    border-radius: 9px;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+  }
+
+  .tenant-input:focus {
+    border-color: #1A5CD4;
+    background: #FFFFFF;
+  }
+
+  .tenant-logo-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tenant-file-btn {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted);
+    color: var(--text-main);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tenant-file-btn:hover {
+    border-color: #1A5CD4;
+    color: #1A5CD4;
+  }
+
+  .tenant-reset-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: auto;
+  }
+
+  .tenant-reset-btn:hover {
+    color: #DC2626;
+  }
+
+  .desktop-window {
+    width: var(--win-w);
+    max-width: 100%;
+    height: 700px;
+    background-color: var(--bg-canvas);
+    border-radius: 22px;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+    display: flex;
+    overflow: hidden;
+    position: relative;
+    transition: width 0.22s ease, height 0.22s ease, opacity 0.2s ease;
+  }
+
+  .desktop-window.minimized {
+    height: 54px !important;
+    width: 480px !important;
+  }
+
+  .top-full-header-band {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 106px;
+    background-color: #1B439E;
+    z-index: 1;
+  }
+
+  .header-floating-divider {
+    position: absolute;
+    left: var(--sidebar-w);
+    top: 26px;
+    height: 38px;
+    width: 1px;
+    background-color: rgba(255, 255, 255, 0.28);
+    border-radius: 99px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .window-marks-bar {
+    position: absolute;
+    top: 10px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    z-index: 40;
+  }
+
+  .win-plain-mark {
+    background: transparent;
+    border: none;
+    padding: 2px;
+    color: rgba(255, 255, 255, 0.85);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 0.15s ease, transform 0.15s ease;
+  }
+
+  .win-plain-mark:hover {
+    color: #FFFFFF;
+    transform: scale(1.08);
+  }
+
+  .win-plain-mark.close-mark:hover {
+    color: #FCA5A5;
+  }
+
+  .window-edge-resizer {
+    position: absolute;
+    top: 44px;
+    right: 0;
+    bottom: 16px;
+    width: 8px;
+    cursor: ew-resize;
+    z-index: 35;
+  }
+
+  .sidebar {
+    width: var(--sidebar-w);
+    min-width: 290px;
+    max-width: 480px;
+    flex-shrink: 0;
+    background-color: transparent;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 2;
+  }
+
+  .sidebar-resizer {
+    position: absolute;
+    top: 106px;
+    right: 0;
+    bottom: 14px;
+    width: 12px;
+    cursor: col-resize;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar-resizer::after {
+    content: "";
+    width: 3px;
+    height: 44px;
+    border-radius: 99px;
+    background-color: rgba(26, 92, 212, 0);
+    transition: background-color 0.18s ease, height 0.18s ease;
+  }
+
+  .sidebar-resizer:hover::after {
+    background-color: rgba(26, 92, 212, 0.55);
+    height: 56px;
+  }
+
+  .tenant-header {
+    height: 88px;
+    padding: 20px 20px 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: #FFFFFF;
+  }
+
+  .brand-identity {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .tenant-logo-capsule {
+    width: 42px;
+    height: 42px;
+    background-color: #FFFFFF;
+    border-radius: 11px;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .tenant-logo-capsule img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .tenant-titles {
+    min-width: 0;
+  }
+
+  .tenant-titles h1 {
+    font-size: 17.5px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tenant-titles p {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.92);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-controls {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .header-circle-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.2s ease;
+  }
+
+  .header-circle-btn:hover {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  .header-circle-btn.spinning svg {
+    animation: spinOnce 0.5s ease;
+  }
+
+  @keyframes spinOnce {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .sidebar-body {
+    flex: 1;
+    background-color: var(--surface);
+    border-radius: 22px;
+    margin: 0 12px 14px 12px;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      0 10px 28px rgba(15, 23, 42, 0.09),
+      0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+
+  .user-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 2px 0;
+    position: relative;
+  }
+
+  .user-identity-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+  }
+
+  .headset-inline-icon {
+    color: #1B439E;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .desk-title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .desk-title-line {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.2;
+  }
+
+  .desk-role-inline {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .studio-sub-line {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1A5CD4;
+    line-height: 1.25;
+    margin-top: 2px;
+  }
+
+  .panel-right-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+  }
+
+  .panel-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #F1F5F9;
+    border: none;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .admin-dropdown {
+    position: absolute;
+    top: 34px;
+    right: 0;
+    width: 196px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    padding: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 20;
+  }
+
+  .admin-dropdown.open {
+    display: flex;
+  }
+
+  .admin-menu-item {
+    border: none;
+    background: transparent;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .admin-menu-item:hover {
+    background: var(--bg-muted);
+    color: #1A5CD4;
+  }
+
+  .cta-button {
+    width: 100%;
+    background-color: #1A5CD4;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 13.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-shadow: 0 2px 6px rgba(26, 92, 212, 0.22);
+    cursor: pointer;
+    transition: filter 0.15s ease;
+  }
+
+  .cta-button:hover {
+    filter: brightness(1.06);
+  }
+
+  .search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .search-box svg {
+    position: absolute;
+    left: 11px;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  .search-input {
+    width: 100%;
+    background: var(--bg-muted);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 8px 12px 8px 32px;
+    font-size: 12.5px;
+    color: var(--text-main);
+    outline: none;
+  }
+
+  .search-input:focus {
+    border-color: #1A5CD4;
+    background: #FFFFFF;
+  }
+
+  .filter-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .filter-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 5px 8px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .filter-tab.active {
+    background-color: var(--primary-tint);
+    color: #1B439E;
+  }
+
+  .ticket-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 2px;
+  }
+
+  .empty-list-msg {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 24px 10px;
+  }
+
+  .ticket-card {
+    background-color: var(--bg-muted);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: 13px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+  }
+
+  .ticket-card.selected {
+    background-color: #FFFFFF;
+    border-color: #1A5CD4;
+  }
+
+  .ticket-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .ticket-id-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ticket-code {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .ticket-category {
+    font-size: 10.5px;
+    font-weight: 600;
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-main);
+    padding: 1px 7px;
+    border-radius: 99px;
+  }
+
+  .ticket-category.discussion-cat {
+    color: var(--discussion-orange);
+    border-color: #FED7AA;
+    background: #FFF7ED;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2.5px 8px;
+    border-radius: 99px;
+  }
+
+  .status-open {
+    background-color: var(--primary-tint);
+    color: #1B439E;
+  }
+
+  .status-replied {
+    background-color: #DCFCE7;
+    color: #15803D;
+  }
+
+  .status-closed {
+    background-color: #F1F5F9;
+    color: #64748B;
+  }
+
+  .ticket-subject {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.3;
+  }
+
+  .ticket-preview {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .main-pane {
+    flex: 1;
+    min-width: 340px;
+    display: flex;
+    flex-direction: column;
+    background-color: transparent;
+    position: relative;
+    z-index: 2;
+    overflow: hidden;
+  }
+
+  .thread-header {
+    height: 106px;
+    padding: 34px 20px 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #FFFFFF;
+  }
+
+  .thread-title-area {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .thread-status-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .thread-header .ticket-code {
+    background: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+    padding: 2px 8px;
+    border-radius: 99px;
+  }
+
+  .thread-header .ticket-category {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+  }
+
+  .thread-header .status-pill {
+    background: #FFFFFF;
+  }
+
+  .thread-title-area h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .thread-meta-line {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.86);
+  }
+
+  .thread-right-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .header-action-circle {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .header-action-circle:hover, .header-action-circle.active {
+    background: #FFFFFF;
+    color: #1B439E;
+    border-color: #FFFFFF;
+  }
+
+  .close-ticket-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .close-ticket-btn:hover {
+    background: #DC2626;
+    border-color: #DC2626;
+  }
+
+  .close-ticket-btn.reopen-mode:hover {
+    background: #15803D;
+    border-color: #15803D;
+  }
+
+  .messages-area {
+    flex: 1;
+    padding: 20px 18px 148px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    transition: padding-bottom 0.22s ease;
+  }
+
+  .messages-area.composer-expanded {
+    padding-bottom: 244px;
+  }
+
+  .msg-bubble {
+    max-width: 78%;
+    padding: 13px 16px;
+    border-radius: 16px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+
+  .msg-user {
+    align-self: flex-end;
+    background-color: #1A5CD4;
+    color: #FFFFFF;
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg-admin {
+    align-self: flex-start;
+    background-color: #FFFFFF;
+    color: var(--text-main);
+    border: 1px solid var(--border-subtle);
+    border-bottom-left-radius: 4px;
+  }
+
+  .msg-meta {
+    font-size: 11px;
+    opacity: 0.78;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .msg-attachment {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 12px;
+    font-weight: 500;
+    margin-top: 2px;
+  }
+
+  .msg-admin .msg-attachment {
+    background: var(--bg-muted);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-main);
+  }
+
+  .floating-composer-dock {
+    position: absolute;
+    left: 20px;
+    right: 18px;
+    bottom: 16px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .semi-transparent-rim {
+    pointer-events: auto;
+    padding: 3px;
+    border-radius: 20px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.62);
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.2s ease;
+  }
+
+  .semi-transparent-rim:focus-within {
+    border-color: rgba(26, 92, 212, 0.7);
+  }
+
+  .rim-toggle-strip {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 10px 4px 10px;
+  }
+
+  .rim-toggle-strip.visible {
+    display: flex;
+  }
+
+  .rim-toggle-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .rim-toggle-item {
+    background: transparent;
+    border: none;
+    text-decoration: none;
+    padding: 2px 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .rim-toggle-item:hover {
+    color: var(--text-main);
+  }
+
+  .rim-toggle-item.active-ticket {
+    color: #1A5CD4;
+  }
+
+  .rim-toggle-item.active-discussion {
+    color: var(--discussion-orange);
+  }
+
+  .rim-toggle-close {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+
+  .rim-toggle-close:hover {
+    color: var(--text-main);
+  }
+
+  .composer-white-core {
+    background-color: #FFFFFF;
+    border-radius: 17px;
+    border: 1px solid var(--border-subtle);
+    padding: 11px 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: all 0.22s ease;
+  }
+
+  .composer-white-core.expanded-mode {
+    padding: 13px 16px 12px;
+    gap: 10px;
+  }
+
+  .composer-subject-input {
+    display: none;
+    width: 100%;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted);
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-main);
+    outline: none;
+  }
+
+  .composer-subject-input.visible {
+    display: block;
+  }
+
+  .composer-subject-input:focus {
+    border-color: #1A5CD4;
+    background: #FFFFFF;
+  }
+
+  .composer-textarea {
+    width: 100%;
+    border: none;
+    background: transparent;
+    resize: none;
+    font-size: 13.5px;
+    color: var(--text-main);
+    caret-color: #1A5CD4;
+    min-height: 38px;
+    outline: none;
+    line-height: 1.45;
+    transition: min-height 0.2s ease;
+  }
+
+  .composer-white-core.expanded-mode .composer-textarea {
+    min-height: 92px;
+  }
+
+  .composer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .composer-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tool-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 99px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tool-pill:hover {
+    border-color: #1A5CD4;
+    color: #1A5CD4;
+  }
+
+  .remove-att-btn {
+    background: transparent;
+    border: none;
+    color: #DC2626;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-left: 4px;
+  }
+
+  .hint-text {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .send-btn {
+    background-color: #1A5CD4;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 7px 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(26, 92, 212, 0.22);
+    transition: opacity 0.15s ease, filter 0.15s ease, background-color 0.15s ease;
+  }
+
+  .send-btn:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .send-btn.discussion-send {
+    background-color: var(--discussion-orange);
+    box-shadow: 0 2px 6px rgba(234, 88, 12, 0.22);
+  }
+
+  .admin-board-pane {
+    width: var(--board-w);
+    min-width: 300px;
+    max-width: 580px;
+    flex-shrink: 0;
+    background-color: transparent;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 2;
+    transition: width 0.22s ease, opacity 0.2s ease;
+  }
+
+  .admin-board-pane.collapsed {
+    width: 0 !important;
+    min-width: 0 !important;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .board-reopen-tab {
+    position: absolute;
+    right: 0;
+    top: 54%;
+    transform: translateY(-50%);
+    z-index: 25;
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-right: none;
+    border-top-left-radius: 12px;
+    border-bottom-left-radius: 12px;
+    padding: 12px 7px;
+    box-shadow: -4px 4px 16px rgba(15, 23, 42, 0.1);
+    color: #1B439E;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .board-reopen-tab.visible {
+    display: flex;
+  }
+
+  .board-resizer {
+    position: absolute;
+    top: 53px;
+    left: 0;
+    bottom: 14px;
+    width: 12px;
+    cursor: col-resize;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .board-resizer::after {
+    content: "";
+    width: 3px;
+    height: 44px;
+    border-radius: 99px;
+    background-color: rgba(26, 92, 212, 0);
+    transition: background-color 0.18s ease, height 0.18s ease;
+  }
+
+  .board-resizer:hover::after {
+    background-color: rgba(26, 92, 212, 0.55);
+    height: 56px;
+  }
+
+  .board-white-card {
+    flex: 1;
+    background-color: #FFFFFF;
+    border-radius: 22px;
+    margin: 53px 14px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      0 10px 28px rgba(15, 23, 42, 0.09),
+      0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+
+  .board-card-top-header {
+    padding: 10px 14px 10px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #FFFFFF;
+  }
+
+  .board-card-pano-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #1B439E;
+  }
+
+  .board-card-pano-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: lowercase;
+    letter-spacing: 0.2px;
+    color: #1B439E;
+    user-select: none;
+  }
+
+  .board-header-right-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .board-toolbar-chevron-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  }
+
+  .board-toolbar-chevron-btn:hover {
+    background: var(--bg-muted);
+    color: #1B439E;
+  }
+
+  .board-toolbar-chevron-btn.collapsed-chevron svg {
+    transform: rotate(-90deg);
+  }
+
+  .board-card-right-arrow {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid rgba(27, 67, 158, 0.25);
+    color: #1B439E;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+
+  .board-card-right-arrow:hover {
+    background: rgba(27, 67, 158, 0.08);
+    transform: translateX(2px);
+  }
+
+  .word-toolbar {
+    background-color: var(--bg-muted);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+  }
+
+  .word-toolbar.hidden-toolbar {
+    display: none;
+  }
+
+  .wb-select {
+    border: 1px solid var(--border-subtle);
+    background: #FFFFFF;
+    color: var(--text-main);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .wb-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border-subtle);
+    margin: 0 1px;
+  }
+
+  .wb-btn {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .wb-btn:hover {
+    background: #FFFFFF;
+    border-color: var(--border-subtle);
+    color: #1A5CD4;
+  }
+
+  .color-icon-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .color-icon-btn:hover {
+    background: #FFFFFF;
+    border-color: var(--border-subtle);
+  }
+
+  .color-letter {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-main);
+  }
+
+  .color-active-bar {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background-color: #1A5CD4;
+  }
+
+  .color-grid-popover {
+    position: absolute;
+    top: 44px;
+    right: 68px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 10px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 35;
+  }
+
+  .color-grid-popover.open {
+    display: flex;
+  }
+
+  .color-grid-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .color-squares-matrix {
+    display: grid;
+    grid-template-columns: repeat(4, 24px);
+    gap: 6px;
+  }
+
+  .color-sq {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+
+  .color-sq:hover {
+    transform: scale(1.14);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  }
+
+  .link-popover {
+    position: absolute;
+    top: 44px;
+    left: 14px;
+    right: 14px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 35;
+  }
+
+  .link-popover.open {
+    display: flex;
+  }
+
+  .link-popover-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .link-url-input {
+    flex: 1;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+  }
+
+  .link-url-input:focus {
+    border-color: #1A5CD4;
+    background: #FFFFFF;
+  }
+
+  .link-apply-btn {
+    border: none;
+    background: #1A5CD4;
+    color: #FFFFFF;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .link-remove-btn {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-muted);
+    color: var(--text-secondary);
+    padding: 6px 9px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .table-picker-popover {
+    position: absolute;
+    top: 44px;
+    right: 12px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 10px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    z-index: 35;
+  }
+
+  .table-picker-popover.open {
+    display: flex;
+  }
+
+  .table-grid-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+
+  .table-grid-cells {
+    display: grid;
+    grid-template-columns: repeat(6, 18px);
+    grid-template-rows: repeat(6, 18px);
+    gap: 3px;
+  }
+
+  .t-cell {
+    width: 18px;
+    height: 18px;
+    border: 1px solid #CBD5E1;
+    border-radius: 3px;
+    background: #F8FAFC;
+    cursor: pointer;
+  }
+
+  .t-cell.active {
+    background: #DBEAFE;
+    border-color: #1A5CD4;
+  }
+
+  .board-editor {
+    flex: 1;
+    padding: 18px 20px 22px;
+    overflow-y: auto;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--text-main);
+    outline: none;
+  }
+
+  .board-editor a {
+    color: #1A5CD4;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .board-editor a:hover {
+    color: #1B439E;
+  }
+
+  .board-editor hr {
+    border: none;
+    border-top: 1px solid #CBD5E1;
+    margin: 14px 0;
+  }
+
+  .board-editor table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 12.5px;
+  }
+
+  .board-editor td, .board-editor th {
+    border: 1px solid #CBD5E1;
+    padding: 7px 9px;
+    min-width: 40px;
+  }
+
+  .board-editor th {
+    background: #F8FAFC;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body onclick="closePopoversOutside(event)">
+
+  <div class="sim-panel">
+    <div class="sim-group">
+      <button type="button" class="sim-btn active" id="modeAdminBtn" onclick="setActorMode('admin')">Admin</button>
+      <button type="button" class="sim-btn" id="modeUserBtn" onclick="setActorMode('user')">Kullanıcı</button>
+      <button type="button" class="sim-btn active" id="boardToggleSimBtn" onclick="toggleAdminBoard()">Pano: Açık</button>
+      <button type="button" class="sim-btn" id="compactWinBtn" onclick="toggleCompactWindow()">Pencere: Geniş</button>
+      <button type="button" class="sim-btn" id="tenantBtn" onclick="toggleTenantPopover(event)">Tenant</button>
+
+      <!-- Tenant Popover: Tek hızlı alan + ayrı firma adı / açıklama / logo alanları -->
+      <div class="tenant-popover" id="tenantPopover" onclick="event.stopPropagation()">
+        <div class="tenant-pop-head">
+          <span>Tenant Kimliği</span>
+          <button type="button" class="rim-toggle-close" onclick="closeTenantPopover()">✕</button>
+        </div>
+
+        <div class="tenant-field">
+          <label>Hızlı Giriş (Firma Adı | Açıklama / Slogan)</label>
+          <input type="text" class="tenant-input" id="tenantQuickInput" placeholder="Örn: WhiteStudio | Düzenle · Doldur · Birleştir" oninput="applyTenantQuick(this.value)">
+        </div>
+
+        <div class="tenant-field">
+          <label>Firma Adı</label>
+          <input type="text" class="tenant-input" id="tenantNameInput" value="WhiteStudio" oninput="applyTenantFields()">
+        </div>
+
+        <div class="tenant-field">
+          <label>Açıklama / Slogan (Boşsa görünmez)</label>
+          <input type="text" class="tenant-input" id="tenantSloganInput" value="Düzenle · Doldur · Birleştir · İmzala" oninput="applyTenantFields()">
+        </div>
+
+        <div class="tenant-field">
+          <label>Logo (Mavi Alanda Görünür)</label>
+          <div class="tenant-logo-row">
+            <button type="button" class="tenant-file-btn" onclick="document.getElementById('tenantLogoFile').click()">Logo Seç</button>
+            <input type="file" id="tenantLogoFile" accept="image/*" style="display:none;" onchange="handleTenantLogoUpload(this)">
+            <span class="hint-text" id="tenantLogoStatus">Varsayılan Logo</span>
+            <button type="button" class="tenant-reset-btn" onclick="resetTenantDefaults()">Sıfırla</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <span class="hex-readout">Header: #1B439E · Buton/Balon/Gönder: #1A5CD4</span>
+  </div>
+
+  <div class="desktop-window" id="desktopWindow">
+    
+    <div class="top-full-header-band"></div>
+    <div class="header-floating-divider"></div>
+
+    <div class="window-marks-bar">
+      <button type="button" class="win-plain-mark" title="Küçült" onclick="toggleMinimizeWindow()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button type="button" class="win-plain-mark" title="Kısalt / Genişlet" onclick="toggleCompactWindow()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+        </svg>
+      </button>
+      <button type="button" class="win-plain-mark close-mark" title="Kapat" onclick="flashCloseFeedback()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="window-edge-resizer" id="windowEdgeResizer" title="Pencereyi yatay olarak kısaltmak veya genişletmek için sürükleyin"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <header class="tenant-header">
+        <div class="brand-identity">
+          <div class="tenant-logo-capsule" id="tenantLogoCapsule">
+            <svg id="defaultTenantLogoSvg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1B439E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 17 12 22 22 17"></polyline>
+              <polyline points="2 12 12 17 22 12"></polyline>
+            </svg>
+            <img id="customTenantLogoImg" alt="Tenant Logo" style="display:none;">
+          </div>
+          <div class="tenant-titles">
+            <h1 id="headerCompanyName">WhiteStudio</h1>
+            <p id="headerCompanySlogan">Düzenle · Doldur · Birleştir · İmzala</p>
+          </div>
+        </div>
+        <div class="header-controls">
+          <button type="button" class="header-circle-btn" id="syncBtn" title="Senkronize Et" onclick="syncTickets(this)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+          </button>
+          <button type="button" class="header-circle-btn" title="QR Tüneli Bağla" onclick="openStartCommunication()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="sidebar-body">
+        <div class="user-header-row">
+          <div class="user-identity-box">
+            <svg class="headset-inline-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+            </svg>
+            <div>
+              <div class="desk-title-row">
+                <span class="desk-title-line">WhiteDesk</span>
+                <span class="desk-role-inline" id="deskRoleLabel">Yönetici</span>
+              </div>
+              <div class="studio-sub-line" id="sidebarCompanyName">WhiteStudio</div>
+            </div>
+          </div>
+
+          <div class="panel-right-actions">
+            <button type="button" class="panel-icon-btn" id="adminMoreBtn" title="Seçenekler" onclick="toggleAdminMenu(event)">⋮</button>
+
+            <div class="admin-dropdown" id="adminDropdown">
+              <button type="button" class="admin-menu-item" id="menuNewDiscBtn" onclick="openStartCommunication('discussion'); closeAdminMenu();">💬 Yeni Tartışma</button>
+              <button type="button" class="admin-menu-item" onclick="openStartCommunication('ticket'); closeAdminMenu();">🎫 Yeni Bilet</button>
+              <button type="button" class="admin-menu-item" onclick="toggleAdminBoard(); closeAdminMenu();">📋 Panoyu Aç / Kapat</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="cta-button" id="startCommBtn" onclick="openStartCommunication()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Bir İletişim Başlat</span>
+        </button>
+
+        <div class="search-box">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" class="search-input" id="searchInput" placeholder="Biletlerde ara (Ctrl+K)..." oninput="searchTickets(this.value)">
+        </div>
+
+        <div class="filter-tabs">
+          <button type="button" class="filter-tab active" onclick="setFilter('all', this)">Tümü</button>
+          <button type="button" class="filter-tab" onclick="setFilter('open', this)">Açık</button>
+          <button type="button" class="filter-tab" onclick="setFilter('replied', this)">Yanıtlandı</button>
+          <button type="button" class="filter-tab" onclick="setFilter('closed', this)">Kapalı</button>
+        </div>
+
+        <div class="ticket-list" id="ticketList"></div>
+      </div>
+
+      <div class="sidebar-resizer" id="sidebarResizer" title="Sol panel genişliğini ayarlamak için sürükleyin"></div>
+    </aside>
+
+    <section class="main-pane">
+      <header class="thread-header">
+        <div class="thread-title-area">
+          <div class="thread-status-row">
+            <span class="ticket-code" id="activeCodeBadge">WD-9405</span>
+            <span class="ticket-category" id="activeCatBadge">Teknik</span>
+            <span id="detailStatusBadge"></span>
+          </div>
+          <h2 id="activeSubject">3MF katı model dışa aktarım ölçek doğrulaması</h2>
+          <div class="thread-meta-line" id="activeMetaCode">10 Ara 2026 · AES-256-GCM Yerel Cihaz Kasası</div>
+        </div>
+
+        <div class="thread-right-controls">
+          <button type="button" class="header-action-circle" id="remoteDesktopBtn" title="Uzak Masaüstü" onclick="triggerRemoteDesktop(this)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+          </button>
+
+          <button type="button" class="close-ticket-btn" id="detailCloseTicketBtn" onclick="toggleTicketClosedState()">🔒 Bileti Kapat</button>
+        </div>
+      </header>
+
+      <div class="messages-area" id="messagesArea"></div>
+
+      <div class="floating-composer-dock">
+        <div class="semi-transparent-rim">
+          <div class="rim-toggle-strip" id="rimToggleStrip">
+            <div class="rim-toggle-group" id="rimToggleGroup"></div>
+            <button type="button" class="rim-toggle-close" title="Küçült" onclick="closeStartCommunication()">✕</button>
+          </div>
+
+          <div class="composer-white-core" id="composerWhiteCore" ondragover="event.preventDefault()" ondrop="handleComposerDrop(event)">
+            <input type="text" class="composer-subject-input" id="composerSubjectInput" placeholder="Konu başlığı yazın..." oninput="updateSendButtonState()">
+
+            <textarea class="composer-textarea" id="replyInput" placeholder="Yanıtınızı yazın, ekran görüntüsü yapıştırın (Ctrl+V) veya dosya sürükleyin..." oninput="updateSendButtonState()" onpaste="handleComposerPaste(event)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); submitComposer();}"></textarea>
+
+            <input type="file" id="hiddenFileInput" style="display:none;" onchange="handleFileSelected(this)">
+
+            <div class="composer-actions">
+              <div class="composer-tools">
+                <button type="button" class="tool-pill" onclick="document.getElementById('hiddenFileInput').click()">📎 Dosya Ekle</button>
+                <span class="hint-text" id="composerAttachmentTag">Enter: Gönder · Shift+Enter: Alt satır</span>
+              </div>
+              <button type="button" class="send-btn" id="composerSendBtn" disabled onclick="submitComposer()">Gönder ➤</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="admin-board-pane" id="adminBoardPane">
+      <div class="board-resizer" id="boardResizer" title="Pano genişliğini ayarlamak için sürükleyin"></div>
+
+      <div class="board-white-card">
+        <div class="board-card-top-header">
+          <div class="board-card-pano-group">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            <span class="board-card-pano-title">pano</span>
+          </div>
+
+          <div class="board-header-right-group">
+            <button type="button" class="board-toolbar-chevron-btn" id="toolbarChevronBtn" title="Araç Çubuğunu Aç / Kapat" onclick="toggleBoardToolbar()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+
+            <button type="button" class="board-card-right-arrow" id="panoArrowCloseBtn" title="Panoyu Kapat" onclick="toggleAdminBoard()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="word-toolbar" id="boardWordToolbar">
+          <select class="wb-select" title="Yazı Tipi" onchange="execBoardCmd('fontName', this.value)">
+            <option value="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Inter / Sans</option>
+            <option value="Georgia, serif">Georgia Serif</option>
+            <option value="ui-monospace, Consolas, monospace">Monospace</option>
+            <option value="Arial, sans-serif">Arial</option>
+            <option value="Tahoma, sans-serif">Tahoma</option>
+          </select>
+
+          <select class="wb-select" title="Punto" onchange="execBoardCmd('fontSize', this.value)">
+            <option value="2">12pt</option>
+            <option value="3" selected>14pt</option>
+            <option value="4">16pt</option>
+            <option value="5">18pt</option>
+            <option value="6">22pt</option>
+          </select>
+
+          <div class="wb-sep"></div>
+
+          <button type="button" class="wb-btn" title="Kalın" onclick="execBoardCmd('bold')">B</button>
+          <button type="button" class="wb-btn" style="font-style:italic;" title="İtalik" onclick="execBoardCmd('italic')">I</button>
+          <button type="button" class="wb-btn" style="text-decoration:underline;" title="Altı Çizili" onclick="execBoardCmd('underline')">U</button>
+          <button type="button" class="wb-btn" style="text-decoration:line-through;" title="Üstü Çizili" onclick="execBoardCmd('strikeThrough')">S</button>
+
+          <div class="wb-sep"></div>
+
+          <button type="button" class="color-icon-btn" id="colorPickerBtn" title="Yazı Rengi" onclick="toggleColorPopover(event)">
+            <span class="color-letter">A</span>
+            <span class="color-active-bar" id="activeColorBar"></span>
+          </button>
+
+          <button type="button" class="wb-btn" id="linkPickerBtn" title="Metne Bağlantı (Link) Ekle" onclick="toggleLinkPopover(event)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+          </button>
+
+          <button type="button" class="wb-btn" title="Yatay Ayırıcı Çizgi Çek" onclick="insertHorizontalLine()">―</button>
+
+          <button type="button" class="wb-btn" id="tablePickerBtn" title="Tablo Alanı Oluştur" onclick="toggleTablePicker(event)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="3" y1="15" x2="21" y2="15"></line>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+              <line x1="15" y1="3" x2="15" y2="21"></line>
+            </svg>
+          </button>
+
+          <div class="color-grid-popover" id="colorGridPopover" onclick="event.stopPropagation()">
+            <div class="color-grid-title">Metin Rengi</div>
+            <div class="color-squares-matrix" id="colorSquaresMatrix"></div>
+          </div>
+
+          <div class="link-popover" id="linkPopover" onclick="event.stopPropagation()">
+            <div class="color-grid-title">Bağlantı Adresi (URL)</div>
+            <div class="link-popover-row">
+              <input type="url" class="link-url-input" id="linkUrlInput" placeholder="https://whitedesk.one" onkeydown="if(event.key==='Enter'){event.preventDefault(); applyHyperlink();}">
+              <button type="button" class="link-apply-btn" onclick="applyHyperlink()">Ekle</button>
+              <button type="button" class="link-remove-btn" title="Bağlantıyı Kaldır" onclick="removeHyperlink()">Kaldır</button>
+            </div>
+          </div>
+
+          <div class="table-picker-popover" id="tablePickerPopover" onclick="event.stopPropagation()">
+            <div class="table-grid-label" id="tableGridLabel">Tablo Alanı: 3 × 3</div>
+            <div class="table-grid-cells" id="tableGridCells"></div>
+          </div>
+        </div>
+
+        <div class="board-editor" id="boardEditor" contenteditable="true" spellcheck="false" onclick="handleEditorLinkClick(event)">
+          <p><strong>Operasyon Notları</strong></p>
+          <hr>
+          <p><u>Bugünkü Öncelikler:</u></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Modül</th>
+                <th>Durum</th>
+                <th>Sorumlu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>WhiteStudio 3MF</td>
+                <td><span style="color:#15803D; font-weight:600;">Doğrulandı</span></td>
+                <td>WhiteStudio</td>
+              </tr>
+              <tr>
+                <td>Sharp OSA Tüneli</td>
+                <td><span style="color:#1A5CD4; font-weight:600;">Aktif</span></td>
+                <td>WhiteStudio</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>Dokümantasyon için <a href="https://whitedesk.one" target="_blank" rel="noopener noreferrer">WhiteStudio Kılavuzu</a> bağlantısını inceleyin.</p>
+        </div>
+      </div>
+    </aside>
+
+    <button type="button" class="board-reopen-tab" id="boardReopenTab" title="Panoyu Aç" onclick="toggleAdminBoard()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+
+  </div>
+
+<script>
+  const paletteColors = [
+    "#0F172A", "#475569", "#94A3B8", "#1B439E",
+    "#1A5CD4", "#0284C7", "#0D9488", "#15803D",
+    "#D97706", "#DC2626", "#9333EA", "#DB2777"
+  ];
+
+  const ticketsData = {
+    "WD-9405": {
+      id: "WD-9405",
+      category: "Teknik",
+      isDiscussion: false,
+      date: "10 Ara 2026",
+      status: "open",
+      subject: "3MF katı model dışa aktarım ölçek doğrulaması",
+      preview: "BIP-39 yerel kasa imzası doğrulandı, log paketi eklendi.",
+      messages: [
+        {
+          sender: "user",
+          author: "Kullanıcı",
+          time: "10:14",
+          text: "WhiteStudio 3D modülünde 2D vektörden üretilen katı model 3MF olarak dışa aktarıldığında milimetre ölçeği 1:1 mühürleniyor mu kontrol edebilir miyiz?",
+          attachment: "model_olcek_raporu.3mf"
+        },
+        {
+          sender: "admin",
+          author: "WhiteDesk Yönetici",
+          time: "10:19",
+          text: "Gönderdiğiniz 3MF dosyası istemci tarafında doğrulandı; birim ölçeği 1.00 mm olarak kilitlenmiş durumda."
+        }
+      ]
+    },
+    "WD-9402": {
+      id: "WD-9402",
+      category: "Entegrasyon",
+      isDiscussion: false,
+      date: "09 Ara 2026",
+      status: "replied",
+      subject: "Sharp OSA cihaz eşleştirme doğrulaması",
+      preview: "QR tüneli üzerinden anahtar değişimi tamamlandı.",
+      messages: [
+        {
+          sender: "user",
+          author: "Kullanıcı",
+          time: "14:20",
+          text: "Sharp MX-3560 paneli üzerinden QR tüneli okutuldu, ilk el sıkışma paketi yerel kasaya yazıldı."
+        },
+        {
+          sender: "admin",
+          author: "WhiteDesk Yönetici",
+          time: "14:28",
+          text: "Anahtar değişimi sıfır iz (zero-trace) doğrulamasından geçti. Cihaz doğrudan güvenli baskı kuyruğuna bağlandı."
+        }
+      ]
+    },
+    "WD-9380": {
+      id: "WD-9380",
+      category: "Lisans",
+      isDiscussion: false,
+      date: "07 Ara 2026",
+      status: "closed",
+      subject: "Çok kiracılı tema yapılandırma onayı",
+      preview: "Kurumsal renk paleti ve şeffaf logo kapsülü aktifleştirildi.",
+      messages: [
+        {
+          sender: "user",
+          author: "Kullanıcı",
+          time: "09:05",
+          text: "WhiteStudio kurumsal safir (#1B439E) paleti ve beyaz kapsül logo yapılandırması tamamlandı."
+        },
+        {
+          sender: "admin",
+          author: "WhiteDesk Yönetici",
+          time: "09:12",
+          text: "Yapılandırma onaylandı ve tüm masaüstü/mobil istemcilere senkronize edildi."
+        }
+      ]
+    }
+  };
+
+  let actorMode = "admin";
+  let isComposerExpanded = false;
+  let activeComposerTab = "ticket";
+  let pendingAttachment = null;
+  let activeTicketId = "WD-9405";
+  let currentFilter = "all";
+  let searchQuery = "";
+  let isBoardOpen = true;
+  let isToolbarOpen = true;
+  let isCompactWindow = false;
+  let savedSelectionRange = null;
+
+  // ==================== TENANT YÖNETİMİ ====================
+  function toggleTenantPopover(e) {
+    e.stopPropagation();
+    const pop = document.getElementById('tenantPopover');
+    const btn = document.getElementById('tenantBtn');
+    const willOpen = !pop.classList.contains('open');
+    pop.classList.toggle('open', willOpen);
+    btn.classList.toggle('active', willOpen);
+    if (willOpen) {
+      document.getElementById('tenantNameInput').focus();
+    }
+  }
+
+  function closeTenantPopover() {
+    document.getElementById('tenantPopover').classList.remove('open');
+    document.getElementById('tenantBtn').classList.remove('active');
+  }
+
+  function applyTenantQuick(val) {
+    const parts = val.split('|');
+    const nameInput = document.getElementById('tenantNameInput');
+    const sloganInput = document.getElementById('tenantSloganInput');
+    if (parts.length > 1) {
+      nameInput.value = parts[0].trim();
+      sloganInput.value = parts.slice(1).join('|').trim();
+    } else {
+      nameInput.value = val.trim() || "WhiteStudio";
+    }
+    applyTenantFields();
+  }
+
+  function applyTenantFields() {
+    const nameVal = document.getElementById('tenantNameInput').value.trim() || "WhiteStudio";
+    const sloganVal = document.getElementById('tenantSloganInput').value.trim();
+
+    document.getElementById('headerCompanyName').textContent = nameVal;
+    document.getElementById('sidebarCompanyName').textContent = nameVal;
+
+    const sloganEl = document.getElementById('headerCompanySlogan');
+    if (sloganVal) {
+      sloganEl.textContent = sloganVal;
+      sloganEl.style.display = 'block';
+    } else {
+      sloganEl.textContent = '';
+      sloganEl.style.display = 'none';
+    }
+  }
+
+  function handleTenantLogoUpload(inputEl) {
+    if (!inputEl.files || !inputEl.files[0]) return;
+    const file = inputEl.files[0];
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = document.getElementById('customTenantLogoImg');
+      const svg = document.getElementById('defaultTenantLogoSvg');
+      img.src = ev.target.result;
+      img.style.display = 'block';
+      svg.style.display = 'none';
+      document.getElementById('tenantLogoStatus').textContent = file.name;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function resetTenantDefaults() {
+    document.getElementById('tenantQuickInput').value = "";
+    document.getElementById('tenantNameInput').value = "WhiteStudio";
+    document.getElementById('tenantSloganInput').value = "Düzenle · Doldur · Birleştir · İmzala";
+    document.getElementById('tenantLogoFile').value = "";
+    document.getElementById('customTenantLogoImg').style.display = 'none';
+    document.getElementById('customTenantLogoImg').src = "";
+    document.getElementById('defaultTenantLogoSvg').style.display = 'block';
+    document.getElementById('tenantLogoStatus').textContent = "Varsayılan Logo";
+    applyTenantFields();
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      const sInput = document.getElementById('searchInput');
+      sInput.focus();
+      sInput.select();
+    }
+  });
+
+  function updateSendButtonState() {
+    const sendBtn = document.getElementById('composerSendBtn');
+    const textEl = document.getElementById('replyInput');
+    const subjEl = document.getElementById('composerSubjectInput');
+    const currentTicket = ticketsData[activeTicketId];
+
+    if (currentTicket && currentTicket.status === 'closed' && !isComposerExpanded) {
+      sendBtn.disabled = true;
+      return;
+    }
+
+    const bodyHasText = textEl.value.trim().length > 0;
+    const subjHasText = subjEl.value.trim().length > 0;
+
+    if (isComposerExpanded) {
+      sendBtn.disabled = !(subjHasText && bodyHasText);
+    } else {
+      sendBtn.disabled = !bodyHasText;
+    }
+  }
+
+  function toggleBoardToolbar() {
+    isToolbarOpen = !isToolbarOpen;
+    document.getElementById('boardWordToolbar').classList.toggle('hidden-toolbar', !isToolbarOpen);
+    document.getElementById('toolbarChevronBtn').classList.toggle('collapsed-chevron', !isToolbarOpen);
+  }
+
+  function setActorMode(mode) {
+    actorMode = mode;
+    document.getElementById('modeAdminBtn').classList.toggle('active', mode === 'admin');
+    document.getElementById('modeUserBtn').classList.toggle('active', mode === 'user');
+
+    const roleLabel = document.getElementById('deskRoleLabel');
+    const menuDiscBtn = document.getElementById('menuNewDiscBtn');
+    if (mode === 'admin') {
+      roleLabel.textContent = 'Yönetici';
+      roleLabel.style.display = 'inline';
+      menuDiscBtn.style.display = 'flex';
+    } else {
+      roleLabel.textContent = '';
+      roleLabel.style.display = 'none';
+      menuDiscBtn.style.display = 'none';
+    }
+
+    if (isComposerExpanded) {
+      if (actorMode === "user") activeComposerTab = "ticket";
+      renderRimEdgeToggle();
+    }
+    updateSendButtonState();
+  }
+
+  function openStartCommunication(preferredTab = null) {
+    isComposerExpanded = true;
+    if (actorMode === "user") {
+      activeComposerTab = "ticket";
+    } else {
+      activeComposerTab = preferredTab || "discussion";
+    }
+    renderRimEdgeToggle();
+    document.getElementById('startCommBtn').classList.add('active');
+    document.getElementById('composerWhiteCore').classList.add('expanded-mode');
+    document.getElementById('messagesArea').classList.add('composer-expanded');
+    document.getElementById('rimToggleStrip').classList.add('visible');
+    document.getElementById('composerSubjectInput').classList.add('visible');
+    document.getElementById('replyInput').disabled = false;
+    updateSendButtonState();
+    document.getElementById('composerSubjectInput').focus();
+  }
+
+  function closeStartCommunication() {
+    isComposerExpanded = false;
+    document.getElementById('startCommBtn').classList.remove('active');
+    document.getElementById('composerWhiteCore').classList.remove('expanded-mode');
+    document.getElementById('messagesArea').classList.remove('composer-expanded');
+    document.getElementById('rimToggleStrip').classList.remove('visible');
+    document.getElementById('composerSubjectInput').classList.remove('visible');
+    document.getElementById('composerSendBtn').classList.remove('discussion-send');
+    renderMessages();
+  }
+
+  const ticketIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><path d="M13 5v2"></path><path d="M13 17v2"></path><path d="M13 11v2"></path></svg>`;
+  const discussionIconSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
+
+  function renderRimEdgeToggle() {
+    const groupEl = document.getElementById('rimToggleGroup');
+    const subjInput = document.getElementById('composerSubjectInput');
+    const replyInput = document.getElementById('replyInput');
+    const sendBtn = document.getElementById('composerSendBtn');
+
+    if (actorMode === "user") {
+      activeComposerTab = "ticket";
+      groupEl.innerHTML = `
+        <button type="button" class="rim-toggle-item active-ticket" aria-pressed="true" onclick="toggleComposerTab('ticket')">
+          ${ticketIconSvg}
+          <span>Yeni Bilet</span>
+        </button>
+      `;
+    } else {
+      groupEl.innerHTML = `
+        <button type="button" class="rim-toggle-item ${activeComposerTab === 'ticket' ? 'active-ticket' : ''}" aria-pressed="${activeComposerTab === 'ticket'}" onclick="toggleComposerTab('ticket')">
+          ${ticketIconSvg}
+          <span>Yeni Bilet</span>
+        </button>
+        <button type="button" class="rim-toggle-item ${activeComposerTab === 'discussion' ? 'active-discussion' : ''}" aria-pressed="${activeComposerTab === 'discussion'}" onclick="toggleComposerTab('discussion')">
+          ${discussionIconSvg}
+          <span>Yeni Tartışma</span>
+        </button>
+      `;
+    }
+
+    const isDisc = activeComposerTab === "discussion";
+    sendBtn.classList.toggle('discussion-send', isDisc);
+
+    if (isDisc) {
+      subjInput.placeholder = "Tartışma başlığı girin...";
+      replyInput.placeholder = "Yeni tartışma mesajını yazın...";
+    } else {
+      subjInput.placeholder = "Yeni bilet konusu girin...";
+      replyInput.placeholder = "Yeni bilet detayını yazın...";
+    }
+  }
+
+  function toggleComposerTab(tabKey) {
+    if (actorMode === "user") {
+      activeComposerTab = "ticket";
+    } else {
+      activeComposerTab = tabKey;
+    }
+    renderRimEdgeToggle();
+  }
+
+  function setAttachmentLabel(fileName) {
+    pendingAttachment = fileName;
+    const tag = document.getElementById('composerAttachmentTag');
+    if (fileName) {
+      tag.innerHTML = `📎 ${fileName} <button type="button" class="remove-att-btn" title="Eki Kaldır" onclick="clearAttachment()">✕</button>`;
+    } else {
+      tag.textContent = "Enter: Gönder · Shift+Enter: Alt satır";
+    }
+  }
+
+  function clearAttachment() {
+    setAttachmentLabel(null);
+    document.getElementById('hiddenFileInput').value = "";
+  }
+
+  function handleFileSelected(inputEl) {
+    if (inputEl.files && inputEl.files[0]) {
+      setAttachmentLabel(inputEl.files[0].name);
+    }
+  }
+
+  function handleComposerDrop(e) {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      setAttachmentLabel(e.dataTransfer.files[0].name);
+    }
+  }
+
+  function handleComposerPaste(e) {
+    if (e.clipboardData && e.clipboardData.files && e.clipboardData.files.length > 0) {
+      e.preventDefault();
+      const f = e.clipboardData.files[0];
+      setAttachmentLabel(f.name || "ekran_goruntusu.png");
+    }
+  }
+
+  function getNowTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function submitComposer() {
+    const textEl = document.getElementById('replyInput');
+    const subjEl = document.getElementById('composerSubjectInput');
+    const text = textEl.value.trim();
+    const subject = subjEl.value.trim();
+
+    if (isComposerExpanded) {
+      if (!subject || !text) return;
+      const nextNum = Math.floor(9410 + Math.random() * 80);
+      const newId = `WD-${nextNum}`;
+      const isDisc = activeComposerTab === "discussion";
+      ticketsData[newId] = {
+        id: newId,
+        category: isDisc ? "Tartışma" : "Bilet",
+        isDiscussion: isDisc,
+        date: "11 Ara 2026",
+        status: "open",
+        subject: subject,
+        preview: text,
+        messages: [
+          {
+            sender: actorMode === "admin" ? "admin" : "user",
+            author: actorMode === "admin" ? "WhiteDesk Yönetici" : "Kullanıcı",
+            time: getNowTimeStr(),
+            text: text,
+            attachment: pendingAttachment
+          }
+        ]
+      };
+      activeTicketId = newId;
+      subjEl.value = "";
+      textEl.value = "";
+      clearAttachment();
+      closeStartCommunication();
+      renderTicketList();
+      renderMessages();
+      return;
+    }
+
+    if (!text) return;
+    const data = ticketsData[activeTicketId];
+    if (!data || data.status === 'closed') return;
+
+    data.messages.push({
+      sender: actorMode === "admin" ? "admin" : "user",
+      author: actorMode === "admin" ? "WhiteDesk Yönetici" : "Kullanıcı",
+      time: getNowTimeStr(),
+      text: text,
+      attachment: pendingAttachment
+    });
+    data.preview = text;
+    if (actorMode === "admin" && data.status === "open") {
+      data.status = "replied";
+    } else if (actorMode === "user" && data.status === "replied") {
+      data.status = "open";
+    }
+
+    textEl.value = "";
+    clearAttachment();
+    updateSendButtonState();
+    renderTicketList();
+    renderMessages();
+  }
+
+  function syncTickets(btnEl) {
+    if (btnEl) {
+      btnEl.classList.remove('spinning');
+      void btnEl.offsetWidth;
+      btnEl.classList.add('spinning');
+    }
+    renderTicketList();
+    renderMessages();
+  }
+
+  const desktopWin = document.getElementById('desktopWindow');
+  const sidebarResizer = document.getElementById('sidebarResizer');
+  const boardResizer = document.getElementById('boardResizer');
+  const windowEdgeResizer = document.getElementById('windowEdgeResizer');
+  let activeDragTarget = null;
+
+  sidebarResizer.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    activeDragTarget = 'sidebar';
+    document.body.classList.add('resizing');
+  });
+
+  boardResizer.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    activeDragTarget = 'board';
+    document.body.classList.add('resizing');
+  });
+
+  windowEdgeResizer.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    activeDragTarget = 'window';
+    document.body.classList.add('resizing');
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!activeDragTarget) return;
+    const winRect = desktopWin.getBoundingClientRect();
+
+    if (activeDragTarget === 'sidebar') {
+      let newW = Math.round(e.clientX - winRect.left);
+      newW = Math.max(290, Math.min(480, newW));
+      document.documentElement.style.setProperty('--sidebar-w', `${newW}px`);
+    } else if (activeDragTarget === 'board') {
+      let newBoardW = Math.round(winRect.right - e.clientX);
+      newBoardW = Math.max(300, Math.min(580, newBoardW));
+      document.documentElement.style.setProperty('--board-w', `${newBoardW}px`);
+    } else if (activeDragTarget === 'window') {
+      let newWinW = Math.round(e.clientX - winRect.left);
+      const minAllowed = isBoardOpen ? 1040 : 720;
+      newWinW = Math.max(minAllowed, Math.min(1380, newWinW));
+      document.documentElement.style.setProperty('--win-w', `${newWinW}px`);
+    }
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (activeDragTarget) {
+      activeDragTarget = null;
+      document.body.classList.remove('resizing');
+    }
+  });
+
+  function toggleMinimizeWindow() {
+    desktopWin.classList.toggle('minimized');
+  }
+
+  function toggleCompactWindow() {
+    desktopWin.classList.remove('minimized');
+    isCompactWindow = !isCompactWindow;
+    const btn = document.getElementById('compactWinBtn');
+    if (isCompactWindow) {
+      const targetW = isBoardOpen ? '1060px' : '820px';
+      document.documentElement.style.setProperty('--win-w', targetW);
+      btn.textContent = 'Pencere: Kısa';
+      btn.classList.add('active');
+    } else {
+      document.documentElement.style.setProperty('--win-w', '1360px');
+      btn.textContent = 'Pencere: Geniş';
+      btn.classList.remove('active');
+    }
+  }
+
+  function flashCloseFeedback() {
+    desktopWin.style.opacity = '0.25';
+    setTimeout(() => { desktopWin.style.opacity = '1'; }, 240);
+  }
+
+  function toggleAdminBoard() {
+    isBoardOpen = !isBoardOpen;
+    document.getElementById('adminBoardPane').classList.toggle('collapsed', !isBoardOpen);
+    document.getElementById('boardReopenTab').classList.toggle('visible', !isBoardOpen);
+    const simBtn = document.getElementById('boardToggleSimBtn');
+    simBtn.textContent = isBoardOpen ? "Pano: Açık" : "Pano: Kapalı";
+    simBtn.classList.toggle('active', isBoardOpen);
+
+    if (isCompactWindow) {
+      document.documentElement.style.setProperty('--win-w', isBoardOpen ? '1060px' : '820px');
+    }
+  }
+
+  function execBoardCmd(cmd, val = null) {
+    document.getElementById('boardEditor').focus();
+    document.execCommand(cmd, false, val);
+  }
+
+  function insertHorizontalLine() {
+    document.getElementById('boardEditor').focus();
+    document.execCommand('insertHorizontalRule', false, null);
+  }
+
+  function saveEditorSelection() {
+    const sel = window.getSelection();
+    if (sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      const editor = document.getElementById('boardEditor');
+      if (editor.contains(range.commonAncestorContainer)) {
+        savedSelectionRange = range.cloneRange();
+      }
+    }
+  }
+
+  function restoreEditorSelection() {
+    if (!savedSelectionRange) return;
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(savedSelectionRange);
+  }
+
+  function toggleLinkPopover(e) {
+    e.stopPropagation();
+    saveEditorSelection();
+    document.getElementById('colorGridPopover').classList.remove('open');
+    document.getElementById('tablePickerPopover').classList.remove('open');
+
+    const pop = document.getElementById('linkPopover');
+    const input = document.getElementById('linkUrlInput');
+    const willOpen = !pop.classList.contains('open');
+    pop.classList.toggle('open', willOpen);
+
+    if (willOpen) {
+      let existingHref = "";
+      if (savedSelectionRange) {
+        const container = savedSelectionRange.commonAncestorContainer;
+        const anchor = container.nodeType === 1 ? container.closest('a') : container.parentElement?.closest('a');
+        if (anchor) existingHref = anchor.getAttribute('href') || "";
+      }
+      input.value = existingHref || "https://";
+      setTimeout(() => { input.focus(); input.select(); }, 10);
+    }
+  }
+
+  function applyHyperlink() {
+    const rawUrl = document.getElementById('linkUrlInput').value.trim();
+    if (!rawUrl) return;
+    const url = /^https?:\/\//i.test(rawUrl) || /^mailto:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+
+    const editor = document.getElementById('boardEditor');
+    editor.focus();
+    restoreEditorSelection();
+
+    const sel = window.getSelection();
+    if (sel && sel.isCollapsed) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = rawUrl;
+      const range = sel.getRangeAt(0);
+      range.insertNode(a);
+      range.setStartAfter(a);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      document.execCommand('createLink', false, url);
+      editor.querySelectorAll('a').forEach(a => {
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+      });
+    }
+
+    document.getElementById('linkPopover').classList.remove('open');
+  }
+
+  function removeHyperlink() {
+    const editor = document.getElementById('boardEditor');
+    editor.focus();
+    restoreEditorSelection();
+    document.execCommand('unlink', false, null);
+    document.getElementById('linkPopover').classList.remove('open');
+  }
+
+  function handleEditorLinkClick(e) {
+    const anchor = e.target.closest('a');
+    if (anchor && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      window.open(anchor.href, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  function initColorGrid() {
+    const matrix = document.getElementById('colorSquaresMatrix');
+    matrix.innerHTML = paletteColors.map(hex => `
+      <div class="color-sq" style="background:${hex};" title="${hex}" onclick="applyBoardColor('${hex}')"></div>
+    `).join('');
+  }
+
+  function toggleColorPopover(e) {
+    e.stopPropagation();
+    document.getElementById('tablePickerPopover').classList.remove('open');
+    document.getElementById('linkPopover').classList.remove('open');
+    document.getElementById('colorGridPopover').classList.toggle('open');
+  }
+
+  function applyBoardColor(hex) {
+    document.getElementById('activeColorBar').style.backgroundColor = hex;
+    execBoardCmd('foreColor', hex);
+    document.getElementById('colorGridPopover').classList.remove('open');
+  }
+
+  function initTablePicker() {
+    const grid = document.getElementById('tableGridCells');
+    const label = document.getElementById('tableGridLabel');
+    let cells = [];
+
+    for (let r = 1; r <= 6; r++) {
+      for (let c = 1; c <= 6; c++) {
+        const cell = document.createElement('div');
+        cell.className = 't-cell';
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+
+        cell.addEventListener('mouseenter', () => {
+          label.textContent = `Tablo Alanı: ${r} Satır × ${c} Sütun`;
+          cells.forEach(item => {
+            const ir = parseInt(item.dataset.r);
+            const ic = parseInt(item.dataset.c);
+            item.classList.toggle('active', ir <= r && ic <= c);
+          });
+        });
+
+        cell.addEventListener('click', () => {
+          insertCustomTable(r, c);
+          document.getElementById('tablePickerPopover').classList.remove('open');
+        });
+
+        grid.appendChild(cell);
+        cells.push(cell);
+      }
+    }
+  }
+
+  function toggleTablePicker(e) {
+    e.stopPropagation();
+    document.getElementById('colorGridPopover').classList.remove('open');
+    document.getElementById('linkPopover').classList.remove('open');
+    document.getElementById('tablePickerPopover').classList.toggle('open');
+  }
+
+  function insertCustomTable(rows, cols) {
+    const editor = document.getElementById('boardEditor');
+    editor.focus();
+    let html = '<table><thead><tr>';
+    for (let c = 1; c <= cols; c++) html += `<th>Başlık ${c}</th>`;
+    html += '</tr></thead><tbody>';
+    for (let r = 1; r < rows; r++) {
+      html += '<tr>';
+      for (let c = 1; c <= cols; c++) html += '<td>Veri</td>';
+      html += '</tr>';
+    }
+    html += '</tbody></table><p><br></p>';
+    document.execCommand('insertHTML', false, html);
+  }
+
+  function renderStatusBadgeHtml(status) {
+    if (status === 'open') return `<span class="status-pill status-open">● Açık</span>`;
+    if (status === 'replied') return `<span class="status-pill status-replied">✓ Yanıtlandı</span>`;
+    return `<span class="status-pill status-closed">🔒 Kapalı</span>`;
+  }
+
+  function renderTicketList() {
+    const list = document.getElementById('ticketList');
+    const items = Object.values(ticketsData).filter(t => {
+      const matchFilter = currentFilter === 'all' || t.status === currentFilter;
+      const matchSearch = !searchQuery ||
+        t.subject.toLowerCase().includes(searchQuery) ||
+        t.id.toLowerCase().includes(searchQuery) ||
+        t.preview.toLowerCase().includes(searchQuery);
+      return matchFilter && matchSearch;
+    });
+
+    if (items.length === 0) {
+      list.innerHTML = `<div class="empty-list-msg">Eşleşen kayıt bulunamadı.</div>`;
+      return;
+    }
+
+    list.innerHTML = items.map(t => `
+      <div class="ticket-card ${t.id === activeTicketId ? 'selected' : ''}" onclick="selectTicket('${t.id}')">
+        <div class="ticket-top-row">
+          <div class="ticket-id-group">
+            <span class="ticket-code">${t.id}</span>
+            <span class="ticket-category ${t.isDiscussion ? 'discussion-cat' : ''}">${t.category}</span>
+          </div>
+          ${renderStatusBadgeHtml(t.status)}
+        </div>
+        <div class="ticket-subject">${t.subject}</div>
+        <div class="ticket-preview">${t.preview}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderMessages() {
+    const area = document.getElementById('messagesArea');
+    const data = ticketsData[activeTicketId];
+    if (!data) return;
+
+    document.getElementById('activeCodeBadge').textContent = data.id;
+    document.getElementById('activeCatBadge').textContent = data.category;
+    document.getElementById('detailStatusBadge').innerHTML = renderStatusBadgeHtml(data.status);
+    document.getElementById('activeSubject').textContent = data.subject;
+    document.getElementById('activeMetaCode').textContent = `${data.date} · AES-256-GCM Yerel Cihaz Kasası`;
+
+    const closeBtn = document.getElementById('detailCloseTicketBtn');
+    const replyInput = document.getElementById('replyInput');
+    if (data.status === 'closed') {
+      closeBtn.style.display = 'inline-flex';
+      closeBtn.textContent = '🔓 Yeniden Aç';
+      closeBtn.classList.add('reopen-mode');
+      if (!isComposerExpanded) {
+        replyInput.disabled = true;
+        replyInput.placeholder = 'Bu bilet kapatıldı.';
+      }
+    } else {
+      closeBtn.style.display = 'inline-flex';
+      closeBtn.textContent = '🔒 Bileti Kapat';
+      closeBtn.classList.remove('reopen-mode');
+      replyInput.disabled = false;
+      if (!isComposerExpanded) {
+        replyInput.placeholder = 'Yanıtınızı yazın, ekran görüntüsü yapıştırın (Ctrl+V) veya dosya sürükleyin...';
+      }
+    }
+
+    updateSendButtonState();
+
+    area.innerHTML = data.messages.map(m => `
+      <div class="msg-bubble ${m.sender === 'user' ? 'msg-user' : 'msg-admin'}">
+        <div class="msg-meta">
+          <strong>${m.author}</strong>
+          <span>${m.time}</span>
+        </div>
+        <div>${m.text}</div>
+        ${m.attachment ? `<div class="msg-attachment">📎 ${m.attachment}</div>` : ''}
+      </div>
+    `).join('');
+    area.scrollTop = area.scrollHeight;
+  }
+
+  function selectTicket(id) {
+    activeTicketId = id;
+    renderTicketList();
+    renderMessages();
+  }
+
+  function triggerRemoteDesktop(btnEl) {
+    const wasActive = btnEl.classList.contains('active');
+    btnEl.classList.toggle('active', !wasActive);
+    ticketsData[activeTicketId].messages.push({
+      sender: "admin",
+      author: "Sistem Oturumu",
+      time: getNowTimeStr(),
+      text: !wasActive ? "Uzak Masaüstü oturumu başlatıldı." : "Uzak Masaüstü oturumu sonlandırıldı."
+    });
+    renderMessages();
+  }
+
+  function toggleTicketClosedState() {
+    const data = ticketsData[activeTicketId];
+    if (!data) return;
+    if (data.status === 'closed') {
+      data.status = 'open';
+      data.messages.push({
+        sender: "admin",
+        author: "Sistem",
+        time: getNowTimeStr(),
+        text: "Bilet yeniden açıldı."
+      });
+    } else {
+      data.status = 'closed';
+      data.messages.push({
+        sender: "admin",
+        author: "Sistem",
+        time: getNowTimeStr(),
+        text: "Bilet kapatıldı ve yerel cihaz kasasına mühürlendi."
+      });
+    }
+    renderTicketList();
+    renderMessages();
+  }
+
+  function setFilter(status, btn) {
+    currentFilter = status;
+    document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    renderTicketList();
+  }
+
+  function searchTickets(q) {
+    searchQuery = q.toLowerCase();
+    renderTicketList();
+  }
+
+  function toggleAdminMenu(e) {
+    e.stopPropagation();
+    document.getElementById('adminDropdown').classList.toggle('open');
+  }
+
+  function closeAdminMenu() {
+    document.getElementById('adminDropdown').classList.remove('open');
+  }
+
+  function closePopoversOutside(e) {
+    if (!e.target.closest('.panel-right-actions')) closeAdminMenu();
+    if (!e.target.closest('#tenantBtn') && !e.target.closest('#tenantPopover')) {
+      closeTenantPopover();
+    }
+    if (!e.target.closest('#tablePickerBtn') && !e.target.closest('#tablePickerPopover')) {
+      document.getElementById('tablePickerPopover').classList.remove('open');
+    }
+    if (!e.target.closest('#colorPickerBtn') && !e.target.closest('#colorGridPopover')) {
+      document.getElementById('colorGridPopover').classList.remove('open');
+    }
+    if (!e.target.closest('#linkPickerBtn') && !e.target.closest('#linkPopover')) {
+      document.getElementById('linkPopover').classList.remove('open');
+    }
+  }
+
+  initColorGrid();
+  initTablePicker();
+  setActorMode('admin');
+  renderTicketList();
+  renderMessages();
+</script>
+</body>
+</html>

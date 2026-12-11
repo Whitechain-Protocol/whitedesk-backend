@@ -227,7 +227,7 @@ export async function sendFcmPushNotification(
         sentCount++;
       } else {
         const errText = await res.text();
-        errors.push(`Token ${pushToken.slice(0, 10)}... failed: ${errText}`);
+        errors.push(`Token ${trimmedTarget.slice(0, 10)}... failed: ${errText}`);
       }
     } catch (e: any) {
       errors.push(e.message);

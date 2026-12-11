@@ -169,3 +169,12 @@ Bize kurumsal bir "Lisans & Abonelik Modülü" geliştir. Sistem aşağıdaki sp
    - Kartın altındaki buton: "Lisans Seviyesini Değiştir".
    - Butona basılıp paket güncellendiğinde sistem otomatik olarak 1. Ekrana geri dönmeli ve yeni seçilen planın detaylarını listelemelidir.
 ```
+
+
+---
+
+## Ek: CORE / LIVE Paket ve 14 Günlük Deneme Akışı Özeti
+
+- **CORE Paketi:** Aylık \$49 (yıllık taahhütte aylık \$39) — multi-tenant destek, Zero-Knowledge E2EE, sınırsız cihaz, standart biletleme.
+- **LIVE Paketi:** Aylık \$129 (yıllık taahhütte aylık \$99) — CORE + canlı müdahale/uzak bağlantı, sınırsız temsilci koltuğu, gelişmiş denetim ve öncelikli yönlendirme.
+- **14 Günlük Deneme:** 1 Yönetici Kurtarma İmi ve 10 Kör Erişim İmi ile başlar. Lisans ekranında yalnızca aktif lisans gösterilir; deneme/CORE durumunda alttaki **Lisans Yükselt** aksiyonuyla üst paketler seçilebilir.
