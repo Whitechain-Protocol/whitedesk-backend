@@ -23,6 +23,7 @@ import { helpDeskAuthService } from '../../../../services/helpdesk/helpDeskAuthS
 import { useTranslation } from '../../../../services/i18nService';
 import { WorkStatusSection } from './WorkStatusSection';
 import { RecoveryWordsModal } from './RecoveryWordsModal';
+import { CALM_THEME } from '../../theme/calmTheme';
 
 export interface ProfileModalProps {
   visible: boolean;
@@ -440,10 +441,10 @@ const styles = StyleSheet.create({
   headerIconBox: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    borderRadius: 14,
+    backgroundColor: CALM_THEME.accentSoft,
     borderWidth: 1,
-    borderColor: '#DBEAFE',
+    borderColor: CALM_THEME.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -451,7 +452,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#0F172A',
+    color: CALM_THEME.ink,
   },
   closeBtn: {
     width: 40,
@@ -459,7 +460,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: CALM_THEME.surfaceStrong,
+    borderWidth: 1,
+    borderColor: CALM_THEME.divider,
   },
   closeBtnDisabled: {
     opacity: 0.6,
@@ -467,7 +470,7 @@ const styles = StyleSheet.create({
   headerDivider: {
     height: 1,
     marginHorizontal: 22,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: CALM_THEME.divider,
   },
   scrollContent: {
     alignItems: 'center',
@@ -485,9 +488,10 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingHorizontal: 18,
     paddingVertical: 4,
+    backgroundColor: CALM_THEME.sheetBg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 18,
+    borderColor: CALM_THEME.border,
+    borderRadius: CALM_THEME.radiusCard,
   },
   infoRow: {
     flexDirection: 'row',
@@ -497,22 +501,22 @@ const styles = StyleSheet.create({
   },
   infoRowLine: {
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: CALM_THEME.divider,
   },
   infoLabel: {
     marginRight: 16,
     fontSize: 14,
-    color: '#64748B',
+    color: CALM_THEME.inkMuted,
   },
   infoValue: {
     flex: 1,
     textAlign: 'right',
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: CALM_THEME.ink,
   },
   infoValueRole: {
-    color: '#2563EB',
+    color: CALM_THEME.accent,
   },
   lineBox: {
     width: '100%',
@@ -520,10 +524,10 @@ const styles = StyleSheet.create({
     marginTop: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: CALM_THEME.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 18,
+    borderColor: CALM_THEME.border,
+    borderRadius: CALM_THEME.radiusCard,
     paddingHorizontal: 18,
     paddingVertical: 12,
   },
@@ -533,11 +537,11 @@ const styles = StyleSheet.create({
   lineTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#0F172A',
+    color: CALM_THEME.ink,
   },
   lineNote: {
     fontSize: 13,
-    color: '#64748B',
+    color: CALM_THEME.inkMuted,
   },
   noteSaved: {
     color: '#047857',
@@ -552,10 +556,10 @@ const styles = StyleSheet.create({
   },
   qrWrap: {
     padding: 12,
-    borderRadius: 18,
+    borderRadius: CALM_THEME.radiusCard,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    borderColor: CALM_THEME.border,
+    backgroundColor: CALM_THEME.sheetBg,
   },
   idRow: {
     maxWidth: '100%',
@@ -574,10 +578,10 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: CALM_THEME.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 18,
+    borderColor: CALM_THEME.border,
+    borderRadius: CALM_THEME.radiusCard,
     paddingHorizontal: 18,
     paddingVertical: 4,
   },

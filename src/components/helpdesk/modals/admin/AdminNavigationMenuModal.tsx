@@ -21,6 +21,7 @@ import {
   CreditCard,
 } from 'lucide-react-native';
 import { useTranslation } from '../../../../services/i18nService';
+import { CALM_THEME } from '../../theme/calmTheme';
 
 export interface AdminNavigationMenuModalProps {
   visible: boolean;
@@ -346,53 +347,55 @@ export const AdminNavigationMenuModal: React.FC<AdminNavigationMenuModalProps> =
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.2)',
+    backgroundColor: 'rgba(15, 23, 42, 0.24)',
   },
   popupContainer: {
     position: 'absolute',
     right: 16,
-    width: 252,
-    backgroundColor: 'rgba(255, 255, 255, 0.98)',
-    borderRadius: 24,
+    width: 260,
+    backgroundColor: CALM_THEME.sheetBg,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: CALM_THEME.border,
     paddingVertical: 8,
     paddingHorizontal: 6,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.14,
     shadowRadius: 24,
-    elevation: 10,
+    elevation: 12,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10.5,
+    paddingVertical: 11,
     paddingHorizontal: 14,
     marginHorizontal: 4,
     marginVertical: 1.5,
-    borderRadius: 14,
+    borderRadius: CALM_THEME.radiusControl,
   },
   menuIcon: {
-    marginRight: 15,
+    marginRight: 14,
   },
   menuText: {
     fontSize: 14.5,
-    color: '#1E293B',
-    fontWeight: '400',
+    color: CALM_THEME.ink,
+    fontWeight: '500',
     letterSpacing: -0.1,
   },
   divider: {
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: CALM_THEME.divider,
     marginHorizontal: 12,
-    marginVertical: 5,
+    marginVertical: 6,
   },
   menuItemWipe: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: CALM_THEME.dangerSoft,
+    borderWidth: 1,
+    borderColor: CALM_THEME.dangerBorder,
   },
   menuTextWipe: {
-    color: '#EF4444',
+    color: CALM_THEME.danger,
     fontWeight: '600',
   },
 });

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react-native';
 import { helpDeskService } from '../../../services/helpDeskService';
 import { useTranslation } from '../../../services/i18nService';
+import { CALM_THEME } from '../theme/calmTheme';
 
 export interface LicenseStationModalProps {
   visible: boolean;
@@ -659,15 +660,15 @@ export const LicenseStationModal: React.FC<LicenseStationModalProps> = ({
 const styles = StyleSheet.create({
   fullScreenOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backgroundColor: CALM_THEME.backdrop,
     justifyContent: 'flex-end',
   },
   cardContainer: {
-    backgroundColor: '#F8FAFC',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: CALM_THEME.sheetBg,
+    borderTopLeftRadius: CALM_THEME.radiusSheet,
+    borderTopRightRadius: CALM_THEME.radiusSheet,
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 18,
     paddingBottom: 24,
   },
   header: {
@@ -676,34 +677,36 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: CALM_THEME.divider,
     marginBottom: 16,
   },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: CALM_THEME.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: CALM_THEME.accentBorder,
   },
   titleText: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
-    color: '#0F172A',
+    color: CALM_THEME.ink,
   },
   subtitleText: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: 12.5,
+    color: CALM_THEME.inkMuted,
     marginTop: 1,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: CALM_THEME.surfaceStrong,
+    borderWidth: 1,
+    borderColor: CALM_THEME.divider,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -802,11 +805,11 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   priceContainer: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: CALM_THEME.surface,
+    borderRadius: CALM_THEME.radiusControl,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: CALM_THEME.border,
     marginBottom: 14,
   },
   priceRow: {

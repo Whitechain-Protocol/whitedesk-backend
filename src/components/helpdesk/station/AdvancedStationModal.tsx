@@ -12,6 +12,7 @@ import { AdvancedFeaturesSection } from './AdvancedFeaturesSection';
 import { AdvancedFeaturesConfig } from '../types';
 import { OrgEntry } from '../../../services/helpDeskService';
 import { useTranslation } from '../../../services/i18nService';
+import { CALM_THEME } from '../theme/calmTheme';
 import { BRAND } from '../../../config/brand';
 
 export interface AdvancedStationModalProps {
@@ -113,20 +114,20 @@ export const AdvancedStationModal: React.FC<AdvancedStationModalProps> = ({
 const styles = StyleSheet.create({
   fullScreenOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backgroundColor: CALM_THEME.backdrop,
     justifyContent: 'flex-end',
   },
   cardContainer: {
-    backgroundColor: '#F8FAFC',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: CALM_THEME.sheetBg,
+    borderTopLeftRadius: CALM_THEME.radiusSheet,
+    borderTopRightRadius: CALM_THEME.radiusSheet,
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 18,
     paddingBottom: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
     elevation: 20,
   },
   header: {
@@ -135,32 +136,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    marginBottom: 12,
+    borderBottomColor: CALM_THEME.divider,
+    marginBottom: 14,
   },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: CALM_THEME.accentSoft,
+    borderWidth: 1,
+    borderColor: CALM_THEME.accentBorder,
     justifyContent: 'center',
     alignItems: 'center',
   },
   titleText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontSize: 17,
+    fontWeight: '700',
+    color: CALM_THEME.ink,
   },
   subtitleText: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: 12.5,
+    color: CALM_THEME.inkMuted,
     marginTop: 1,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: CALM_THEME.surfaceStrong,
+    borderWidth: 1,
+    borderColor: CALM_THEME.divider,
     justifyContent: 'center',
     alignItems: 'center',
   },

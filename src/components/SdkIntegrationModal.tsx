@@ -23,6 +23,7 @@ import {
   Radio,
 } from 'lucide-react-native';
 import { useTranslation } from '../services/i18nService';
+import { CALM_THEME } from './helpdesk/theme/calmTheme';
 import { BottomConfirmationSheet } from './BottomConfirmationSheet';
 import { helpDeskService } from '../services/helpDeskService';
 
@@ -335,15 +336,15 @@ export function SdkIntegrationModal({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: CALM_THEME.backdrop,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
     height: '85%',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 16,
+    backgroundColor: CALM_THEME.sheetBg,
+    borderTopLeftRadius: CALM_THEME.radiusSheet,
+    borderTopRightRadius: CALM_THEME.radiusSheet,
+    paddingTop: 18,
     overflow: 'hidden',
   },
   headerBar: {
@@ -352,40 +353,44 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: CALM_THEME.divider,
   },
   headerIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#EFF6FF',
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: CALM_THEME.accentSoft,
+    borderWidth: 1,
+    borderColor: CALM_THEME.accentBorder,
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerTitle: {
-    fontSize: 18.5,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
+    fontSize: 17,
+    fontWeight: '700',
+    color: CALM_THEME.ink,
+    letterSpacing: -0.2,
   },
   headerSubtitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '500',
-    color: '#64748B',
+    color: CALM_THEME.inkMuted,
     marginTop: 2,
     lineHeight: 18,
   },
   headerCompanySub: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: CALM_THEME.inkMuted,
     marginTop: 2,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: CALM_THEME.surfaceStrong,
+    borderWidth: 1,
+    borderColor: CALM_THEME.divider,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -406,12 +411,12 @@ const styles = StyleSheet.create({
   readOnlyBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
+    backgroundColor: CALM_THEME.surface,
+    borderRadius: CALM_THEME.radiusControl,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: CALM_THEME.border,
   },
   explanationBanner: {
     backgroundColor: '#EFF6FF',
@@ -451,16 +456,16 @@ const styles = StyleSheet.create({
   orgChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    backgroundColor: CALM_THEME.sheetBg,
+    borderRadius: CALM_THEME.radiusControl,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: CALM_THEME.border,
   },
   orgChipActive: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#2563EB',
+    backgroundColor: CALM_THEME.accentSoft,
+    borderColor: CALM_THEME.accent,
   },
   orgChipText: {
     fontSize: 13,

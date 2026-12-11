@@ -352,29 +352,34 @@ export async function authenticateSignedRequest(
       .run();
   } catch {}
 
-  // 9. Load authoritative RBAC state from D1
-  const [adminRow, userRow] = await Promise.all([
-    db
-      .prepare(
-        `SELECT white_id, blind_id, enterprise_blind_id, alias, role, unit_id, app_id, is_active, pub_key
-         FROM whitedesk_admins
-         WHERE (white_id = ? OR blind_id = ?)
-         LIMIT 1`
-      )
-      .bind(expectedBlind, expectedBlind)
-      .first<any>()
-      .catch(() => null),
-    db
-      .prepare(
-        `SELECT user_blind_id, enterprise_blind_id, unit_id, app_id, alias, status, pub_key
-         FROM whitedesk_user_bindings
-         WHERE user_blind_id = ?
-         LIMIT 1`
-      )
-      .bind(expectedBlind)
-      .first<any>()
-      .catch(() => null),
-  ]);
+  // 9. Load authoritative RBAC state from D1 (fail closed with 503 on DB error so transient faults never trigger false role revocation)
+  let adminRow: any = null;
+  let userRow: any = null;
+  try {
+    [adminRow, userRow] = await Promise.all([
+      db
+        .prepare(
+          `SELECT white_id, blind_id, enterprise_blind_id, alias, role, unit_id, app_id, is_active, pub_key
+           FROM whitedesk_admins
+           WHERE (white_id = ? OR blind_id = ?)
+           LIMIT 1`
+        )
+        .bind(expectedBlind, expectedBlind)
+        .first<any>(),
+      db
+        .prepare(
+          `SELECT user_blind_id, enterprise_blind_id, unit_id, app_id, alias, status, pub_key
+           FROM whitedesk_user_bindings
+           WHERE user_blind_id = ?
+           LIMIT 1`
+        )
+        .bind(expectedBlind)
+        .first<any>(),
+    ]);
+  } catch (err) {
+    console.error('[securityAuth] RBAC lookup failed:', err);
+    return { ok: false, status: 503, error: 'Authority lookup temporarily unavailable' };
+  }
 
   let role: CallerRole = 'none';
   let isActiveAdmin = false;

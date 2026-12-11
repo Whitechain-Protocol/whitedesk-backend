@@ -28,6 +28,7 @@ import { federalHarvestService } from '../../../../services/harvest/federalHarve
 import { fdhQueryService } from '../../../../services/harvest/fdhQueryService';
 import type { HarvestProgress, HarvestRole } from '../../../../services/harvest/types';
 import { useTranslation } from '../../../../services/i18nService';
+import { CALM_THEME } from '../../theme/calmTheme';
 
 export interface FederalHarvestModalProps {
   visible: boolean;
@@ -482,13 +483,13 @@ export const FederalHarvestModal: React.FC<FederalHarvestModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backgroundColor: CALM_THEME.backdrop,
     justifyContent: 'flex-end',
   },
   cardContainer: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: CALM_THEME.sheetBg,
+    borderTopLeftRadius: CALM_THEME.radiusSheet,
+    borderTopRightRadius: CALM_THEME.radiusSheet,
     height: '88%',
     display: 'flex',
     flexDirection: 'column',
@@ -499,34 +500,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 18,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: CALM_THEME.divider,
   },
   iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#EFF6FF',
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: CALM_THEME.accentSoft,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
     borderWidth: 1,
-    borderColor: '#DBEAFE',
+    borderColor: CALM_THEME.accentBorder,
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
-    color: '#0F172A',
+    color: CALM_THEME.ink,
   },
   headerSub: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: 12.5,
+    color: CALM_THEME.inkMuted,
     marginTop: 2,
   },
   closeBtn: {
-    padding: 6,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: CALM_THEME.surfaceStrong,
+    borderWidth: 1,
+    borderColor: CALM_THEME.divider,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: {
     paddingHorizontal: 20,
@@ -558,16 +566,16 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+    backgroundColor: CALM_THEME.surface,
+    borderColor: CALM_THEME.border,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: CALM_THEME.radiusControl,
     paddingVertical: 12,
     paddingHorizontal: 12,
   },
   checkboxCardActive: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#2563EB',
+    backgroundColor: CALM_THEME.accentSoft,
+    borderColor: CALM_THEME.accent,
   },
   checkboxIndicator: {
     width: 20,
@@ -599,15 +607,15 @@ const styles = StyleSheet.create({
   pill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
+    borderRadius: CALM_THEME.radiusPill,
+    backgroundColor: CALM_THEME.sheetBg,
+    borderColor: CALM_THEME.border,
     borderWidth: 1,
     marginRight: 8,
   },
   pillActive: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#2563EB',
+    backgroundColor: CALM_THEME.accentSoft,
+    borderColor: CALM_THEME.accent,
   },
   pillText: {
     fontSize: 12,

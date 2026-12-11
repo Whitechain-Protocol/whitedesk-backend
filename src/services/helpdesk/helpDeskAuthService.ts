@@ -436,14 +436,23 @@ export const helpDeskAuthService = {
 
   /** A new phone gets the saved name back; a name only this phone knows is sent to the server. */
   async reconcileAlias(serverAlias: string): Promise<void> {
+    const isLegacyPlaceholder = (v: string | null | undefined) => {
+      const n = String(v || '').trim().toLowerCase();
+      return n === 'user' || n === 'whitecosmos' || n === 'white cosmos';
+    };
     const unsent = await SafeSecureStore.getItemAsync(STORAGE_KEYS.ALIAS_UNSENT);
-    // 'User' is the filler the server stores for people without a name
-    if (!unsent && serverAlias && serverAlias !== 'User') {
+    if (!unsent && serverAlias && !isLegacyPlaceholder(serverAlias)) {
       await SafeSecureStore.setItemAsync(STORAGE_KEYS.CUSTOM_ALIAS, serverAlias);
       return;
     }
+    const localAlias = await SafeSecureStore.getItemAsync(STORAGE_KEYS.CUSTOM_ALIAS);
+    if (isLegacyPlaceholder(localAlias)) {
+      await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.CUSTOM_ALIAS);
+      await SafeSecureStore.deleteItemAsync(STORAGE_KEYS.ALIAS_UNSENT);
+      return;
+    }
     if (!unsent) {
-      if (!(await SafeSecureStore.getItemAsync(STORAGE_KEYS.CUSTOM_ALIAS))) return;
+      if (!localAlias) return;
       await SafeSecureStore.setItemAsync(STORAGE_KEYS.ALIAS_UNSENT, '1');
     }
     await this.sendUnsentAlias();
