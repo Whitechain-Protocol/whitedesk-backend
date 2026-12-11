@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS whitedesk_enterprises (
   org_pub TEXT,
   is_founder_enterprise INTEGER DEFAULT 0,
   is_test_enterprise INTEGER DEFAULT 0, -- set only when created; wdrun may open temporary test identities here
+  allow_role_downgrade INTEGER DEFAULT 0, -- wdrun toggle: allows higher-rank devices to claim lower-rank codes for this enterprise
   custom_fields TEXT DEFAULT '[]',
   catalog TEXT DEFAULT '[]',
   advanced_features_config TEXT DEFAULT '{}',

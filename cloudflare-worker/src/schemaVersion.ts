@@ -4,7 +4,7 @@ import { NO_LIMIT } from './ticketSla';
  * The D1 schema is checked with one small read per isolate instead of replaying every CREATE/ALTER.
  * Raise SCHEMA_VERSION whenever `ensureD1Schema`, `ensureEnterpriseNaming` or an index below changes.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const ACCESS_INDEXES = [
   'CREATE INDEX IF NOT EXISTS idx_whitedesk_admins_blind ON whitedesk_admins(blind_id)',
@@ -21,7 +21,7 @@ const REQUIRED_COLUMNS = [
   'SELECT enterprise_blind_id, unit_id, authority_sig, signed_by_blind_id, signed_by_pub_key, signed_at, duty_status, last_duty_update FROM whitedesk_admins LIMIT 0',
   'SELECT enterprise_blind_id, unit_id, code_prefix, invited_alias, pre_reg_id, wdrun_sealed_code, target_blind_id, claim_tx_id, created_by_blind_id FROM whitedesk_recovery_hashes LIMIT 0',
   'SELECT enterprise_blind_id, enterprise_name, target_unit_id, candidate_pub_key FROM whitedesk_approvals LIMIT 0',
-  'SELECT is_founder_enterprise, is_test_enterprise, description FROM whitedesk_enterprises LIMIT 0',
+  'SELECT is_founder_enterprise, is_test_enterprise, allow_role_downgrade, description FROM whitedesk_enterprises LIMIT 0',
   'SELECT caller_blind_id, callee_blind_id FROM ephemeral_signals LIMIT 0',
   'SELECT unit_id FROM whitedesk_units LIMIT 0',
   'SELECT unit_id FROM whitedesk_apps LIMIT 0',

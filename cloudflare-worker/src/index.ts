@@ -484,6 +484,7 @@ async function ensureD1Schema(db: D1Database): Promise<void> {
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises DROP COLUMN license_hash`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises ADD COLUMN description TEXT DEFAULT ''`).run(); } catch {}
     try { await db.prepare(`ALTER TABLE whitedesk_enterprises ADD COLUMN is_test_enterprise INTEGER DEFAULT 0`).run(); } catch {}
+    try { await db.prepare(`ALTER TABLE whitedesk_enterprises ADD COLUMN allow_role_downgrade INTEGER DEFAULT 0`).run(); } catch {}
     try {
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS whitedesk_license_plans (

@@ -778,38 +778,41 @@ export async function claimUnifiedServerCode(params: {
     }
   }
 
-  // Prevent role downgrade WITHOUT spending code (O6)
-  const currentRank = caller.isActiveAdmin ? roleRank(caller.role) : -1;
-  const targetRank = roleRank(resolvedRole);
-  if (currentRank > targetRank) {
-    return {
-      ok: false,
-      status: 409,
-      errorCode: 'ROLE_DOWNGRADE_BLOCKED',
-      message: 'Higher privilege active; lower-privilege code was not consumed',
-    };
-  }
-
-  // Resolve target enterprise
+  // Resolve target enterprise first so we can check its `allow_role_downgrade` policy
   let targetTenantBlind = String(record.enterprise_blind_id || '').trim();
   let enterpriseName = 'TheWhite Enterprises';
+  let allowRoleDowngrade = false;
   if (resolvedRole === 'founder') {
     const founderEnt = await db
-      .prepare('SELECT enterprise_blind_id, name FROM whitedesk_enterprises WHERE is_founder_enterprise = 1 LIMIT 1')
+      .prepare('SELECT enterprise_blind_id, name, allow_role_downgrade FROM whitedesk_enterprises WHERE is_founder_enterprise = 1 LIMIT 1')
       .first<any>();
     targetTenantBlind = founderEnt?.enterprise_blind_id
       ? String(founderEnt.enterprise_blind_id)
       : targetTenantBlind || 'blind_thewhite_root';
     enterpriseName = founderEnt?.name ? String(founderEnt.name) : 'TheWhite Enterprises';
+    allowRoleDowngrade = Number(founderEnt?.allow_role_downgrade || 0) === 1;
   } else {
     const entRow = await db
-      .prepare('SELECT enterprise_blind_id, name FROM whitedesk_enterprises WHERE enterprise_blind_id = ? LIMIT 1')
+      .prepare('SELECT enterprise_blind_id, name, allow_role_downgrade FROM whitedesk_enterprises WHERE enterprise_blind_id = ? LIMIT 1')
       .bind(targetTenantBlind)
       .first<any>();
     if (!entRow) {
       return { ok: false, status: 404, errorCode: 'TENANT_NOT_FOUND', message: 'Enterprise not found' };
     }
     enterpriseName = String(entRow.name || 'Enterprise');
+    allowRoleDowngrade = Number(entRow.allow_role_downgrade || 0) === 1;
+  }
+
+  // Prevent role downgrade WITHOUT spending code (O6), unless explicitly enabled for this enterprise via wdrun
+  const currentRank = caller.isActiveAdmin ? roleRank(caller.role) : -1;
+  const targetRank = roleRank(resolvedRole);
+  if (currentRank > targetRank && !allowRoleDowngrade) {
+    return {
+      ok: false,
+      status: 409,
+      errorCode: 'ROLE_DOWNGRADE_BLOCKED',
+      message: 'Higher privilege active; lower-privilege code was not consumed',
+    };
   }
 
   // Determine alias & org/app/categories (checking pre-registration if present)
@@ -979,6 +982,17 @@ export async function claimUnifiedServerCode(params: {
       );
     }
   } else {
+    // If an active admin/founder explicitly downgraded to 'user' on a downgrade-enabled enterprise, drop their old admin row
+    if (caller.isActiveAdmin && allowRoleDowngrade) {
+      batchStmts.push(
+        db
+          .prepare(
+            `DELETE FROM whitedesk_admins
+             WHERE (white_id = ? OR blind_id = ?) AND ${txGuardSubquery}`
+          )
+          .bind(caller.blindId, caller.blindId, codeHash, claimTxId)
+      );
+    }
     // User binding
     batchStmts.push(
       db
